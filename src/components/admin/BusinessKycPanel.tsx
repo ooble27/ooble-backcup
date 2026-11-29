@@ -22,6 +22,9 @@ const DOC_LABELS: Record<KybDocKey, string> = {
   registry: "Registre des administrateurs",
   address_proof: "Preuve d'adresse",
 };
+const ENTITY_LABELS: Record<string, string> = { corporation: "Société par actions", partnership: "Société de personnes", sole: "Entreprise individuelle", nonprofit: "OBNL", other: "Autre" };
+const VOLUME_LABELS: Record<string, string> = { lt10k: "Moins de 10 000 $", "10to50k": "10 000 à 50 000 $", "50to250k": "50 000 à 250 000 $", gt250k: "Plus de 250 000 $" };
+const FUNDS_LABELS: Record<string, string> = { operations: "Revenus de l'entreprise", investment: "Capital ou investissement", loan: "Prêt ou financement", other: "Autre" };
 const ROLE_LABELS: Record<OwnerRole, string> = { director: "Administrateur", owner: "Propriétaire", both: "Administrateur et propriétaire" };
 const STATUS: Record<string, [string, Tone]> = {
   not_started: ["Non commencée", "neutral"], pending: ["À examiner", "warn"], approved: ["Vérifiée", "ok"], rejected: ["Refusée", "danger"],
@@ -157,20 +160,32 @@ const BusinessKycPanel = () => {
 
                 <Section title="Entreprise">
                   <Facts items={[
+                    ["Type", d.details.entityType ? ENTITY_LABELS[d.details.entityType] ?? d.details.entityType : null],
                     ["Immatriculation", d.jurisdiction],
-                    ["NEQ / BN", d.businessNumber],
+                    [d.jurisdiction === "Québec" ? "NEQ" : "Numéro d'immatriculation", d.businessNumber],
+                    ["NE de l'ARC", d.details.bn ?? null],
                     ["Téléphone", d.phone],
                     ["Site web", d.website ? <a key="w" href={/^https?:/i.test(d.website) ? d.website : `https://${d.website}`} target="_blank" rel="noopener noreferrer" style={{ color: C.t1, textDecoration: "underline", textUnderlineOffset: 3 }}>{d.website}</a> : null],
                   ]} />
                   <div style={{ marginTop: 18 }}><Facts cols={1} items={[["Siège", d.address]]} /></div>
                 </Section>
 
+                {(d.details.volume || d.details.funds || d.details.thirdParty) && (
+                  <Section title="Utilisation du compte">
+                    <Facts items={[
+                      ["Volume mensuel prévu", d.details.volume ? VOLUME_LABELS[d.details.volume] ?? d.details.volume : null],
+                      ["Provenance des fonds", d.details.funds ? `${FUNDS_LABELS[d.details.funds] ?? d.details.funds}${d.details.fundsDetail ? ` : ${d.details.fundsDetail}` : ""}` : null],
+                      ["Pour un tiers", d.details.thirdParty === "yes" ? `Oui : ${d.details.thirdPartyName ?? "—"} (${d.details.thirdPartyRelation ?? "lien non précisé"})` : d.details.thirdParty === "no" ? "Non" : null],
+                    ]} />
+                  </Section>
+                )}
+
                 <Section title="Représentant" hint={d.owner ? `${d.owner.name} · identité` : "compte individuel à relier"}>
                   {d.owner && <div style={{ marginBottom: 12 }}><Pill tone={STATUS[d.contactKyc]?.[1]}>{STATUS[d.contactKyc]?.[0] ?? d.contactKyc}</Pill></div>}
                   <ClientBusinessLink key={d.userId} userId={d.userId} business onLinked={() => { void fetchKyb().then(setRows); }} />
                 </Section>
 
-                <Section title="Administrateurs et propriétaires" hint={`${d.owners.length} personne${d.owners.length > 1 ? "s" : ""} · parts déclarées : ${owned} %`}>
+                <Section title="Administrateurs et propriétaires" hint={`${d.owners.length} personne${d.owners.length > 1 ? "s" : ""} · parts déclarées : ${owned} %${d.details.noMajorOwner ? " · aucun propriétaire à 25 % déclaré : vérifier le dirigeant principal" : ""}`}>
                   <div style={{ display: "grid", gap: 14 }}>
                     {d.owners.map((o, i) => {
                       const pct = o.role === "director" || o.ownership == null ? null : Number(o.ownership) || 0;
@@ -185,6 +200,11 @@ const BusinessKycPanel = () => {
                             <p style={{ margin: "2px 0 0", fontSize: 12, color: C.t3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                               {[ROLE_LABELS[o.role] ?? o.role, o.birthDate ? `né(e) le ${fmtDate(o.birthDate)}` : null, o.country].filter(Boolean).join(" · ")}
                             </p>
+                            {(o.address || o.pep) && (
+                              <p style={{ margin: "2px 0 0", fontSize: 12, color: C.t3, overflowWrap: "anywhere" }}>
+                                {[o.address, o.pep === "yes" ? "PPE ou proche : oui" : o.pep === "no" ? "PPE : non" : null].filter(Boolean).join(" · ")}
+                              </p>
+                            )}
                             {pct != null && (
                               <div aria-hidden style={{ marginTop: 7, height: 4, borderRadius: 99, background: C.hover3, overflow: "hidden" }}>
                                 <div style={{ width: `${Math.min(100, pct)}%`, height: "100%", borderRadius: 99, background: "var(--a-sage)" }} />

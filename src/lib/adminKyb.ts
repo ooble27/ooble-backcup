@@ -37,6 +37,13 @@ export interface KybRequest {
   createdAt: string;
   /** Le responsable : le compte individuel relié (profiles.business_owner_id). null = compte non relié. */
   owner: { id: string; name: string; email: string; kyc: KybRequest["contactKyc"] } | null;
+  /** Compléments du dossier (type d'entité, NE, utilisation prévue, tiers). Vide pour les dossiers anciens. */
+  details: KybDetails;
+}
+
+export interface KybDetails {
+  entityType?: string; bn?: string | null; volume?: string; funds?: string; fundsDetail?: string | null;
+  thirdParty?: string; thirdPartyName?: string | null; thirdPartyRelation?: string | null; noMajorOwner?: boolean;
 }
 
 export async function fetchKyb(): Promise<KybRequest[]> {
@@ -70,6 +77,7 @@ export async function fetchKyb(): Promise<KybRequest[]> {
     assignedName: r.assigned_name,
     createdAt: r.created_at,
     owner: null,
+    details: ((r as unknown as { details?: KybDetails }).details ?? {}) as KybDetails,
   }));
 
   // Le responsable de chaque compte entreprise : son compte individuel relié et son statut d'identité.

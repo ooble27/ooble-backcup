@@ -20,7 +20,15 @@ export interface BusinessOwner {
   ownership: number;
   birthDate: string;
   country: string;
+  /** Adresse de résidence (exigée pour les administrateurs et propriétaires). */
+  address: string;
+  /** Personne politiquement exposée, ou membre de sa famille ou proche associé : à répondre. */
+  pep: "" | "no" | "yes";
 }
+
+export type EntityType = "" | "corporation" | "partnership" | "sole" | "nonprofit" | "other";
+export type Volume = "" | "lt10k" | "10to50k" | "50to250k" | "gt250k";
+export type Funds = "" | "operations" | "investment" | "loan" | "other";
 
 export interface BusinessInfo {
   legalName: string;
@@ -30,7 +38,25 @@ export interface BusinessInfo {
   phone: string;
   activity: string;
   website: string;
+  entityType: EntityType;
+  /** Numéro d'entreprise de l'ARC (NE, 9 chiffres), facultatif. */
+  bn: string;
 }
+
+/** Utilisation prévue du compte et tiers éventuel (section « Utilisation du compte »). */
+export interface BusinessUsage {
+  volume: Volume;
+  funds: Funds;
+  fundsDetail: string;
+  thirdParty: "" | "no" | "yes";
+  thirdPartyName: string;
+  thirdPartyRelation: string;
+}
+
+export const emptyUsage = (): BusinessUsage => ({ volume: "", funds: "", fundsDetail: "", thirdParty: "", thirdPartyName: "", thirdPartyRelation: "" });
+
+/** Chiffres seulement (le client peut taper des espaces ou des tirets). */
+export const digits = (s: string) => s.replace(/\D/g, "");
 
 export type KybDocKey = "incorporation" | "registry" | "address_proof";
 
@@ -50,6 +76,8 @@ export interface MyKyb {
   reviewNote: string | null;
   info: BusinessInfo;
   owners: BusinessOwner[];
+  usage: BusinessUsage;
+  noMajorOwner: boolean;
 }
 
 /** Dernière vérification d'entreprise connue, sans appel réseau (undefined : pas encore lue). */
@@ -71,6 +99,7 @@ async function fetchMyKyb(uid: string): Promise<MyKyb | null> {
     .limit(1)
     .maybeSingle();
   if (!r) return null;
+  const d = ((r as { details?: unknown }).details ?? {}) as Partial<BusinessUsage> & { entityType?: EntityType; bn?: string; noMajorOwner?: boolean };
   return {
     id: r.id,
     status: r.status,
@@ -84,8 +113,15 @@ async function fetchMyKyb(uid: string): Promise<MyKyb | null> {
       phone: r.phone ?? "",
       activity: r.activity,
       website: r.website ?? "",
+      entityType: d.entityType ?? "",
+      bn: d.bn ?? "",
     },
-    owners: (r.owners as unknown as BusinessOwner[]) ?? [],
+    owners: ((r.owners as unknown as Partial<BusinessOwner>[]) ?? []).map((o) => ({
+      name: o.name ?? "", role: o.role ?? "both", ownership: o.ownership ?? 0, birthDate: o.birthDate ?? "",
+      country: o.country ?? "", address: o.address ?? "", pep: o.pep ?? "",
+    })),
+    usage: { ...emptyUsage(), ...d },
+    noMajorOwner: !!d.noMajorOwner,
   };
 }
 
@@ -103,6 +139,8 @@ export async function submitKyb(
   info: BusinessInfo,
   owners: BusinessOwner[],
   files: Partial<Record<KybDocKey, File>>,
+  usage: BusinessUsage,
+  noMajorOwner: boolean,
 ): Promise<{ error?: string }> {
   const { data: sess } = await supabase.auth.getSession();
   const uid = sess.session?.user?.id;
@@ -131,9 +169,22 @@ export async function submitKyb(
         ownership: Math.max(0, Math.min(100, Number(o.ownership) || 0)),
         birthDate: o.birthDate,
         country: o.country.trim(),
+        address: o.address.trim(),
+        pep: o.pep,
       })),
+      details: {
+        entityType: info.entityType,
+        bn: clean(info.bn),
+        volume: usage.volume,
+        funds: usage.funds,
+        fundsDetail: usage.funds === "other" ? usage.fundsDetail.trim() : null,
+        thirdParty: usage.thirdParty,
+        thirdPartyName: usage.thirdParty === "yes" ? usage.thirdPartyName.trim() : null,
+        thirdPartyRelation: usage.thirdParty === "yes" ? usage.thirdPartyRelation.trim() : null,
+        noMajorOwner: noMajorOwner && !owners.some((o) => o.role !== "director"),
+      },
       attestation: true,
-    });
+    } as never);
     if (error) return { error: error.message };
     return {};
   } catch (e) {

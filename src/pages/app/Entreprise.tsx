@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAppSettings } from "@/lib/settings";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertCircle, Check, ChevronRight, Clock, FileText, Lock, Plus, Upload, Users } from "lucide-react";
+import { AlertCircle, Check, ChevronRight, Clock, FileText, Lock, Plus, Upload, Users, Wallet } from "lucide-react";
 import AppShell from "@/components/app/AppShell";
 import { BuildingGlyph } from "@/components/app/BusinessMark";
 import { Action, Actions, StepHeader } from "@/components/app/Flat";
@@ -9,17 +9,27 @@ import { getMyProfile, peekMyProfile, type MyProfile } from "@/lib/profile";
 import type { KycDbStatus } from "@/lib/kyc";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  getMyKyb, peekMyKyb, submitKyb, KYB_ACCEPT, KYB_DOCS, KYB_MAX_FILE,
-  type BusinessInfo, type BusinessOwner, type KybDocKey, type KybStatus, type MyKyb, type OwnerRole,
+  getMyKyb, peekMyKyb, submitKyb, KYB_ACCEPT, KYB_DOCS, KYB_MAX_FILE, emptyUsage, digits,
+  type BusinessInfo, type BusinessOwner, type BusinessUsage, type EntityType, type Funds, type KybDocKey, type KybStatus, type MyKyb, type OwnerRole, type Volume,
 } from "@/lib/kyb";
 import { useAuth } from "@/lib/auth";
 import { useLang, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { TKey } from "@/lib/translations";
 
-/* La vérification est un dossier en trois sections que le client remplit dans
-   l'ordre qu'il veut ; l'envoi se débloque quand les trois sont complètes. */
-type View = "hub" | "company" | "people" | "person" | "docs" | "done";
+/* La vérification est un dossier en quatre sections que le client remplit dans
+   l'ordre qu'il veut ; l'envoi se débloque quand les quatre sont complètes et le représentant relié. */
+type View = "hub" | "company" | "people" | "person" | "usage" | "docs" | "done";
+
+const ENTITY: Record<Exclude<EntityType, "">, TKey> = {
+  corporation: "kyb.entCorp", partnership: "kyb.entPartner", sole: "kyb.entSole", nonprofit: "kyb.entNpo", other: "kyb.entOther",
+};
+const VOLUME: Record<Exclude<Volume, "">, TKey> = {
+  lt10k: "kyb.volLt10", "10to50k": "kyb.vol10to50", "50to250k": "kyb.vol50to250", gt250k: "kyb.volGt250",
+};
+const FUNDS: Record<Exclude<Funds, "">, TKey> = {
+  operations: "kyb.fundsOps", investment: "kyb.fundsInvest", loan: "kyb.fundsLoan", other: "kyb.fundsOther",
+};
 
 /* Lieu d'immatriculation : Canada seulement. La valeur enregistrée est le nom
    français (lu par l'équipe conformité), l'affichage suit la langue. */
@@ -54,7 +64,7 @@ const STATUS_PILL: Record<KybStatus, { key: TKey; icon?: React.ElementType }> = 
   rejected: { key: "kyb.pillRejected", icon: AlertCircle },
 };
 
-const emptyOwner = (): BusinessOwner => ({ name: "", role: "both", ownership: 100, birthDate: "", country: "Canada" });
+const emptyOwner = (): BusinessOwner => ({ name: "", role: "both", ownership: 100, birthDate: "", country: "Canada", address: "", pep: "" });
 const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
 
 /* ─── Briques d'interface ─── */
@@ -122,7 +132,7 @@ const Entreprise = () => {
   const initForm = (p: MyProfile | null, k: MyKyb | null) => ({
     info: k ? k.info : {
       legalName: p?.businessName ?? "", businessNumber: p?.businessNumber ?? "", jurisdiction: "",
-      address: p?.businessAddress ?? "", phone: p?.businessPhone ?? "", activity: "", website: "",
+      address: p?.businessAddress ?? "", phone: p?.businessPhone ?? "", activity: "", website: "", entityType: "" as EntityType, bn: "",
     },
     owners: k ? k.owners : p?.fullName ? [{ ...emptyOwner(), name: p.fullName }] : [],
   });
@@ -146,6 +156,9 @@ const Entreprise = () => {
 
   // Brouillons des sous-écrans (validés seulement à « Enregistrer »).
   const [draftInfo, setDraftInfo] = useState<BusinessInfo>(info);
+  const [usage, setUsage] = useState<BusinessUsage>(() => cached?.k?.usage ?? emptyUsage());
+  const [draftUsage, setDraftUsage] = useState<BusinessUsage>(usage);
+  const [noMajor, setNoMajor] = useState<boolean>(() => cached?.k?.noMajorOwner ?? false);
   const [draftOwner, setDraftOwner] = useState<BusinessOwner>(emptyOwner());
   const [editIdx, setEditIdx] = useState<number>(-1);
   const [otherOpen, setOtherOpen] = useState(false);
@@ -177,6 +190,8 @@ const Entreprise = () => {
         const f = initForm(p, k);
         setInfo(f.info);
         setOwners(f.owners);
+        setUsage(k?.usage ?? emptyUsage());
+        setNoMajor(k?.noMajorOwner ?? false);
       }
       setLoading(false);
     });
@@ -190,24 +205,47 @@ const Entreprise = () => {
   /* ─── Règles de complétude ─── */
   const infoError = (i: BusinessInfo): TKey | null => {
     if (!i.legalName.trim()) return "kyb.errLegalName";
+    if (!i.entityType) return "kyb.errEntity";
     if (!i.jurisdiction) return "kyb.errJurisdiction";
+    // Numéro d'immatriculation obligatoire, au format du registre choisi.
+    const n = digits(i.businessNumber);
+    if (i.jurisdiction === QC.fr) { if (n.length !== 10) return "kyb.errNeq"; }
+    else if (i.jurisdiction === FED.fr) { if (n.length < 6 || n.length > 9) return "kyb.errFedNum"; }
+    else if (i.businessNumber.trim().length < 4) return "kyb.errProvNum";
+    // NE de l'ARC facultatif : 9 chiffres, éventuellement suivis du compte (RT0001, RC0001…).
+    if (i.bn.trim() && !/^\d{9}([A-Z]{2}\d{4})?$/i.test(i.bn.replace(/[\s-]/g, ""))) return "kyb.errBn";
     if (!i.address.trim()) return "kyb.errAddress";
     if (i.activity.trim().length < 3) return "kyb.errActivity";
     return null;
   };
   const ownerError = (o: BusinessOwner): TKey | null => {
     if (!o.name.trim() || !o.birthDate || !o.country.trim()) return "kyb.errPersonIncomplete";
+    if (o.address.trim().length < 6) return "kyb.errPersonAddress";
+    if (!o.pep) return "kyb.errPep";
     if (o.role !== "director" && (o.ownership < 25 || o.ownership > 100)) return "kyb.errOwnership";
     return null;
   };
   const sumOwned = (os: BusinessOwner[]) => os.reduce((s, o) => s + (o.role === "director" ? 0 : Number(o.ownership) || 0), 0);
   const companyDone = !infoError(info);
-  const peopleDone = owners.length > 0 && owners.every((o) => !ownerError(o)) && sumOwned(owners) <= 100;
+  // Personne à 25 % ou plus : l'entreprise le déclare, et indique au moins un administrateur (son dirigeant principal).
+  const hasMajor = owners.some((o) => o.role !== "director");
+  const majorOk = hasMajor || (noMajor && owners.some((o) => o.role === "director"));
+  const peopleDone = owners.length > 0 && owners.every((o) => !ownerError(o)) && sumOwned(owners) <= 100 && majorOk;
+  const usageError = (u: BusinessUsage): TKey | null => {
+    if (!u.volume) return "kyb.errVolume";
+    if (!u.funds) return "kyb.errFunds";
+    if (u.funds === "other" && u.fundsDetail.trim().length < 3) return "kyb.errFundsDetail";
+    if (!u.thirdParty) return "kyb.errThirdParty";
+    if (u.thirdParty === "yes" && (u.thirdPartyName.trim().length < 2 || u.thirdPartyRelation.trim().length < 2)) return "kyb.errThirdPartyInfo";
+    return null;
+  };
+  const usageDone = !usageError(usage);
   const requiredDocs = KYB_DOCS.filter((d) => d.required);
   const docsDone = requiredDocs.every((d) => files[d.key]);
-  const doneCount = [companyDone, peopleDone, docsDone].filter(Boolean).length;
-  // Envoi possible quand les trois sections sont complètes ET le représentant relié.
-  const ready = doneCount === 3 && !!owner;
+  const doneCount = [companyDone, peopleDone, usageDone, docsDone].filter(Boolean).length;
+  const SECTION_COUNT = 4;
+  // Envoi possible quand les quatre sections sont complètes ET le représentant relié.
+  const ready = doneCount === SECTION_COUNT && !!owner;
 
   const go = (v: View) => { setError(null); setView(v); window.scrollTo({ top: 0 }); };
 
@@ -216,7 +254,7 @@ const Entreprise = () => {
     if (!attest) { setError(t("kyb.errAttest")); return; }
     setSending(true);
     setError(null);
-    const res = await submitKyb(info, owners, files);
+    const res = await submitKyb(info, owners, files, usage, noMajor);
     setSending(false);
     if (res.error) { setError(res.error); return; }
     setKyb(await getMyKyb());
@@ -264,6 +302,13 @@ const Entreprise = () => {
           <Row label={t("kyb.legalName")}>
             <input className={bare} value={draftInfo.legalName} onChange={set("legalName")} maxLength={200} autoComplete="organization" placeholder="Ooble Technologies inc." />
           </Row>
+          <Row label={t("kyb.entity")} group>
+            <Segmented<EntityType>
+              value={draftInfo.entityType}
+              options={(Object.keys(ENTITY) as Exclude<EntityType, "">[]).map((v) => ({ v, label: t(ENTITY[v]) }))}
+              onChange={(v) => { setError(null); setDraftInfo((i) => ({ ...i, entityType: v })); }}
+            />
+          </Row>
           <Row label={t("kyb.jurisdiction")} group>
             <Segmented
               value={draftInfo.jurisdiction === QC.fr || draftInfo.jurisdiction === FED.fr ? draftInfo.jurisdiction : otherOpen || draftInfo.jurisdiction ? "other" : ""}
@@ -290,8 +335,15 @@ const Entreprise = () => {
               </select>
             )}
           </Row>
-          <Row label={t("kyb.number")}>
-            <input className={cn(bare, "font-mono tracking-wide")} value={draftInfo.businessNumber} onChange={set("businessNumber")} maxLength={60} inputMode="numeric" placeholder={t("kyb.numberHint")} />
+          <Row label={t(draftInfo.jurisdiction === QC.fr ? "kyb.numNeq" : draftInfo.jurisdiction === FED.fr ? "kyb.numFed" : draftInfo.jurisdiction ? "kyb.numProv" : "kyb.numAny")}>
+            <input
+              className={cn(bare, "font-mono tracking-wide")} value={draftInfo.businessNumber} onChange={set("businessNumber")} maxLength={40}
+              inputMode={draftInfo.jurisdiction === QC.fr || draftInfo.jurisdiction === FED.fr ? "numeric" : "text"}
+              placeholder={t(draftInfo.jurisdiction === QC.fr ? "kyb.numNeqHint" : draftInfo.jurisdiction === FED.fr ? "kyb.numFedHint" : draftInfo.jurisdiction ? "kyb.numProvHint" : "kyb.numAnyHint")}
+            />
+          </Row>
+          <Row label={t("kyb.bn")}>
+            <input className={cn(bare, "font-mono tracking-wide")} value={draftInfo.bn} onChange={set("bn")} maxLength={20} placeholder={t("kyb.bnHint")} />
           </Row>
           <Row label={t("kyb.address")}>
             <input className={bare} value={draftInfo.address} onChange={set("address")} maxLength={300} autoComplete="street-address" />
@@ -353,6 +405,13 @@ const Entreprise = () => {
         <p className={owned > 100 ? "ac-note" : "ac-help"}>
           {t("kyb.ownedTotal")} {owned} %
         </p>
+        {/* Aucune personne à 25 % ou plus : l'entreprise le déclare ; son dirigeant principal (un administrateur) est vérifié à la place. */}
+        {owners.length > 0 && !hasMajor && (
+          <label className="mt-5 flex cursor-pointer items-start gap-3">
+            <input type="checkbox" className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-foreground" checked={noMajor} onChange={(e) => setNoMajor(e.target.checked)} />
+            <span className="text-[13.5px] leading-relaxed text-muted-foreground">{t("kyb.noMajor")}</span>
+          </label>
+        )}
         <Actions><Action onClick={() => go("hub")}>{t("kyb.done")}</Action></Actions>
       </AppShell>
     );
@@ -403,8 +462,19 @@ const Entreprise = () => {
           <Row label={t("kyb.birthDate")}>
             <input className={bare} type="date" value={o.birthDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setO({ birthDate: e.target.value })} />
           </Row>
-          <Row label={t("kyb.country")} last>
+          <Row label={t("kyb.personAddress")}>
+            <input className={bare} value={o.address} onChange={(e) => setO({ address: e.target.value })} maxLength={300} autoComplete="off" placeholder={t("kyb.personAddressHint")} />
+          </Row>
+          <Row label={t("kyb.country")}>
             <input className={bare} value={o.country} onChange={(e) => setO({ country: e.target.value })} maxLength={60} />
+          </Row>
+          <Row label={t("kyb.pep")} group last>
+            <p className="ac-d" style={{ whiteSpace: "normal", margin: "0 0 4px" }}>{t("kyb.pepSub")}</p>
+            <Segmented<"no" | "yes">
+              value={o.pep as "no" | "yes"}
+              options={[{ v: "no", label: t("kyb.no") }, { v: "yes", label: t("kyb.yes") }]}
+              onChange={(pep) => setO({ pep })}
+            />
           </Row>
         </div>
         <ErrorLine msg={error} />
@@ -414,6 +484,58 @@ const Entreprise = () => {
             <Action quiet onClick={() => { setOwners((os) => os.filter((_, i) => i !== editIdx)); go("people"); }}>{t("kyb.deletePerson")}</Action>
           )}
         </Actions>
+      </AppShell>
+    );
+  }
+
+  /* ─── Section : l'utilisation du compte ─── */
+  if (view === "usage") {
+    const u = draftUsage;
+    const setU = (patch: Partial<BusinessUsage>) => { setError(null); setDraftUsage((d) => ({ ...d, ...patch })); };
+    const save = () => {
+      const err = usageError(u);
+      if (err) { setError(t(err)); return; }
+      setUsage(u);
+      go("hub");
+    };
+    return (
+      <AppShell header={header}>
+        <SectionTitle title={t("kyb.secUsage")} sub={t("kyb.usageSub")} />
+        <div className="ac-lines">
+          <Row label={t("kyb.volume")} group>
+            <Segmented<Volume>
+              value={u.volume}
+              options={(Object.keys(VOLUME) as Exclude<Volume, "">[]).map((v) => ({ v, label: t(VOLUME[v]) }))}
+              onChange={(volume) => setU({ volume })}
+            />
+          </Row>
+          <Row label={t("kyb.funds")} group>
+            <Segmented<Funds>
+              value={u.funds}
+              options={(Object.keys(FUNDS) as Exclude<Funds, "">[]).map((v) => ({ v, label: t(FUNDS[v]) }))}
+              onChange={(funds) => setU({ funds })}
+            />
+            {u.funds === "other" && (
+              <input className="ac-in mt-2.5" value={u.fundsDetail} onChange={(e) => setU({ fundsDetail: e.target.value })} maxLength={200} placeholder={t("kyb.fundsDetail")} aria-label={t("kyb.fundsDetail")} />
+            )}
+          </Row>
+          <Row label={t("kyb.thirdParty")} group last>
+            <p className="ac-d" style={{ whiteSpace: "normal", margin: "0 0 4px" }}>{t("kyb.thirdPartySub")}</p>
+            <Segmented<"no" | "yes">
+              value={u.thirdParty as "no" | "yes"}
+              options={[{ v: "no", label: t("kyb.thirdPartyNo") }, { v: "yes", label: t("kyb.thirdPartyYes") }]}
+              onChange={(thirdParty) => setU({ thirdParty })}
+            />
+            {u.thirdParty === "yes" && (
+              <div className="mt-2.5 grid gap-2.5">
+                <input className="ac-in" value={u.thirdPartyName} onChange={(e) => setU({ thirdPartyName: e.target.value })} maxLength={200} placeholder={t("kyb.thirdPartyName")} aria-label={t("kyb.thirdPartyName")} />
+                <input className="ac-in" value={u.thirdPartyRelation} onChange={(e) => setU({ thirdPartyRelation: e.target.value })} maxLength={200} placeholder={t("kyb.thirdPartyRelation")} aria-label={t("kyb.thirdPartyRelation")} />
+              </div>
+            )}
+          </Row>
+        </div>
+        <ErrorLine msg={error} />
+        <Actions><Action onClick={save}>{t("kyb.save")}</Action></Actions>
       </AppShell>
     );
   }
@@ -479,8 +601,16 @@ const Entreprise = () => {
       icon: Users,
       title: t("kyb.secPeople"),
       done: peopleDone,
-      summary: owners.length ? `${owners.length} ${t(owners.length > 1 ? "kyb.persons" : "kyb.personOne")}${peopleDone ? "" : ` · ${t("kyb.toComplete")}`}` : t("kyb.secPeopleTodo"),
+      summary: owners.length ? `${owners.length} ${t(owners.length > 1 ? "kyb.persons" : "kyb.personOne")}${peopleDone ? "" : ` · ${t(owners.every((o) => !ownerError(o)) && !majorOk ? "kyb.majorMissing" : "kyb.toComplete")}`}` : t("kyb.secPeopleTodo"),
       open: () => go("people"),
+    },
+    {
+      id: "usage" as View,
+      icon: Wallet,
+      title: t("kyb.secUsage"),
+      done: usageDone,
+      summary: usageDone ? `${t(VOLUME[usage.volume as Exclude<Volume, "">])} · ${t(FUNDS[usage.funds as Exclude<Funds, "">])}` : t("kyb.secUsageTodo"),
+      open: () => { setDraftUsage(usage); go("usage"); },
     },
     {
       id: "docs" as View,
@@ -509,10 +639,10 @@ const Entreprise = () => {
       )}
       {status === "not_started" && <p className="ac-help mt-5">{t("kyb.stNoneSub")}</p>}
 
-      {/* Les trois sections */}
+      {/* Les quatre sections */}
       <div className="mt-10 flex items-baseline justify-between">
         <p className="ac-k">{t("kyb.fileTitle")}</p>
-        {editable && <p className="text-[12.5px] tabular-nums text-muted-foreground">{doneCount} / 3</p>}
+        {editable && <p className="text-[12.5px] tabular-nums text-muted-foreground">{doneCount} / {SECTION_COUNT}</p>}
       </div>
       <div className="ac-lines mt-1">
         {sections.map((s) => {
@@ -585,7 +715,7 @@ const Entreprise = () => {
           </label>
           <ErrorLine msg={error} />
           <Actions>
-            <Action disabled={!ready || sending} onClick={submit}>{doneCount < 3 ? t("kyb.completeToSend") : !owner ? t("biz.ownerNeeded") : t("kyb.submit")}</Action>
+            <Action disabled={!ready || sending} onClick={submit}>{doneCount < SECTION_COUNT ? t("kyb.completeToSend") : !owner ? t("biz.ownerNeeded") : t("kyb.submit")}</Action>
           </Actions>
         </div>
       )}
