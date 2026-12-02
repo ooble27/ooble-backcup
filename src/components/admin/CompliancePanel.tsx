@@ -478,7 +478,7 @@ function DeclarationPanel({ decl, onClose, onResume, onStatus, busy }: {
           </Section>
         );
       })()}
-      <p style={{ margin: "28px 0 0", fontSize: 12, color: C.t3 }}>Conservée {RECORD_RETENTION_YEARS} ans (LRPCFAT). Une déclaration ne peut pas être supprimée.</p>
+      <p style={{ margin: "28px 0 0", fontSize: 12, color: C.t3 }}>Conservée {RECORD_RETENTION_YEARS} ans (Revenu Québec ; CANAFE : 5 ans). Une déclaration ne peut pas être supprimée.</p>
     </SidePanel>
   );
 }
@@ -654,11 +654,12 @@ function DeclarationsView({ declarations, onOpen, selectedId }: { declarations: 
 
 // ──────────────── Onglet Registre ────────────────
 
-type PeriodId = "tout" | "30j" | "annee" | "dates";
+type PeriodId = "tout" | "30j" | "annee" | "anneePrec" | "dates";
 const PERIODS: { id: PeriodId; label: string }[] = [
   { id: "tout", label: "Tout" },
   { id: "30j", label: "30 derniers jours" },
   { id: "annee", label: "Cette année" },
+  { id: "anneePrec", label: "L'année dernière" },
   { id: "dates", label: "Dates…" },
 ];
 
@@ -677,6 +678,7 @@ function RegistreView({ stats, onExport, busyKind }: {
     const today = new Date().toISOString().slice(0, 10);
     if (period === "30j") return [new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10), today];
     if (period === "annee") return [`${today.slice(0, 4)}-01-01`, today];
+    if (period === "anneePrec") { const y = Number(today.slice(0, 4)) - 1; return [`${y}-01-01`, `${y}-12-31`]; }
     if (period === "dates") return [from || undefined, to || undefined];
     return [undefined, undefined];
   };
@@ -696,6 +698,24 @@ function RegistreView({ stats, onExport, busyKind }: {
   };
   const oldest = stats?.plus_ancien ?? null;
   const purge = oldest ? new Date(new Date(oldest).setFullYear(new Date(oldest).getFullYear() + RECORD_RETENTION_YEARS)).toISOString() : null;
+  // Dossier de contrôle : tous les registres et la comptabilité de la période dans un seul classeur Excel.
+  const [ctlBusy, setCtlBusy] = useState(false);
+  const [ctlMsg, setCtlMsg] = useState<string | null>(null);
+  const exportControl = async () => {
+    const [f, t] = range();
+    const fromIso = new Date(`${f ?? "2020-01-01"}T00:00:00`).toISOString();
+    const toIso = new Date(new Date(`${t ?? new Date().toISOString().slice(0, 10)}T00:00:00`).getTime() + 86400000).toISOString();
+    const label = period === "tout" ? "depuis le début" : period === "anneePrec" ? `année ${f?.slice(0, 4)}` : `du ${f ?? "début"} au ${t ?? "aujourd'hui"}`;
+    setCtlBusy(true); setCtlMsg(null);
+    try {
+      const { downloadControlFile } = await import("@/lib/controlFile");
+      const n = await downloadControlFile(fromIso, toIso, label, period === "anneePrec" ? String(f?.slice(0, 4)) : `${f ?? "debut"}_${t ?? "aujourdhui"}`);
+      setCtlMsg(`Classeur téléchargé : ${n} opération${n > 1 ? "s" : ""} et tous les registres de la période.`);
+      void logAdminAction({ action: "compliance.control_file_export", entityKind: "register", entityId: null, metadata: { from: f ?? null, to: t ?? null, operations: n } });
+    } catch (e) {
+      setCtlMsg(`Export impossible : ${e instanceof Error ? e.message : "erreur"}`);
+    } finally { setCtlBusy(false); }
+  };
   const dateInput: React.CSSProperties = { height: 34, padding: "0 10px", borderRadius: 9, border: `1px solid ${C.bds}`, background: "var(--a-inputBg)", color: C.t1, fontSize: 13 };
 
   return (
@@ -704,7 +724,7 @@ function RegistreView({ stats, onExport, busyKind }: {
       <p style={{ margin: "22px 0 0", fontSize: "clamp(18px, 1.8vw, 22px)", lineHeight: 1.4, letterSpacing: "-0.02em", color: C.t2, maxWidth: 860 }}>
         <b style={{ color: C.coral, fontWeight: 600 }}>{stats?.operations ?? "…"}</b> opérations payées au registre et{" "}
         <b style={{ color: C.sun, fontWeight: 600 }}>{stats?.journal ?? "…"}</b> actions de l'équipe au journal, conservées{" "}
-        <b style={{ color: C.t1, fontWeight: 600 }}>{RECORD_RETENTION_YEARS} ans</b> (LRPCFAT).{" "}
+        <b style={{ color: C.t1, fontWeight: 600 }}>{RECORD_RETENTION_YEARS} ans</b> (Revenu Québec ; CANAFE : 5 ans).{" "}
         <span style={{ color: C.t3 }}>{oldest ? `La plus ancienne date de ${monthFr(oldest)}${purge ? `, conservée jusqu'en ${monthFr(purge)}` : ""}.` : ""}</span>
       </p>
 
@@ -719,6 +739,22 @@ function RegistreView({ stats, onExport, busyKind }: {
           </span>
         )}
       </Toolbar>
+
+      {/* Le dossier de contrôle : ce qu'on remet en premier à un vérificateur. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", padding: "18px 4px", borderTop: `1px solid ${C.bds}` }}>
+        <div style={{ flex: "1 1 320px", minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: 14.5, color: C.t1, fontWeight: 600 }}>Dossier de contrôle (Excel)</p>
+          <p style={{ margin: "3px 0 0", fontSize: 12.5, lineHeight: 1.55, color: C.t3 }}>
+            Un seul classeur pour la période choisie : opérations, clients, entreprises, Interac, envois, opérations de 10 000 $ et plus,
+            alertes, déclarations, journal de l'équipe et comptabilité. Le premier onglet explique chaque onglet. À remettre à Revenu Québec,
+            au CANAFE ou au comptable. Contient des renseignements personnels : à transmettre par un canal sûr.
+          </p>
+          {ctlMsg && <p style={{ margin: "6px 0 0", fontSize: 12.5, color: C.t2 }}>{ctlMsg}</p>}
+        </div>
+        <Button size="sm" variant="primary" disabled={ctlBusy} onClick={() => void exportControl()} icon={<Download style={{ width: 14, height: 14 }} />}>
+          {ctlBusy ? "Préparation…" : "Télécharger le classeur"}
+        </Button>
+      </div>
 
       <div style={{ borderTop: `1px solid ${C.bds}` }}>
         {RECORD_CATEGORIES.map((cat) => (
@@ -741,7 +777,7 @@ function RegistreView({ stats, onExport, busyKind }: {
       </div>
       <p style={{ margin: "14px 0 0", fontSize: 12.5, lineHeight: 1.6, color: C.t3, maxWidth: 760 }}>
         Les données restent en base {RECORD_RETENTION_YEARS} ans au minimum : une commande payée, une alerte ou une déclaration ne peut pas être supprimée.
-        Les pièces d'identité restent chez le fournisseur de vérification.
+        Les photos des pièces d'identité et les documents des entreprises sont gardés dans la plateforme, avec la fiche du client.
       </p>
     </>
   );

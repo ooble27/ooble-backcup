@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchCached, peek } from "@/lib/adminCache";
 import { orderRef } from "@/lib/orders";
 import { ACCOUNT_TYPE_LABEL, SOURCE_LABEL, catLabel, listExpenses, listPurchases, loadJournal, loadPnl, loadStatements } from "@/lib/ledger";
-import { downloadXlsx } from "@/lib/xlsx";
+import { downloadXlsx, type Sheet } from "@/lib/xlsx";
 import { coinNow } from "@/lib/assets";
 
 /**
@@ -106,11 +106,18 @@ async function allOrders(from: string, to: string): Promise<AcctOrder[]> {
  * Les écritures annulées y figurent, marquées comme telles, pour la piste d'audit.
  */
 export async function exportAccountingXlsx(from: string, to: string, name: string, periodLabel: string) {
+  const { sheets, count } = await accountingSheets(from, to, periodLabel);
+  downloadXlsx(`ooble-comptabilite-${name}`, sheets);
+  return count;
+}
+
+/** Les onglets comptables d'une période (réutilisés par le dossier de contrôle). */
+export async function accountingSheets(from: string, to: string, periodLabel: string): Promise<{ sheets: Sheet[]; count: number }> {
   const [orders, pnl, purchases, expenses, journal, st] = await Promise.all([allOrders(from, to), loadPnl(from, to), listPurchases(from, to), listExpenses(from, to), loadJournal(from, to, 100000), loadStatements(from, to)]);
   const dayAt = new Date(new Date(to).getTime() - 1).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
   const day = (iso: string) => new Date(iso).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
   const margin = orders.reduce((s, o) => s + (o.margin ?? 0), 0);
-  downloadXlsx(`ooble-comptabilite-${name}`, [
+  const sheets: Sheet[] = [
     { name: "Résumé", columns: [{ header: "Rubrique", width: 46 }, { header: "Montant (CAD)", fmt: "money", width: 18 }], rows: [
       ["Période", periodLabel], ["Du", day(from)], ["Au (exclu)", day(to)], ["", null],
       [`Ventes de ${coinNow()} aux clients (achats clients)`, pnl.revenue],
@@ -173,8 +180,8 @@ export async function exportAccountingXlsx(from: string, to: string, name: strin
       ["Capitaux propres", null], ...st.balance.equity.map((l) => [`${l.code} · ${l.name}`, l.amount]), ["Résultat cumulé", st.balance.earnings],
       ["Total des capitaux propres", st.balance.totalEquity], ["", null], ["Total du passif et des capitaux propres", st.balance.totalLiabilities + st.balance.totalEquity],
     ] },
-  ]);
-  return orders.length;
+  ];
+  return { sheets, count: orders.length };
 }
 
 /** Journal général en CSV, une ligne par ligne d'écriture : le format qu'importent QuickBooks, Sage et la plupart des logiciels. */

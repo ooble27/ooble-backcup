@@ -118,7 +118,7 @@ jobs:
           source "$OUT_DIR/backup.env"
           bash scripts/backup/restore-test.sh "$ARCHIVE"
 
-      - name: Garder 30 jours + le 1er de chaque mois (13 mois) + le 1er janvier (6 ans)
+      - name: Garder 30 jours + le 1er de chaque mois (13 mois) + le 1er janvier (7 ans : registres 6 ans après la fin de l'année)
         run: |
           now=$(date -u +%s); i=0
           gh release list --limit 1000 --json tagName --jq '.[].tagName' | grep '^backup-' | sort -r | while read -r tag; do
@@ -127,7 +127,7 @@ jobs:
             age=$(( (now - $(date -u -d "$day" +%s)) / 86400 ))
             [ "$i" -le 30 ] && continue
             [ "${d:8:2}" = "01" ] && [ "$age" -le 400 ] && continue
-            [ "${d:5:5}" = "01-01" ] && [ "$age" -le 2200 ] && continue
+            [ "${d:5:5}" = "01-01" ] && [ "$age" -le 2600 ] && continue
             echo "Suppression de $tag ($age jours)"
             gh release delete "$tag" --cleanup-tag --yes
           done

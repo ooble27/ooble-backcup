@@ -14,7 +14,7 @@ Chaque nuit à **3 h 17 (heure de l'Est)**, le workflow GitHub « Sauvegarde noc
    (onglet **Plateforme → Sauvegardes**).
 
 **Conservation :** les 30 dernières sauvegardes, plus celle du 1er de chaque mois pendant
-13 mois, plus celle du 1er janvier pendant 6 ans (registres CANAFE : 5 ans minimum).
+13 mois, plus celle du 1er janvier pendant 7 ans (registres : 6 ans après la fin de l'année, Revenu Québec ; CANAFE : 5 ans). Les registres eux-mêmes ne sont jamais effacés de la base.
 
 En cas d'échec, GitHub vous envoie un courriel et le back-office l'affiche en rouge.
 

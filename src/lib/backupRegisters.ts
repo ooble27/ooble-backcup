@@ -51,6 +51,11 @@ export function registersFromBackup(get: Get): { kind: RegisterKind; rows: Recor
       date: k.created_at, verifie_le: v(k.reviewed_at) ?? v(k.updated_at), client: name(p), courriel: v(p?.email),
       type_compte: v(p?.account_type), fournisseur: v(k.provider), reference_fournisseur: v(k.external_reference),
       type_document: v(k.doc_type), statut: v(k.status), note: v(k.review_note),
+      date_naissance: v(k.birth_date),
+      adresse: [k.address_line, k.city, k.province, k.postal_code].filter((x) => x != null && x !== "").join(", ") || null,
+      profession: v(k.occupation),
+      methode: k.provider === "sumsub" ? "Vérification par un fournisseur externe" : "À distance : pièce d'identité avec photo délivrée par un gouvernement, examinée par l'équipe ; compte bancaire au nom du client confirmé par le virement Interac rapproché",
+      decide_par: typeof k.reviewed_by_name === "string" ? k.reviewed_by_name.trim().split(/\s+/)[0] || null : null,
     };
   });
 

@@ -16,7 +16,8 @@ export const DOIMV_DEADLINE_BUSINESS_DAYS = 5;
 export const DOT_DEADLINE_LABEL = "dès que possible";
 /** DBT : immédiatement. */
 export const DBT_DEADLINE_LABEL = "immédiatement";
-export const RECORD_RETENTION_YEARS = 5;
+/** Conservation des registres : 6 ans (Revenu Québec, la plus longue ; CANAFE : 5 ans). */
+export const RECORD_RETENTION_YEARS = 6;
 
 /** Date ISO (AAAA-MM-JJ) + n jours ouvrables (lundi à vendredi). */
 export function addBusinessDays(isoDate: string, n: number): string {
@@ -82,7 +83,7 @@ export const ALERT_GUIDE: Record<AlertType, { why: string; steps: string[] }> = 
       "Regardez le client et ses commandes : son profil, d'où vient l'argent, à quoi sert l'opération, ce qui a changé.",
       "Ne prévenez jamais le client qu'une déclaration est envisagée : c'est interdit par la loi.",
       "Si vous avez des motifs raisonnables de soupçonner : déclarez (DOT) dès que possible, même si l'opération n'a pas abouti.",
-      "Sinon : classez sans suite en écrivant pourquoi. Ce motif est gardé 5 ans et sera lu lors d'un examen.",
+      "Sinon : classez sans suite en écrivant pourquoi. Ce motif est gardé 6 ans et sera lu lors d'un examen.",
     ],
   },
   sanctions: {
