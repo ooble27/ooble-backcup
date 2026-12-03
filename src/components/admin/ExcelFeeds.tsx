@@ -118,7 +118,7 @@ export default function ExcelFeeds() {
               <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6, color: C.t2 }}>
                 Les liens ci-dessous contiennent la clé : ils ne s'afficheront plus. Copiez-les maintenant dans Excel, sur l'ordinateur de la personne, et ne les envoyez pas par courriel.
               </p>
-              <ol style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.7, color: C.t1 }}>
+              <ol style={{ margin: 0, paddingLeft: 20, listStyle: "decimal", fontSize: 13.5, lineHeight: 1.7, color: C.t1 }}>
                 <li>Ouvrez un nouveau classeur Excel (Microsoft 365, sur Windows ou Mac).</li>
                 <li>Onglet <b>Données</b> › <b>À partir du Web</b> (ou Obtenir des données › À partir d'autres sources › À partir du Web).</li>
                 <li>Collez le lien d'un registre, puis <b>OK</b> › <b>Charger</b>. Le registre arrive dans un nouvel onglet.</li>
