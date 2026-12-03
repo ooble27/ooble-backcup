@@ -118,7 +118,7 @@ jobs:
           source "$OUT_DIR/backup.env"
           bash scripts/backup/restore-test.sh "$ARCHIVE"
 
-      - name: Garder 30 jours + le 1er de chaque mois (13 mois) + le 1er janvier (7 ans : registres 6 ans après la fin de l'année)
+      - name: Garder 30 jours + le 1er de chaque mois (13 mois) + le 1er janvier (7 ans)
         run: |
           now=$(date -u +%s); i=0
           gh release list --limit 1000 --json tagName --jq '.[].tagName' | grep '^backup-' | sort -r | while read -r tag; do
