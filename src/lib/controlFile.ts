@@ -184,7 +184,9 @@ async function teamJournal(from: string, to: string): Promise<Sheet> {
 
 /** Registres Revenu Québec (personnel, cocontractants, documents transmis, modifications) et conciliation bancaire. */
 async function rqSheets(from: string, to: string): Promise<{ sheets: Sheet[]; counts: Record<string, number> }> {
-  const [p, c, d, ch, bl] = await Promise.all([
+  const [cp, cd, p, c, d, ch, bl] = await Promise.all([
+    db.from("company_profile").select("*").eq("id", 1).maybeSingle(),
+    db.from("company_documents").select("slot, title, doc_date, file_name, created_at, created_by_name, notes").order("slot").order("created_at", { ascending: false }),
     db.from("rq_people").select("*").order("full_name"),
     db.from("rq_counterparties").select("*").order("name"),
     db.from("rq_documents").select("*").order("sent_on"),
@@ -200,9 +202,26 @@ async function rqSheets(from: string, to: string): Promise<{ sheets: Sheet[]; co
   const ROLE: Record<string, string> = { dirigeant: "Dirigeant", administrateur: "Administrateur", associe: "Associé", actionnaire: "Actionnaire", employe: "Employé", repondant: "Répondant", autre: "Autre" };
   const CAT: Record<string, string> = { fournisseur_liquidites: "Fournisseur de liquidités", banque: "Institution financière", preteur: "Prêteur", mandataire: "Mandataire", prestataire: "Prestataire", partenaire: "Partenaire", autre: "Autre" };
   const ST: Record<string, string> = { a_declarer: "À déclarer", declaree: "Déclarée", sans_objet: "Sans objet" };
+  const pf = (cp.data ?? {}) as Row;
+  const PF: [string, string][] = [
+    ["legal_name", "Dénomination sociale"], ["trade_name", "Nom commercial"], ["neq", "NEQ"], ["legal_form", "Forme juridique"], ["incorporation_law", "Loi constitutive"],
+    ["incorporated_on", "Constituée le"], ["head_office", "Siège social"], ["phone", "Téléphone"], ["email", "Courriel"], ["fiscal_year_end", "Fin d'exercice"],
+    ["directors_count", "Administrateurs"], ["share_capital", "Capital-actions"], ["subsidiaries", "Filiales"], ["parent_company", "Société mère"], ["employees", "Employés"],
+    ["msb_categories", "Catégorie de services monétaires"], ["rq_file_number", "Dossier Revenu Québec"], ["rq_application_date", "Demande de permis déposée le"],
+    ["rq_permit_number", "Permis ESM"], ["rq_permit_issued_on", "Permis délivré le"], ["fintrac_number", "Inscription CANAFE"], ["fintrac_registered_on", "Inscrite le"],
+    ["respondent_name", "Répondant"], ["compliance_officer", "Agent de conformité"], ["liquidity_provider", "Fournisseur de liquidité"],
+  ];
+  const companySheet = sheet("L'entreprise", [{ key: "k", header: "Rubrique", width: 32 }, { key: "v", header: "Valeur", width: 80 }],
+    PF.map(([key, label]) => ({ k: label, v: pf[key] ?? "" })));
+  const piecesSheet = sheet("Pièces de l'entreprise", [
+    { key: "slot", header: "Type", width: 22 }, { key: "title", header: "Document", width: 40 }, { key: "doc_date", header: "Date du document", width: 14 },
+    { key: "file_name", header: "Fichier", width: 34 }, { key: "created_at", header: "Déposé le", fmt: "date", width: 17 }, { key: "created_by_name", header: "Par", width: 12 }, { key: "notes", header: "Notes", width: 30 },
+  ], (cd.data ?? []) as Row[]);
   return {
-    counts: { personnel: people.length, cocontractants: cps.length, documents: docs.length, modifications: changes.length, banque: bank.length },
+    counts: { pieces: ((cd.data ?? []) as Row[]).length, personnel: people.length, cocontractants: cps.length, documents: docs.length, modifications: changes.length, banque: bank.length },
     sheets: [
+      companySheet,
+      piecesSheet,
       sheet("Personnel et dirigeants", [
         { key: "full_name", header: "Nom", width: 26 }, { key: "role_l", header: "Rôle", width: 16 }, { key: "functions", header: "Fonctions", width: 26 },
         { key: "address", header: "Adresse du domicile", width: 36 }, { key: "phone", header: "Téléphone", width: 16 }, { key: "birth_date", header: "Date de naissance", width: 13 },
@@ -253,6 +272,8 @@ function readme(periodLabel: string, counts: Record<string, number>): Sheet {
       line("Alertes", `Ce que la surveillance a signalé et la décision prise, avec son motif. (${counts.alertes ?? 0})`, "Surveillance continue"),
       line("Déclarations", `Les déclarations faites au CANAFE et leur numéro. (${counts.declarations ?? 0})`, "Copie des déclarations"),
       line("Journal de l'équipe", `Qui a fait quoi dans le back-office (prénom), et ce que la plateforme a fait seule. (${counts.journal ?? 0})`, "Piste d'audit"),
+      line("L'entreprise", "La fiche d'Ooble Technologies inc. : NEQ, forme juridique, siège, structure, permis ESM, inscription CANAFE, répondant.", "Renseignements du permis (Revenu Québec)"),
+      line("Pièces de l'entreprise", `Les documents officiels déposés (statuts, résolutions, plan d'affaires, organigramme, états financiers…) ; les fichiers sont dans le back-office. (${counts.pieces ?? 0})`, "Dossier de l'entreprise (Revenu Québec)"),
       line("Personnel et dirigeants", `Nom, adresse, téléphone et fonctions des dirigeants, administrateurs, associés, actionnaires et employés. (${counts.personnel ?? 0})`, "Dossier du personnel (Revenu Québec)"),
       line("Cocontractants", `Sources de liquidités, institutions financières, prêteurs, prestataires : identité vérifiée et documents. (${counts.cocontractants ?? 0})`, "Dossier des cocontractants (Revenu Québec)"),
       line("Documents transmis", `Chaque document envoyé à Revenu Québec ou au CANAFE ; le fichier est dans le back-office. (${counts.documents ?? 0})`, "Dossier des documents transmis (Revenu Québec)"),

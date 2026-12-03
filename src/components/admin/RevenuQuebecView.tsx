@@ -1,174 +1,371 @@
 /**
- * Conformité › Revenu Québec : les registres propres à l'entreprise de services monétaires (LESM).
+ * Conformité › Revenu Québec : tout ce que l'entreprise de services monétaires doit tenir (LESM), rangé en
+ * sections simples. Chaque section dit à quoi elle sert et ce qu'il faut faire.
  *
- *   À déclarer      les modifications à transmettre (15 du mois suivant ; sans délai si le permis est touché)
- *   Personnel       dirigeants, administrateurs, associés, actionnaires, employés, répondant
- *   Cocontractants  sources de liquidités, institutions financières, prêteurs, prestataires (identité vérifiée)
- *   Documents       tout ce qui a été transmis à Revenu Québec (et au CANAFE), avec le fichier
+ *   Vue d'ensemble   où en est le permis, l'inscription CANAFE, les pièces, ce qui est à déclarer, les échéances
+ *   L'entreprise     la fiche : identité, structure, autorisations, responsables
+ *   Pièces           les documents de l'entreprise (statuts, résolutions, plan, organigramme…), par version
+ *   Personnel        dirigeants, administrateurs, actionnaires, employés, répondant
+ *   Cocontractants   sources de liquidités, institution financière, prêteurs, prestataires
+ *   Documents        tout ce qui a été transmis à Revenu Québec et au CANAFE
+ *   À déclarer       les modifications à transmettre (15 du mois suivant ; sans délai si le permis est touché)
  *
- * Rien ne s'efface : un départ ou une fin de relation se marque par une date. Style plat du back-office.
+ * Rien ne s'efface : un départ, une fin de relation ou une nouvelle version se marquent par une date.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileText, Plus, Upload } from "lucide-react";
+import { ChevronRight, Plus, Upload } from "lucide-react";
 import { logAdminAction } from "@/lib/audit";
 import {
-  AUTHORITIES, CP_CATEGORIES, DOC_KINDS, PERSON_ROLES, addChange, authorityLabel, cpLabel, docKindLabel, loadRq, openRqFile, roleLabel,
-  saveCounterparty, saveDocument, savePerson, setChangeStatus, uploadRqFile,
-  type Authority, type CpCategory, type DocKind, type PersonRole, type RqChange, type RqCounterparty, type RqDocument, type RqPerson,
+  AUTHORITIES, COMPANY_SLOTS, CP_CATEGORIES, DOC_KINDS, PERSON_ROLES, addChange, addCompanyDocument, attachDocumentFile, authorityLabel, cpLabel,
+  docKindLabel, loadCompany, loadRq, openRqFile, roleLabel, saveCompanyProfile, saveCounterparty, saveDocument, savePerson, setChangeStatus, uploadRqFile,
+  type Authority, type CompanyDocument, type CompanyProfile, type CpCategory, type DocKind, type PersonRole, type RqChange, type RqCounterparty,
+  type RqDocument, type RqPerson,
 } from "@/lib/rqRegisters";
 import { C, FONT } from "./adminTheme";
 import { Button, Field, SidePanel, TextArea, TextInput, fieldInput } from "./ui";
+import { DataTable, FilterChips, type Column } from "./layout";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 const dayFr = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" }) : "—");
 const daysTo = (d: string) => Math.round((new Date(`${d}T12:00:00`).getTime() - new Date(`${today()}T12:00:00`).getTime()) / 86400000);
+const addYears = (d: string, n: number) => { const x = new Date(`${d}T12:00:00`); x.setFullYear(x.getFullYear() + n); return x.toISOString().slice(0, 10); };
 
 type Panel =
   | { kind: "person"; row: Partial<RqPerson> }
   | { kind: "cp"; row: Partial<RqCounterparty> }
   | { kind: "doc"; changeId?: string }
   | { kind: "change" }
-  | { kind: "close"; change: RqChange };
+  | { kind: "close"; change: RqChange }
+  | { kind: "profile" }
+  | { kind: "piece"; slot: string };
+
+type Sec = "apercu" | "entreprise" | "pieces" | "personnel" | "cocontractants" | "documents" | "declarer";
 
 const sel: React.CSSProperties = { ...fieldInput, appearance: "auto" };
-const h2: React.CSSProperties = { margin: 0, fontSize: 15, fontWeight: 600, color: C.t1 };
-const sub: React.CSSProperties = { margin: "3px 0 0", fontSize: 12.5, lineHeight: 1.55, color: C.t3, maxWidth: 760 };
-const row: React.CSSProperties = { display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", padding: "12px 4px", borderBottom: `1px solid ${C.bds}` };
 const link: React.CSSProperties = { all: "unset", cursor: "pointer", fontSize: 13, color: C.t1, textDecoration: "underline", textUnderlineOffset: 4 };
+const quiet: React.CSSProperties = { ...link, color: C.t3 };
+const k: React.CSSProperties = { fontSize: 12.5, color: C.t3 };
+const v: React.CSSProperties = { fontSize: 14, color: C.t1, lineHeight: 1.5 };
 
-function Section({ title, text, action, children }: { title: string; text: string; action?: React.ReactNode; children: React.ReactNode }) {
+/** En-tête d'une section : titre, à quoi elle sert, action principale. */
+function Head({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
   return (
-    <section style={{ marginTop: 34 }}>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 14, flexWrap: "wrap", paddingBottom: 12, borderBottom: `1px solid ${C.bds}` }}>
-        <div style={{ flex: "1 1 320px", minWidth: 0 }}><h2 style={h2}>{title}</h2><p style={sub}>{text}</p></div>
-        {action}
+    <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap", margin: "26px 0 6px" }}>
+      <div style={{ flex: "1 1 360px", minWidth: 0 }}>
+        <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: "-0.02em", color: C.t1 }}>{title}</h2>
+        <p style={{ margin: "6px 0 0", fontSize: 13.5, lineHeight: 1.6, color: C.t2, maxWidth: 820 }}>{text}</p>
       </div>
-      {children}
-    </section>
+      {action}
+    </div>
   );
 }
 
-const Empty = ({ text }: { text: string }) => <p style={{ margin: 0, padding: "14px 4px", fontSize: 13, color: C.t3 }}>{text}</p>;
+/** Une ligne libellé / valeur (fiche de l'entreprise, vue d'ensemble). */
+function Line({ label, children, onClick }: { label: string; children: React.ReactNode; onClick?: () => void }) {
+  const inner = (
+    <>
+      <span style={{ ...k, flex: "0 0 220px", maxWidth: "40%" }}>{label}</span>
+      <span style={{ ...v, flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{children}</span>
+      {onClick && <ChevronRight style={{ width: 16, height: 16, color: C.t3, flex: "none" }} />}
+    </>
+  );
+  const st: React.CSSProperties = { display: "flex", alignItems: "baseline", gap: 16, padding: "13px 4px", borderBottom: `1px solid ${C.bds}`, width: "100%", boxSizing: "border-box" };
+  return onClick
+    ? <button type="button" onClick={onClick} style={{ all: "unset", cursor: "pointer", ...st }}>{inner}</button>
+    : <div style={st}>{inner}</div>;
+}
+
+const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <section style={{ marginTop: 22 }}>
+    <p style={{ margin: "0 0 4px", fontSize: 11.5, letterSpacing: ".1em", textTransform: "uppercase", color: C.t3 }}>{title}</p>
+    <div style={{ borderTop: `1px solid ${C.bds}` }}>{children}</div>
+  </section>
+);
+
+const Empty = ({ text }: { text: string }) => <p style={{ margin: 0, padding: "16px 4px", fontSize: 13.5, color: C.t3, borderTop: `1px solid ${C.bds}` }}>{text}</p>;
 
 export default function RevenuQuebecView() {
   const [data, setData] = useState<{ people: RqPerson[]; cps: RqCounterparty[]; docs: RqDocument[]; changes: RqChange[] } | null>(null);
+  const [company, setCompany] = useState<{ profile: CompanyProfile | null; docs: CompanyDocument[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [sec, setSec] = useState<Sec>("apercu");
   const [showEnded, setShowEnded] = useState(false);
 
   const reload = useCallback(async () => {
-    try { setData(await loadRq()); setErr(null); } catch (e) { setErr(e instanceof Error ? e.message : "Lecture impossible."); }
+    try {
+      const [r, c] = await Promise.all([loadRq(), loadCompany()]);
+      setData(r); setCompany(c); setErr(null);
+    } catch (e) { setErr(e instanceof Error ? e.message : "Lecture impossible."); }
   }, []);
   useEffect(() => { void reload(); }, [reload]);
+  const saved = () => { setPanel(null); void reload(); };
 
   const open = useMemo(() => (data?.changes ?? []).filter((c) => c.status === "a_declarer"), [data]);
-  const closed = useMemo(() => (data?.changes ?? []).filter((c) => c.status !== "a_declarer").slice(-8).reverse(), [data]);
+  const history = useMemo(() => (data?.changes ?? []).filter((c) => c.status !== "a_declarer").reverse(), [data]);
   const people = (data?.people ?? []).filter((p) => showEnded || !p.ended_on);
   const cps = (data?.cps ?? []).filter((c) => showEnded || !c.relation_ended_on);
-  const next = open[0];
+  const toVerify = (data?.cps ?? []).filter((c) => !c.relation_ended_on && !c.identity_verified_on).length;
+  const latest = useMemo(() => {
+    const m = new Map<string, CompanyDocument[]>();
+    for (const d of company?.docs ?? []) m.set(d.slot, [...(m.get(d.slot) ?? []), d]);
+    return m;
+  }, [company]);
+  const filled = COMPANY_SLOTS.filter((s) => s.key !== "autre" && latest.has(s.key)).length;
+  const expected = COMPANY_SLOTS.filter((s) => s.key !== "autre").length;
+  const pf = company?.profile ?? null;
   const docName = (id: string | null) => data?.docs.find((d) => d.id === id)?.title ?? null;
+  const loading = data === null || company === null;
+
+  const go = (s: Sec) => { setSec(s); window.scrollTo({ top: 0 }); };
+
+  /* ─── Échéances ─── */
+  const year = Number(today().slice(0, 4));
+  const deadlines: { label: string; when: string; note: string; to: Sec }[] = [];
+  if (pf?.rq_permit_number) deadlines.push({ label: "Droits annuels du permis ESM", when: `${today() <= `${year}-03-31` ? year : year + 1}-03-31`, note: "826 $ par catégorie ; preuve dans Documents transmis.", to: "documents" });
+  if (open[0]) deadlines.push({ label: "Prochaine modification à déclarer", when: open[0].due_on, note: open[0].subject, to: "declarer" });
+  if (pf?.fintrac_registered_on) deadlines.push({ label: "Renouvellement de l'inscription au CANAFE", when: addYears(pf.fintrac_registered_on, 2), note: "Tous les 2 ans.", to: "pieces" });
+  if (pf?.incorporated_on) deadlines.push({ label: "Mise à jour annuelle au Registraire des entreprises", when: `${year + (today() > `${year}-12-04` ? 1 : 0)}-${pf.incorporated_on.slice(5, 10)}`, note: "Période fixée par le Registraire ; changement à déclarer dans les 30 jours.", to: "pieces" });
+  deadlines.sort((a, b) => a.when.localeCompare(b.when));
+
+  const nav: { id: Sec; label: string; count?: number; alert?: boolean }[] = [
+    { id: "apercu", label: "Vue d'ensemble" },
+    { id: "entreprise", label: "L'entreprise" },
+    { id: "pieces", label: "Pièces", count: loading ? undefined : expected - filled, alert: true },
+    { id: "personnel", label: "Personnel", count: data?.people.filter((p) => !p.ended_on).length },
+    { id: "cocontractants", label: "Cocontractants", count: data?.cps.filter((c) => !c.relation_ended_on).length },
+    { id: "documents", label: "Documents transmis", count: data?.docs.length },
+    { id: "declarer", label: "À déclarer", count: loading ? undefined : open.length, alert: true },
+  ];
+
+  const personCols: Column<RqPerson>[] = [
+    { key: "n", header: "Nom", render: (p) => <span style={{ color: C.t1 }}>{p.full_name}</span>, sort: (p) => p.full_name },
+    { key: "r", header: "Rôle", render: (p) => roleLabel(p.role) + (p.ownership_pct != null ? ` · ${p.ownership_pct} %` : ""), hideBelow: 700 },
+    { key: "f", header: "Fonctions", render: (p) => <span style={{ color: C.t2 }}>{p.functions ?? "—"}</span>, hideBelow: 1100 },
+    { key: "c", header: "Coordonnées", render: (p) => <span style={{ color: C.t2 }}>{[p.phone, p.address].filter(Boolean).join(" · ") || "À compléter"}</span>, hideBelow: 900 },
+    { key: "d", header: "Depuis", render: (p) => (p.ended_on ? `Parti le ${dayFr(p.ended_on)}` : dayFr(p.started_on)), sort: (p) => p.started_on ?? "" },
+  ];
+  const cpCols: Column<RqCounterparty>[] = [
+    { key: "n", header: "Nom", render: (c) => <span style={{ color: C.t1 }}>{c.name}</span>, sort: (c) => c.name },
+    { key: "c", header: "Catégorie", render: (c) => cpLabel(c.category) + (c.operating_account ? " · compte d'opération" : c.liquidity_source ? " · liquidités" : ""), hideBelow: 700 },
+    { key: "i", header: "Identité", render: (c) => (c.identity_verified_on ? `Vérifiée le ${dayFr(c.identity_verified_on)}` : <span style={{ color: C.coral }}>À vérifier</span>) },
+    { key: "d", header: "Documents", render: (c) => (c.documents.length ? String(c.documents.length) : "—"), hideBelow: 900 },
+  ];
+  const docCols: Column<RqDocument>[] = [
+    { key: "d", header: "Envoyé le", render: (d) => dayFr(d.sent_on), sort: (d) => d.sent_on },
+    { key: "t", header: "Document", render: (d) => <span><span style={{ color: C.t1 }}>{d.title}</span><span style={{ display: "block", fontSize: 12, color: C.t3 }}>{docKindLabel(d.kind)}</span></span> },
+    { key: "o", header: "Organisme", render: (d) => authorityLabel(d.authority), hideBelow: 900 },
+    { key: "r", header: "Référence", render: (d) => d.reference ?? "—", hideBelow: 700 },
+    { key: "f", header: "Fichier", render: (d) => (d.file_path
+      ? <button type="button" style={link} onClick={(e) => { e.stopPropagation(); void openRqFile(d.file_path!).catch((x) => setErr(x.message)); }}>Voir</button>
+      : <AttachFile doc={d} onDone={() => void reload()} onError={setErr} />) },
+  ];
 
   return (
-    <div style={{ fontFamily: FONT }}>
-      <p style={{ margin: "22px 0 0", fontSize: "clamp(18px, 1.8vw, 22px)", lineHeight: 1.4, letterSpacing: "-0.02em", color: C.t2, maxWidth: 880 }}>
-        {data === null ? "…" : open.length === 0
-          ? <>Aucune modification à déclarer à Revenu Québec.</>
-          : <><b style={{ color: C.coral, fontWeight: 600 }}>{open.length}</b> modification{open.length > 1 ? "s" : ""} à déclarer, la prochaine avant le <b style={{ color: C.t1, fontWeight: 600 }}>{dayFr(next.due_on)}</b>.</>}
-        {" "}<span style={{ color: C.t3 }}>Ces registres sont tenus à jour en continu et inclus dans le dossier de contrôle.</span>
-      </p>
-      {err && <p style={{ margin: "10px 0 0", fontSize: 13, color: C.t2 }}>{err}</p>}
+    <div style={{ fontFamily: FONT, marginTop: 18 }}>
+      <FilterChips value={sec} onChange={go} options={nav} />
+      {err && <p style={{ margin: "12px 0 0", fontSize: 13, color: C.t2 }}>{err}</p>}
+      {loading && <p style={{ margin: "24px 0", fontSize: 13, color: C.t3 }}>…</p>}
 
-      {/* À déclarer */}
-      <Section title="Modifications à déclarer" text="Chaque arrivée, départ ou changement au personnel et aux dirigeants, et chaque nouvelle institution financière, prêteur ou mandataire. Avis écrit au plus tard le 15 du mois suivant ; sans délai si le changement touche la validité du permis (accusation, faillite, révocation par un autre organisme)."
-        action={<Button size="sm" onClick={() => setPanel({ kind: "change" })} icon={<Plus style={{ width: 14, height: 14 }} />}>Ajouter un changement</Button>}>
-        {open.length === 0 ? <Empty text="Rien à déclarer." /> : open.map((c) => {
-          const left = daysTo(c.due_on);
-          return (
-            <div key={c.id} style={row}>
-              <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-                <p style={{ margin: 0, fontSize: 13.5, color: C.t1 }}>{c.subject}</p>
-                <p style={{ margin: "2px 0 0", fontSize: 12.5, color: C.t3 }}>
-                  {c.detail ? `${c.detail} · ` : ""}le {dayFr(c.happened_on)} · {c.affects_validity ? "à déclarer sans délai" : `avant le ${dayFr(c.due_on)}`}
-                  {left < 0 ? ` · en retard de ${-left} jour${-left > 1 ? "s" : ""}` : left <= 5 ? ` · dans ${left} jour${left > 1 ? "s" : ""}` : ""}
-                </p>
-              </div>
-              <span style={{ display: "flex", gap: 14 }}>
-                <button type="button" style={link} onClick={() => setPanel({ kind: "doc", changeId: c.id })}>Marquer déclarée</button>
-                <button type="button" style={{ ...link, color: C.t3 }} onClick={() => setPanel({ kind: "close", change: c })}>Sans objet</button>
-              </span>
-            </div>
-          );
-        })}
-        {closed.length > 0 && (
-          <p style={{ margin: "10px 0 0", fontSize: 12.5, color: C.t3, lineHeight: 1.7 }}>
-            Récemment : {closed.map((c) => `${c.subject} (${c.status === "declaree" ? `déclarée${docName(c.document_id) ? ` : ${docName(c.document_id)}` : ""}` : "sans objet"})`).join(" · ")}
-          </p>
-        )}
-      </Section>
+      {!loading && sec === "apercu" && (
+        <>
+          <Head title="Vue d'ensemble" text="Où en est Ooble face à Revenu Québec et au CANAFE. Chaque ligne mène à la section concernée." />
+          <Group title="Autorisations">
+            <Line label="Permis ESM (Revenu Québec)" onClick={() => go("entreprise")}>
+              {pf?.rq_permit_number
+                ? <>Permis n° {pf.rq_permit_number}{pf.rq_permit_issued_on ? `, délivré le ${dayFr(pf.rq_permit_issued_on)}` : ""}</>
+                : <>Demande déposée{pf?.rq_application_date ? ` le ${dayFr(pf.rq_application_date)}` : ""}{pf?.rq_file_number ? ` · dossier ${pf.rq_file_number}` : ""} · en attente de décision</>}
+            </Line>
+            <Line label="Inscription au CANAFE" onClick={() => go("entreprise")}>{pf?.fintrac_number ? `Inscrite sous le numéro ${pf.fintrac_number}${pf.fintrac_registered_on ? ` depuis le ${dayFr(pf.fintrac_registered_on)}` : ""}` : "À compléter"}</Line>
+            <Line label="Catégorie de services" onClick={() => go("entreprise")}>{pf?.msb_categories ?? "—"}</Line>
+            <Line label="Répondant et agent de conformité" onClick={() => go("personnel")}>{pf?.respondent_name ?? "—"}{pf?.compliance_officer && pf.compliance_officer !== pf.respondent_name ? ` · agent de conformité : ${pf.compliance_officer}` : ""}</Line>
+          </Group>
+          <Group title="Registres">
+            <Line label="Pièces de l'entreprise" onClick={() => go("pieces")}>{filled} sur {expected} déposées{filled < expected ? " : déposer les autres" : ""}</Line>
+            <Line label="Modifications à déclarer" onClick={() => go("declarer")}>{open.length === 0 ? "Aucune" : `${open.length}, la prochaine avant le ${dayFr(open[0].due_on)}`}</Line>
+            <Line label="Cocontractants" onClick={() => go("cocontractants")}>{(data?.cps ?? []).filter((c) => !c.relation_ended_on).length} au dossier{toVerify ? ` · ${toVerify} identité${toVerify > 1 ? "s" : ""} à vérifier` : ""}</Line>
+            <Line label="Personnel et dirigeants" onClick={() => go("personnel")}>{(data?.people ?? []).filter((p) => !p.ended_on).length} personne{(data?.people ?? []).filter((p) => !p.ended_on).length > 1 ? "s" : ""}</Line>
+            <Line label="Documents transmis" onClick={() => go("documents")}>{(data?.docs ?? []).length} document{(data?.docs ?? []).length > 1 ? "s" : ""}{(data?.docs ?? []).some((d) => !d.file_path) ? " · fichiers à joindre" : ""}</Line>
+          </Group>
+          <Group title="Prochaines échéances">
+            {deadlines.length === 0 ? <Empty text="Aucune échéance." /> : deadlines.map((d) => {
+              const left = daysTo(d.when);
+              return <Line key={d.label} label={dayFr(d.when)} onClick={() => go(d.to)}>{d.label}<span style={{ display: "block", ...k }}>{d.note}{left < 0 ? ` · dépassée de ${-left} jours` : left <= 30 ? ` · dans ${left} jours` : ""}</span></Line>;
+            })}
+          </Group>
+        </>
+      )}
 
-      <div style={{ marginTop: 18 }}>
-        <label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 12.5, color: C.t3, cursor: "pointer" }}>
-          <input type="checkbox" checked={showEnded} onChange={(e) => setShowEnded(e.target.checked)} /> Afficher aussi les personnes parties et les relations terminées
-        </label>
-      </div>
+      {!loading && sec === "entreprise" && (
+        <>
+          <Head title="L'entreprise" text="La fiche d'Ooble Technologies inc., reprise de ses documents officiels. C'est ce qu'un inspecteur vérifie en premier."
+            action={<Button size="sm" onClick={() => setPanel({ kind: "profile" })}>Modifier la fiche</Button>} />
+          <Group title="Identité">
+            <Line label="Dénomination sociale">{pf?.legal_name ?? "—"}</Line>
+            <Line label="Nom commercial">{pf?.trade_name ?? "—"}</Line>
+            <Line label="NEQ">{pf?.neq ?? "—"}</Line>
+            <Line label="Forme juridique">{pf?.legal_form ?? "—"}{pf?.incorporation_law ? ` · ${pf.incorporation_law}` : ""}</Line>
+            <Line label="Constituée le">{dayFr(pf?.incorporated_on ?? null)}</Line>
+            <Line label="Siège social">{pf?.head_office ?? "—"}</Line>
+            <Line label="Téléphone · courriel">{[pf?.phone, pf?.email].filter(Boolean).join(" · ") || "—"}</Line>
+            <Line label="Fin d'exercice financier">{pf?.fiscal_year_end ?? "—"}</Line>
+          </Group>
+          <Group title="Structure">
+            <Line label="Administrateurs">{pf?.directors_count ?? "—"}</Line>
+            <Line label="Capital-actions">{pf?.share_capital ?? "—"}</Line>
+            <Line label="Filiales · société mère">{[pf?.subsidiaries, pf?.parent_company].map((x) => x ?? "—").join(" · ")}</Line>
+            <Line label="Employés">{pf?.employees ?? "—"}</Line>
+          </Group>
+          <Group title="Autorisations">
+            <Line label="Catégorie de services monétaires">{pf?.msb_categories ?? "—"}</Line>
+            <Line label="Dossier Revenu Québec">{pf?.rq_file_number ?? "—"}{pf?.rq_application_date ? ` · demande du ${dayFr(pf.rq_application_date)}` : ""}</Line>
+            <Line label="Permis ESM">{pf?.rq_permit_number ? `N° ${pf.rq_permit_number}${pf.rq_permit_issued_on ? `, délivré le ${dayFr(pf.rq_permit_issued_on)}` : ""}` : "En attente de décision"}</Line>
+            <Line label="Inscription au CANAFE">{pf?.fintrac_number ?? "—"}{pf?.fintrac_registered_on ? ` · depuis le ${dayFr(pf.fintrac_registered_on)}` : ""}</Line>
+          </Group>
+          <Group title="Responsables et partenaires">
+            <Line label="Répondant (Revenu Québec)">{pf?.respondent_name ?? "—"}</Line>
+            <Line label="Agent de conformité (CANAFE)">{pf?.compliance_officer ?? "—"}</Line>
+            <Line label="Fournisseur de liquidité">{pf?.liquidity_provider ?? "—"}</Line>
+          </Group>
+          {pf?.updated_at && <p style={{ ...k, margin: "12px 0 0" }}>Fiche mise à jour le {new Date(pf.updated_at).toLocaleString("fr-CA", { dateStyle: "long", timeStyle: "short" })}.</p>}
+        </>
+      )}
 
-      {/* Personnel et dirigeants */}
-      <Section title="Personnel et dirigeants" text="Nom, adresse du domicile, téléphone et fonctions de chaque dirigeant, administrateur, associé, actionnaire (propriété ou contrôle) et employé. Un départ se marque par une date : rien ne s'efface."
-        action={<Button size="sm" onClick={() => setPanel({ kind: "person", row: { role: "employe", started_on: today() } })} icon={<Plus style={{ width: 14, height: 14 }} />}>Ajouter une personne</Button>}>
-        {people.length === 0 ? <Empty text="Aucune personne au dossier. Ajoutez au moins le répondant, les dirigeants et les administrateurs." /> : people.map((p) => (
-          <div key={p.id} style={{ ...row, opacity: p.ended_on ? 0.55 : 1 }}>
-            <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-              <p style={{ margin: 0, fontSize: 13.5, color: C.t1 }}>{p.full_name} <span style={{ color: C.t3 }}>· {roleLabel(p.role)}{p.ownership_pct != null ? ` · ${p.ownership_pct} %` : ""}</span></p>
-              <p style={{ margin: "2px 0 0", fontSize: 12.5, color: C.t3 }}>
-                {[p.functions, p.phone, p.address].filter(Boolean).join(" · ") || "Coordonnées à compléter"} · {p.ended_on ? `parti le ${dayFr(p.ended_on)}` : `depuis le ${dayFr(p.started_on)}`}
-              </p>
-            </div>
-            <button type="button" style={link} onClick={() => setPanel({ kind: "person", row: p })}>Modifier</button>
+      {!loading && sec === "pieces" && (
+        <>
+          <Head title="Pièces de l'entreprise" text={`Les documents officiels d'Ooble : ${filled} sur ${expected} déposés. Déposer une nouvelle version garde l'ancienne au dossier.`} />
+          <div style={{ borderTop: `1px solid ${C.bds}`, marginTop: 14 }}>
+            {COMPANY_SLOTS.map((s) => {
+              const list = latest.get(s.key) ?? [];
+              const cur = list[0];
+              return (
+                <div key={s.key} style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", padding: "14px 4px", borderBottom: `1px solid ${C.bds}` }}>
+                  <div style={{ flex: "1 1 360px", minWidth: 0 }}>
+                    <p style={{ margin: 0, fontSize: 14, color: C.t1 }}>
+                      {s.title} <span style={{ ...k, marginLeft: 6, color: cur ? C.t3 : s.key === "autre" ? C.t3 : C.coral }}>{cur ? "Déposé" : s.key === "autre" ? "" : "À déposer"}</span>
+                    </p>
+                    <p style={{ margin: "3px 0 0", fontSize: 12.5, color: C.t3, lineHeight: 1.5 }}>
+                      {cur ? `${cur.title}${cur.doc_date ? ` · ${dayFr(cur.doc_date)}` : ""} · déposé le ${dayFr(cur.created_at)}${cur.created_by_name ? ` par ${cur.created_by_name}` : ""}${list.length > 1 ? ` · ${list.length} versions` : ""}` : s.why}
+                    </p>
+                    {list.length > 1 && (
+                      <p style={{ margin: "4px 0 0", fontSize: 12.5, color: C.t3 }}>
+                        Versions précédentes : {list.slice(1).map((d, i) => (
+                          <span key={d.id}>{i ? " · " : ""}<button type="button" style={{ ...quiet, fontSize: 12.5 }} onClick={() => void openRqFile(d.file_path).catch((x) => setErr(x.message))}>{dayFr(d.created_at)}</button></span>
+                        ))}
+                      </p>
+                    )}
+                  </div>
+                  <span style={{ display: "flex", gap: 16 }}>
+                    {cur && <button type="button" style={link} onClick={() => void openRqFile(cur.file_path).catch((x) => setErr(x.message))}>Voir</button>}
+                    <button type="button" style={cur ? quiet : link} onClick={() => setPanel({ kind: "piece", slot: s.key })}>{cur ? "Nouvelle version" : "Déposer"}</button>
+                  </span>
+                </div>
+              );
+            })}
           </div>
-        ))}
-      </Section>
+        </>
+      )}
 
-      {/* Cocontractants */}
-      <Section title="Cocontractants et sources de liquidités" text="Toute personne ou entreprise avec qui Ooble fait affaire, sans égard au montant : fournisseurs de crypto, institutions financières (dont le compte d'opération au nom d'Ooble), prêteurs, prestataires. Identité vérifiée comme pour un client et conservée 6 ans."
-        action={<Button size="sm" onClick={() => setPanel({ kind: "cp", row: { category: "fournisseur_liquidites", kind: "entreprise", liquidity_source: true, relation_started_on: today() } })} icon={<Plus style={{ width: 14, height: 14 }} />}>Ajouter un cocontractant</Button>}>
-        {cps.length === 0 ? <Empty text="Aucun cocontractant. Ajoutez au moins la banque du compte d'opération et chaque fournisseur de liquidités." /> : cps.map((c) => (
-          <div key={c.id} style={{ ...row, opacity: c.relation_ended_on ? 0.55 : 1 }}>
-            <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-              <p style={{ margin: 0, fontSize: 13.5, color: C.t1 }}>
-                {c.name} <span style={{ color: C.t3 }}>· {cpLabel(c.category)}{c.liquidity_source ? " · source de liquidités" : ""}{c.operating_account ? " · compte d'opération" : ""}</span>
-              </p>
-              <p style={{ margin: "2px 0 0", fontSize: 12.5, color: C.t3 }}>
-                {c.identity_verified_on ? `Identité vérifiée le ${dayFr(c.identity_verified_on)}${c.identity_method ? ` (${c.identity_method})` : ""}` : "Identité à vérifier"}
-                {c.documents.length ? ` · ${c.documents.length} document${c.documents.length > 1 ? "s" : ""}` : ""}
-                {c.relation_ended_on ? ` · relation terminée le ${dayFr(c.relation_ended_on)}` : ""}
-              </p>
+      {!loading && sec === "personnel" && (
+        <>
+          <Head title="Personnel et dirigeants" text="Nom, adresse du domicile, téléphone et fonctions de chaque dirigeant, administrateur, actionnaire, associé et employé. Une arrivée, un départ ou un changement crée une modification à déclarer."
+            action={<Button size="sm" onClick={() => setPanel({ kind: "person", row: { role: "employe", started_on: today() } })} icon={<Plus style={{ width: 14, height: 14 }} />}>Ajouter une personne</Button>} />
+          <ShowEnded value={showEnded} onChange={setShowEnded} label="Afficher aussi les personnes parties" />
+          <DataTable rows={people} columns={personCols} rowKey={(p) => p.id} onRowClick={(p) => setPanel({ kind: "person", row: p })}
+            empty={<Empty text="Aucune personne. Ajoutez le répondant, les dirigeants et chaque employé." />} />
+        </>
+      )}
+
+      {!loading && sec === "cocontractants" && (
+        <>
+          <Head title="Cocontractants et sources de liquidités" text="Toute personne ou entreprise avec qui Ooble fait affaire, quel que soit le montant : fournisseur de liquidité, institution financière, prêteurs, prestataires. Leur identité se vérifie comme celle d'un client."
+            action={<Button size="sm" onClick={() => setPanel({ kind: "cp", row: { category: "fournisseur_liquidites", kind: "entreprise", liquidity_source: true, relation_started_on: today() } })} icon={<Plus style={{ width: 14, height: 14 }} />}>Ajouter un cocontractant</Button>} />
+          <ShowEnded value={showEnded} onChange={setShowEnded} label="Afficher aussi les relations terminées" />
+          <DataTable rows={cps} columns={cpCols} rowKey={(c) => c.id} onRowClick={(c) => setPanel({ kind: "cp", row: c })}
+            empty={<Empty text="Aucun cocontractant." />} />
+        </>
+      )}
+
+      {!loading && sec === "documents" && (
+        <>
+          <Head title="Documents transmis" text="L'original de chaque document envoyé à Revenu Québec ou au CANAFE : demande de permis, avis de modification, réponses, paiement des droits. Un document sans fichier attend sa copie."
+            action={<Button size="sm" onClick={() => setPanel({ kind: "doc" })} icon={<Upload style={{ width: 14, height: 14 }} />}>Ajouter un document</Button>} />
+          <DataTable rows={data?.docs ?? []} columns={docCols} rowKey={(d) => d.id} empty={<Empty text="Aucun document transmis." />} />
+        </>
+      )}
+
+      {!loading && sec === "declarer" && (
+        <>
+          <Head title="Modifications à déclarer" text="Avis écrit à Revenu Québec au plus tard le 15 du mois suivant le changement ; sans délai si le changement peut toucher le permis (accusation, faillite, révocation par un autre organisme)."
+            action={<Button size="sm" onClick={() => setPanel({ kind: "change" })} icon={<Plus style={{ width: 14, height: 14 }} />}>Ajouter un changement</Button>} />
+          {open.length === 0 ? <Empty text="Rien à déclarer pour le moment." /> : (
+            <div style={{ borderTop: `1px solid ${C.bds}`, marginTop: 14 }}>
+              {open.map((c) => {
+                const left = daysTo(c.due_on);
+                return (
+                  <div key={c.id} style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", padding: "14px 4px", borderBottom: `1px solid ${C.bds}` }}>
+                    <div style={{ flex: "1 1 360px", minWidth: 0 }}>
+                      <p style={{ margin: 0, fontSize: 14, color: C.t1 }}>{c.subject}</p>
+                      <p style={{ margin: "3px 0 0", fontSize: 12.5, color: C.t3 }}>
+                        {c.detail ? `${c.detail} · ` : ""}survenu le {dayFr(c.happened_on)} · {c.affects_validity ? "à déclarer sans délai" : `avant le ${dayFr(c.due_on)}`}
+                        {left < 0 ? <span style={{ color: C.coral }}>{` · en retard de ${-left} jour${-left > 1 ? "s" : ""}`}</span> : left <= 5 ? ` · dans ${left} jour${left > 1 ? "s" : ""}` : ""}
+                      </p>
+                    </div>
+                    <span style={{ display: "flex", gap: 16 }}>
+                      <button type="button" style={link} onClick={() => setPanel({ kind: "doc", changeId: c.id })}>Marquer déclarée</button>
+                      <button type="button" style={quiet} onClick={() => setPanel({ kind: "close", change: c })}>Sans objet</button>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-            <button type="button" style={link} onClick={() => setPanel({ kind: "cp", row: c })}>Ouvrir</button>
-          </div>
-        ))}
-      </Section>
+          )}
+          {history.length > 0 && (
+            <Group title="Déjà traitées">
+              {history.map((c) => (
+                <Line key={c.id} label={dayFr(c.happened_on)}>
+                  {c.subject}
+                  <span style={{ display: "block", ...k }}>{c.status === "declaree" ? `Déclarée${docName(c.document_id) ? ` : ${docName(c.document_id)}` : ""}` : "Sans objet"}{c.status_note ? ` · ${c.status_note}` : ""}</span>
+                </Line>
+              ))}
+            </Group>
+          )}
+        </>
+      )}
 
-      {/* Documents transmis */}
-      <Section title="Documents transmis" text="L'original de chaque document envoyé à Revenu Québec (et au CANAFE) : demande de permis, avis de modification, réponses aux demandes, paiement des droits annuels (avant le 31 mars)."
-        action={<Button size="sm" onClick={() => setPanel({ kind: "doc" })} icon={<Upload style={{ width: 14, height: 14 }} />}>Ajouter un document</Button>}>
-        {(data?.docs ?? []).length === 0 ? <Empty text="Aucun document. Commencez par la demande de permis déposée." /> : data!.docs.map((d) => (
-          <div key={d.id} style={row}>
-            <FileText style={{ width: 16, height: 16, color: C.t3, flex: "none" }} />
-            <div style={{ flex: "1 1 300px", minWidth: 0 }}>
-              <p style={{ margin: 0, fontSize: 13.5, color: C.t1 }}>{d.title}</p>
-              <p style={{ margin: "2px 0 0", fontSize: 12.5, color: C.t3 }}>{dayFr(d.sent_on)} · {authorityLabel(d.authority)} · {docKindLabel(d.kind)}{d.reference ? ` · réf. ${d.reference}` : ""}</p>
-            </div>
-            {d.file_path && <button type="button" style={link} onClick={() => void openRqFile(d.file_path!).catch((e) => setErr(e.message))}>Voir le fichier</button>}
-          </div>
-        ))}
-      </Section>
-
-      {panel?.kind === "person" && <PersonPanel row={panel.row} onClose={() => setPanel(null)} onSaved={() => { setPanel(null); void reload(); }} />}
-      {panel?.kind === "cp" && <CounterpartyPanel row={panel.row} onClose={() => setPanel(null)} onSaved={() => { setPanel(null); void reload(); }} />}
-      {panel?.kind === "doc" && <DocumentPanel changeId={panel.changeId} onClose={() => setPanel(null)} onSaved={() => { setPanel(null); void reload(); }} />}
-      {panel?.kind === "change" && <ChangePanel onClose={() => setPanel(null)} onSaved={() => { setPanel(null); void reload(); }} />}
-      {panel?.kind === "close" && <ClosePanel change={panel.change} onClose={() => setPanel(null)} onSaved={() => { setPanel(null); void reload(); }} />}
+      {panel?.kind === "person" && <PersonPanel row={panel.row} onClose={() => setPanel(null)} onSaved={saved} />}
+      {panel?.kind === "cp" && <CounterpartyPanel row={panel.row} onClose={() => setPanel(null)} onSaved={saved} />}
+      {panel?.kind === "doc" && <DocumentPanel changeId={panel.changeId} onClose={() => setPanel(null)} onSaved={saved} />}
+      {panel?.kind === "change" && <ChangePanel onClose={() => setPanel(null)} onSaved={saved} />}
+      {panel?.kind === "close" && <ClosePanel change={panel.change} onClose={() => setPanel(null)} onSaved={saved} />}
+      {panel?.kind === "profile" && <ProfilePanel profile={pf} onClose={() => setPanel(null)} onSaved={saved} />}
+      {panel?.kind === "piece" && <PiecePanel slot={panel.slot} onClose={() => setPanel(null)} onSaved={saved} />}
     </div>
+  );
+}
+
+const ShowEnded = ({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) => (
+  <label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 12.5, color: C.t3, cursor: "pointer", margin: "8px 0 10px" }}>
+    <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /> {label}
+  </label>
+);
+
+/** Joindre la copie à un document transmis inscrit sans fichier. */
+function AttachFile({ doc, onDone, onError }: { doc: RqDocument; onDone: () => void; onError: (m: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <label style={{ ...link, color: C.coral, cursor: busy ? "default" : "pointer" }} onClick={(e) => e.stopPropagation()}>
+      {busy ? "Envoi…" : "Joindre le fichier"}
+      <input type="file" hidden disabled={busy} onChange={(e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        setBusy(true);
+        void attachDocumentFile(doc.id, f, doc.sent_on).then(() => {
+          void logAdminAction({ action: "rq.document_attach", entityKind: "rq_documents", entityId: doc.id });
+          onDone();
+        }).catch((x) => onError(x instanceof Error ? x.message : "Envoi impossible.")).finally(() => setBusy(false));
+      }} />
+    </label>
   );
 }
 
@@ -348,6 +545,72 @@ function ClosePanel({ change, onClose, onSaved }: { change: RqChange; onClose: (
       footer={<div style={{ display: "flex", gap: 10 }}><Button variant="primary" disabled={busy} onClick={save}>{busy ? "…" : "Enregistrer"}</Button><Button variant="ghost" onClick={onClose}>Annuler</Button></div>}>
       <Grid>
         <Field label="Pourquoi il n'y a rien à déclarer" hint="Ce motif reste au dossier et sera lu lors d'une inspection."><TextArea rows={4} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+        <Msg msg={msg} />
+      </Grid>
+    </SidePanel>
+  );
+}
+
+const PROFILE_FIELDS: { key: keyof CompanyProfile; label: string; type?: "date" | "number"; hint?: string }[] = [
+  { key: "legal_name", label: "Dénomination sociale" }, { key: "trade_name", label: "Nom commercial" }, { key: "neq", label: "NEQ" },
+  { key: "legal_form", label: "Forme juridique" }, { key: "incorporation_law", label: "Loi constitutive" }, { key: "incorporated_on", label: "Date de constitution", type: "date" },
+  { key: "head_office", label: "Siège social" }, { key: "phone", label: "Téléphone" }, { key: "email", label: "Courriel" }, { key: "fiscal_year_end", label: "Fin d'exercice financier" },
+  { key: "directors_count", label: "Nombre d'administrateurs", type: "number" }, { key: "share_capital", label: "Capital-actions" }, { key: "subsidiaries", label: "Filiales" },
+  { key: "parent_company", label: "Société mère" }, { key: "employees", label: "Employés" }, { key: "msb_categories", label: "Catégorie de services monétaires" },
+  { key: "rq_file_number", label: "Dossier Revenu Québec", hint: "Ex. EM0001" }, { key: "rq_application_date", label: "Demande de permis déposée le", type: "date" },
+  { key: "rq_permit_number", label: "Numéro du permis ESM", hint: "À remplir dès la délivrance. Pour l'afficher sur le site et l'application, demandez la mise à jour du site." },
+  { key: "rq_permit_issued_on", label: "Permis délivré le", type: "date" }, { key: "fintrac_number", label: "Numéro d'inscription au CANAFE" },
+  { key: "fintrac_registered_on", label: "Inscrite au CANAFE le", type: "date" }, { key: "respondent_name", label: "Répondant (Revenu Québec)" },
+  { key: "compliance_officer", label: "Agent de conformité (CANAFE)" }, { key: "liquidity_provider", label: "Fournisseur de liquidité" }, { key: "notes", label: "Notes" },
+];
+
+function ProfilePanel({ profile, onClose, onSaved }: { profile: CompanyProfile | null; onClose: () => void; onSaved: () => void }) {
+  const [p, setP] = useState<Partial<CompanyProfile>>(profile ?? {});
+  const { busy, msg, run } = useSave(onSaved);
+  const save = () => void run(async () => {
+    await saveCompanyProfile({ ...p, directors_count: p.directors_count == null || (p.directors_count as unknown) === "" ? null : Number(p.directors_count) });
+    void logAdminAction({ action: "rq.company_profile_update", entityKind: "company_profile", entityId: null });
+  });
+  return (
+    <SidePanel title="Modifier la fiche de l'entreprise" subtitle="Reprise des documents officiels" onClose={onClose} width={560}
+      footer={<div style={{ display: "flex", gap: 10 }}><Button variant="primary" disabled={busy} onClick={save}>{busy ? "…" : "Enregistrer"}</Button><Button variant="ghost" onClick={onClose}>Annuler</Button></div>}>
+      <Grid>
+        {PROFILE_FIELDS.map((f) => (
+          <Field key={f.key} label={f.label} hint={f.hint}>
+            {f.key === "notes"
+              ? <TextArea rows={3} value={(p[f.key] as string | null) ?? ""} onChange={(e) => setP((x) => ({ ...x, [f.key]: e.target.value }))} />
+              : <TextInput type={f.type ?? "text"} value={(p[f.key] as string | number | null) ?? ""} onChange={(e) => setP((x) => ({ ...x, [f.key]: e.target.value }))} />}
+          </Field>
+        ))}
+        <Msg msg={msg} />
+      </Grid>
+    </SidePanel>
+  );
+}
+
+function PiecePanel({ slot, onClose, onSaved }: { slot: string; onClose: () => void; onSaved: () => void }) {
+  const def = COMPANY_SLOTS.find((s) => s.key === slot);
+  const [title, setTitle] = useState(def?.key === "autre" ? "" : def?.title ?? "");
+  const [date, setDate] = useState("");
+  const [notes, setNotes] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const { busy, msg, run, setMsg } = useSave(onSaved);
+  const save = () => {
+    if (!file) { setMsg("Choisissez le fichier."); return; }
+    if (!title.trim()) { setMsg("Donnez un titre au document."); return; }
+    void run(async () => {
+      await addCompanyDocument(slot, title, date || null, file, notes || null);
+      void logAdminAction({ action: "rq.company_document_add", entityKind: "company_documents", entityId: null, metadata: { slot } });
+    });
+  };
+  return (
+    <SidePanel title={def?.title ?? "Déposer une pièce"} subtitle={def?.why} onClose={onClose}
+      footer={<div style={{ display: "flex", gap: 10 }}><Button variant="primary" disabled={busy} onClick={save}>{busy ? "Envoi…" : "Déposer"}</Button><Button variant="ghost" onClick={onClose}>Annuler</Button></div>}>
+      <Grid>
+        <Field label="Fichier" hint="PDF de préférence. Une version déjà déposée reste au dossier."><input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} style={{ fontSize: 13 }} /></Field>
+        <Field label="Titre"><TextInput value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex. Statuts de constitution" /></Field>
+        <Field label="Date du document" hint="Ex. date de signature ou de délivrance."><TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="Notes"><TextArea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
         <Msg msg={msg} />
       </Grid>
     </SidePanel>
