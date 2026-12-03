@@ -54,7 +54,16 @@ function Block({ title, right, children }: { title: string; right?: React.ReactN
   );
 }
 
+/** Fiches déjà consultées pendant cette visite : une seule ligne au journal par fiche. */
+const viewed = new Set<string>();
+
 const ClientProfile = ({ userId, clientName, onOpenOrder }: Props) => {
+  // Journal des consultations de dossiers clients (protection des renseignements, Revenu Québec).
+  useEffect(() => {
+    if (viewed.has(userId)) return;
+    viewed.add(userId);
+    void logAdminAction({ action: "client.view", entityKind: "client", entityId: userId });
+  }, [userId]);
   // Registre du client : Administrateur et Conformité.
   const can = useCan();
   const canRegister = can("register.export");

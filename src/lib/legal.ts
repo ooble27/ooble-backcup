@@ -9,6 +9,13 @@
 export const FINTRAC_MSB_NUMBER = "N300001729";
 export const FINTRAC_REGISTERED_ON = "2026-10-06";
 
+/**
+ * Permis d'entreprise de services monétaires délivré par Revenu Québec (LESM art. 22.1 : affiché sur le
+ * site et l'application). VIDE tant que le permis n'est pas délivré : rien n'est affiché, et aucune
+ * mention de permis ne doit apparaître avant (LESM art. 64). Demande déposée : dossier EM0001.
+ */
+export const ESM_PERMIT_NUMBER = "";
+
 /** Registre public des entreprises de services monétaires (recherche par numéro). */
 export const FINTRAC_REGISTRY_URL = {
   fr: "https://fintrac-canafe.canada.ca/msb-esm/reg-fra",

@@ -1,3 +1,4 @@
+import { ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER } from "@/lib/legal";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Building2, Check, ChevronRight, Copy, Gauge, Gift, Globe, Handshake, HelpCircle, KeyRound, LayoutGrid, Link2, Lock, LogOut, Mail, Share2, Trash2, MessageCircle } from "lucide-react";
@@ -262,6 +263,11 @@ const Compte = () => {
         <span className="flex items-center gap-2.5"><LogOut className="h-[18px] w-[18px]" strokeWidth={2} />{t("acct.logout")}</span>
         <span aria-hidden className="text-[20px]">»</span>
       </button>
+      {/* Mentions réglementaires (LESM art. 22.1 : numéro de permis dans l'application, une fois délivré). */}
+      <p className="px-1 text-[11.5px] leading-relaxed text-[#6f6f6b]">
+        {t("acct.legal")} · {FINTRAC_MSB_NUMBER}
+        {ESM_PERMIT_NUMBER && <> · {t("footer.esmPermit")} {ESM_PERMIT_NUMBER}</>}
+      </p>
     </>
   );
 

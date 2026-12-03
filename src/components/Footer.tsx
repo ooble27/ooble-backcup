@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useT } from "@/lib/i18n";
-import { FINTRAC_MSB_NUMBER } from "@/lib/legal";
+import { ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER } from "@/lib/legal";
 import Logo from "./Logo";
 import { CanadaFlag, InteracLogo } from "./marks";
 import { SOCIAL_LINKS } from "@/lib/socialLinks";
@@ -85,6 +85,8 @@ const Footer = () => {
           <CanadaFlag className="h-3.5 w-7 shrink-0 rounded-[2px] shadow-[0_0_0_1px_rgba(0,0,0,0.08)]" />
           <span>
             FINTRAC <span className="font-medium tabular-nums text-foreground/80">{FINTRAC_MSB_NUMBER}</span>
+            {/* Permis de Revenu Québec : affiché seulement une fois délivré (lib/legal.ts). */}
+            {ESM_PERMIT_NUMBER && <> · {t("footer.esmPermit")} <span className="font-medium tabular-nums text-foreground/80">{ESM_PERMIT_NUMBER}</span></>}
           </span>
           <div className="ml-auto flex items-center gap-1">
             {SOCIAL_LINKS.map((s) => (

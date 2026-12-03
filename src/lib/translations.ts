@@ -23,6 +23,8 @@ const dict = {
   "footer.company": { fr: "Entreprise", en: "Company" },
   "footer.support": { fr: "Support", en: "Support" },
   "footer.businessAccounts": { fr: "Comptes pro", en: "Business accounts" },
+  "footer.esmPermit": { fr: "Permis ESM (Revenu Québec)", en: "MSB licence (Revenu Québec)" },
+  "acct.legal": { fr: "Ooble est inscrite auprès du CANAFE", en: "Ooble is registered with FINTRAC" },
   "footer.terms": { fr: "Conditions d'utilisation", en: "Terms of use" },
   "footer.privacy": { fr: "Confidentialité", en: "Privacy" },
   "footer.desc": {
