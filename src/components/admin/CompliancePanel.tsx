@@ -29,6 +29,7 @@ import { Button, Field, Group, Notice, SidePanel, TextArea, TextInput, Workspace
 import { ComplianceHero } from "./heroes";
 import ComplianceAlertView from "./ComplianceAlertView";
 import RevenuQuebecView from "./RevenuQuebecView";
+import ExcelFeeds from "./ExcelFeeds";
 import {
   DataTable, EmptyState, FilterChips, KeyValues, Pill, Section, Tabs, Toolbar, TwoLine,
   type Column, type Tone,
@@ -757,7 +758,10 @@ function RegistreView({ stats, onExport, busyKind }: {
         </Button>
       </div>
 
-      <div style={{ borderTop: `1px solid ${C.bds}` }}>
+      <ExcelFeeds />
+
+      <p style={{ margin: "34px 0 0", fontSize: 14.5, color: C.t1, fontWeight: 600 }}>Chaque registre séparément</p>
+      <div style={{ borderTop: `1px solid ${C.bds}`, marginTop: 12 }}>
         {RECORD_CATEGORIES.map((cat) => (
           <div key={cat.id} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", padding: "14px 4px", borderBottom: `1px solid ${C.bds}` }}>
             <div style={{ flex: "1 1 280px", minWidth: 0 }}>

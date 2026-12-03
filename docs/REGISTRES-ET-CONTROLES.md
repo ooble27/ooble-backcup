@@ -5,6 +5,7 @@ Ooble garde tout ce que Revenu Québec et le CANAFE peuvent demander, au même e
 - **Rien ne s'efface.** Une commande payée, une vérification d'identité, une alerte, une déclaration, un document transmis : la base refuse de les supprimer. Un départ ou une fin de relation se marque par une date.
 - **Conservation : 6 ans au minimum** (Revenu Québec : 6 ans ; CANAFE : 5 ans). La sauvegarde du 1er janvier est gardée 7 ans.
 - **Un seul fichier à remettre** : le dossier de contrôle (Excel), dans Conformité › Registre.
+- **Un classeur Excel branché** pour suivre au quotidien : il s'actualise d'un clic (voir plus bas).
 - **Les fichiers** (pièces d'identité, documents d'entreprise, documents transmis) restent dans la plateforme, avec la fiche concernée.
 
 ## Où se trouve quoi
@@ -21,6 +22,17 @@ Ooble garde tout ce que Revenu Québec et le CANAFE peuvent demander, au même e
 | Documents envoyés à Revenu Québec ou au CANAFE | Conformité › Revenu Québec › Documents transmis |
 | Comptabilité : bilan, état des résultats, journal, conciliation bancaire | Comptabilité ; onglets « Compta · … » et « Conciliation bancaire » du dossier de contrôle |
 | Qui a fait quoi dans le back-office | Onglet « Journal de l'équipe » du dossier de contrôle |
+
+## Le classeur Excel branché
+
+Pour suivre les registres au quotidien sans rien télécharger, on branche un classeur Excel sur la plateforme, en lecture seule.
+
+1. Un administrateur ouvre **Conformité › Registre › Branchement Excel** et clique **Créer un accès**, au nom de la personne (ex. « Awa, ordinateur du bureau »).
+2. La fenêtre affiche un lien par registre. Ces liens contiennent une clé secrète : ils ne s'affichent qu'une fois. On les copie directement dans Excel, sur l'ordinateur de la personne.
+3. Dans Excel (Microsoft 365) : **Données › À partir du Web**, coller le lien d'un registre, **OK › Charger**. Le registre arrive dans son onglet. Recommencer pour chaque registre utile.
+4. Pour mettre à jour : **Données › Actualiser tout**.
+5. Pour choisir une période : la flèche de la colonne « Date » permet de filtrer par année, par mois ou par jour.
+6. Personne ne peut rien modifier par ce chemin. Chaque lecture est inscrite au journal. Si un ordinateur est perdu ou qu'une personne part : **Révoquer** l'accès, le classeur ne s'actualise plus.
 
 ## Chaque mois
 
