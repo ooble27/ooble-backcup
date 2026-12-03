@@ -129,7 +129,7 @@ export default function ExcelFeeds() {
                 {FEED_REGISTERS.map((r) => <CopyLink key={r.id} label={r.label} url={`${BASE}?cle=${token}&registre=${r.id}`} />)}
               </div>
               <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.6, color: C.t3 }}>
-                Une seule période : ajoutez à la fin du lien <code>&du=2026-01-01&au=2026-12-31</code>. Sans dates, le registre est complet depuis le début.
+                Une seule période : ajoutez à la fin du lien <code>&du=2026-01-01&au=2026-12-31</code>. Sans dates, le registre est complet depuis le début. Excel en anglais : ajoutez <code>&nombres=point</code>.
                 Le classeur contient des renseignements personnels : gardez-le sur un poste protégé par mot de passe.
               </p>
             </div>

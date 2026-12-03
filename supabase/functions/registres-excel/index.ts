@@ -46,18 +46,24 @@ const WORDS: Record<string, string> = {
   a_declarer: "À déclarer", declaree: "Déclarée", sans_objet: "Sans objet", autre: "Autre",
 };
 
+// Excel en français (Québec) : décimales avec une virgule, colonnes séparées par un point-virgule.
+// « &nombres=point » donne le format anglais (point décimal, virgule entre les colonnes).
+let FR = true;
+
 function cell(v: unknown, kind?: Col["kind"]): string {
   if (v === null || v === undefined || v === "") return "";
   if (kind === "date" && typeof v === "string") { const d = new Date(v); return Number.isNaN(d.getTime()) ? v : fmtDate.format(d); }
   if (kind === "day" && typeof v === "string") return v.slice(0, 10);
-  if (kind === "num") return String(v);
+  if (kind === "num") return FR ? String(v).replace(".", ",") : String(v);
   if (typeof v === "boolean") return v ? "Oui" : "Non";
   if (typeof v === "object") return JSON.stringify(v);
   return WORDS[String(v)] ?? String(v);
 }
-const esc = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-const csv = (cols: Col[], rows: Row[]) =>
-  "﻿" + [cols.map((c) => esc(c.header)).join(","), ...rows.map((r) => cols.map((c) => esc(cell(r[c.key], c.kind))).join(","))].join("\r\n");
+const esc = (s: string) => (/[",;\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+const csv = (cols: Col[], rows: Row[]) => {
+  const sep = FR ? ";" : ",";
+  return "\ufeff" + [cols.map((c) => esc(c.header)).join(sep), ...rows.map((r) => cols.map((c) => esc(cell(r[c.key], c.kind))).join(sep))].join("\r\n");
+};
 
 const OPERATIONS: Col[] = [
   { key: "date", header: "Date", kind: "date" }, { key: "reference", header: "Référence" }, { key: "type", header: "Opération" }, { key: "statut", header: "Statut" },
@@ -203,6 +209,7 @@ Deno.serve(async (req) => {
   const f = feed as { id: string; label: string; revoked_at: string | null; last_used_at: string | null; uses: number } | null;
   if (!f || f.revoked_at) return text("Cet accès n'existe pas ou a été révoqué.", 403);
 
+  FR = u.searchParams.get("nombres") !== "point";
   const reg = u.searchParams.get("registre");
   const du = u.searchParams.get("du"), au = u.searchParams.get("au");
   const from = isDay(du) ? new Date(`${du}T00:00:00-05:00`).toISOString() : "2020-01-01T00:00:00Z";
