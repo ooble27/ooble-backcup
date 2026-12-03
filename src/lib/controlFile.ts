@@ -182,6 +182,57 @@ async function teamJournal(from: string, to: string): Promise<Sheet> {
   ], rows.map((r) => ({ ...r, who: r.actor_user_id ? names.get(String(r.actor_user_id)) ?? "Équipe" : "Oli (automatique)" })));
 }
 
+/** Registres Revenu Québec (personnel, cocontractants, documents transmis, modifications) et conciliation bancaire. */
+async function rqSheets(from: string, to: string): Promise<{ sheets: Sheet[]; counts: Record<string, number> }> {
+  const [p, c, d, ch, bl] = await Promise.all([
+    db.from("rq_people").select("*").order("full_name"),
+    db.from("rq_counterparties").select("*").order("name"),
+    db.from("rq_documents").select("*").order("sent_on"),
+    db.from("rq_changes").select("*").order("happened_on"),
+    db.from("bank_lines").select("posted_on, description, amount, balance, status, match_piece, note, matched_at").gte("posted_on", from.slice(0, 10)).lt("posted_on", to.slice(0, 10)).order("posted_on").limit(50000),
+  ]);
+  const people = (p.data ?? []) as Row[];
+  const cps: Row[] = ((c.data ?? []) as Row[]).map((r) => ({ ...r, docs: ((r.documents ?? []) as { name: string }[]).map((x) => x.name).join(", ") }));
+  const docs = (d.data ?? []) as Row[];
+  const docTitle = new Map(docs.map((x) => [x.id, x.title]));
+  const changes: Row[] = ((ch.data ?? []) as Row[]).map((r) => ({ ...r, doc: r.document_id ? docTitle.get(r.document_id) ?? "" : "" }));
+  const bank = (bl.data ?? []) as Row[];
+  const ROLE: Record<string, string> = { dirigeant: "Dirigeant", administrateur: "Administrateur", associe: "Associé", actionnaire: "Actionnaire", employe: "Employé", repondant: "Répondant", autre: "Autre" };
+  const CAT: Record<string, string> = { fournisseur_liquidites: "Fournisseur de liquidités", banque: "Institution financière", preteur: "Prêteur", mandataire: "Mandataire", prestataire: "Prestataire", partenaire: "Partenaire", autre: "Autre" };
+  const ST: Record<string, string> = { a_declarer: "À déclarer", declaree: "Déclarée", sans_objet: "Sans objet" };
+  return {
+    counts: { personnel: people.length, cocontractants: cps.length, documents: docs.length, modifications: changes.length, banque: bank.length },
+    sheets: [
+      sheet("Personnel et dirigeants", [
+        { key: "full_name", header: "Nom", width: 26 }, { key: "role_l", header: "Rôle", width: 16 }, { key: "functions", header: "Fonctions", width: 26 },
+        { key: "address", header: "Adresse du domicile", width: 36 }, { key: "phone", header: "Téléphone", width: 16 }, { key: "birth_date", header: "Date de naissance", width: 13 },
+        { key: "ownership_pct", header: "Part (%)", fmt: "rate" }, { key: "started_on", header: "Depuis le", width: 12 }, { key: "ended_on", header: "Parti le", width: 12 }, { key: "notes", header: "Notes", width: 30 },
+      ], people.map((r) => ({ ...r, role_l: ROLE[String(r.role)] ?? r.role }))),
+      sheet("Cocontractants", [
+        { key: "name", header: "Nom", width: 26 }, { key: "cat_l", header: "Catégorie", width: 22 }, { key: "liquidity_source", header: "Source de liquidités", width: 10 },
+        { key: "operating_account", header: "Compte d'opération", width: 10 }, { key: "registration_number", header: "Immatriculation", width: 16 }, { key: "address", header: "Adresse", width: 32 },
+        { key: "country", header: "Pays", width: 10 }, { key: "phone", header: "Téléphone", width: 14 }, { key: "email", header: "Courriel", width: 24 }, { key: "contact_name", header: "Personne-ressource", width: 20 },
+        { key: "identity_verified_on", header: "Identité vérifiée le", width: 13 }, { key: "identity_method", header: "Méthode", width: 30 }, { key: "identity_details", header: "Détails", width: 30 },
+        { key: "docs", header: "Documents", width: 30 }, { key: "relation_started_on", header: "Début", width: 12 }, { key: "relation_ended_on", header: "Fin", width: 12 }, { key: "notes", header: "Notes", width: 30 },
+      ], cps.map((r) => ({ ...r, cat_l: CAT[String(r.category)] ?? r.category }))),
+      sheet("Documents transmis", [
+        { key: "sent_on", header: "Envoyé le", width: 12 }, { key: "authority_l", header: "Organisme", width: 14 }, { key: "kind", header: "Type", width: 20 },
+        { key: "title", header: "Titre", width: 36 }, { key: "reference", header: "Référence", width: 16 }, { key: "has_file", header: "Fichier au dossier", width: 10 }, { key: "notes", header: "Notes", width: 30 },
+      ], docs.map((r) => ({ ...r, authority_l: r.authority === "revenu_quebec" ? "Revenu Québec" : r.authority === "canafe" ? "CANAFE" : "Autre", has_file: !!r.file_path }))),
+      sheet("Modifications à déclarer", [
+        { key: "happened_on", header: "Survenue le", width: 12 }, { key: "subject", header: "Modification", width: 40 }, { key: "detail", header: "Détails", width: 36 },
+        { key: "due_on", header: "Échéance", width: 12 }, { key: "affects_validity", header: "Touche le permis", width: 10 }, { key: "st", header: "Statut", width: 12 },
+        { key: "doc", header: "Document", width: 30 }, { key: "status_note", header: "Motif", width: 30 },
+      ], changes.map((r) => ({ ...r, st: ST[String(r.status)] ?? r.status }))),
+      sheet("Conciliation bancaire", [
+        { key: "posted_on", header: "Date", width: 12 }, { key: "description", header: "Libellé du relevé", width: 40 }, { key: "amount", header: "Montant CAD", fmt: "money" },
+        { key: "balance", header: "Solde", fmt: "money" }, { key: "status", header: "Rapprochement", width: 14 }, { key: "match_piece", header: "Pièce", width: 16 },
+        { key: "matched_at", header: "Rapprochée le", fmt: "date", width: 17 }, { key: "note", header: "Note", width: 30 },
+      ], bank),
+    ],
+  };
+}
+
 /** Le guide en tête du classeur. */
 function readme(periodLabel: string, counts: Record<string, number>): Sheet {
   const now = new Date().toLocaleString("fr-CA", { timeZone: TZ, dateStyle: "long", timeStyle: "short" });
@@ -202,6 +253,11 @@ function readme(periodLabel: string, counts: Record<string, number>): Sheet {
       line("Alertes", `Ce que la surveillance a signalé et la décision prise, avec son motif. (${counts.alertes ?? 0})`, "Surveillance continue"),
       line("Déclarations", `Les déclarations faites au CANAFE et leur numéro. (${counts.declarations ?? 0})`, "Copie des déclarations"),
       line("Journal de l'équipe", `Qui a fait quoi dans le back-office (prénom), et ce que la plateforme a fait seule. (${counts.journal ?? 0})`, "Piste d'audit"),
+      line("Personnel et dirigeants", `Nom, adresse, téléphone et fonctions des dirigeants, administrateurs, associés, actionnaires et employés. (${counts.personnel ?? 0})`, "Dossier du personnel (Revenu Québec)"),
+      line("Cocontractants", `Sources de liquidités, institutions financières, prêteurs, prestataires : identité vérifiée et documents. (${counts.cocontractants ?? 0})`, "Dossier des cocontractants (Revenu Québec)"),
+      line("Documents transmis", `Chaque document envoyé à Revenu Québec ou au CANAFE ; le fichier est dans le back-office. (${counts.documents ?? 0})`, "Dossier des documents transmis (Revenu Québec)"),
+      line("Modifications à déclarer", `Les changements à déclarer à Revenu Québec, leur échéance et leur suivi. (${counts.modifications ?? 0})`, "Avis de modification (Revenu Québec)"),
+      line("Conciliation bancaire", `Les lignes du relevé du compte d'opération et leur rapprochement. (${counts.banque ?? 0})`, "Registre de comptes et conciliation (Revenu Québec)"),
       line("Compta · …", "Résumé, commandes, recharges, dépenses, mois, journal comptable, balance, résultats et bilan de la période.", "Livres comptables (Revenu Québec)"),
       line(""),
       line("Comment lire", "Montants en dollars canadiens ; les montants crypto ont 6 décimales. Dates à l'heure de Montréal.", ""),
@@ -212,14 +268,14 @@ function readme(periodLabel: string, counts: Record<string, number>): Sheet {
 
 /** Construit et télécharge le dossier de contrôle de la période [from, to[ (dates ISO). */
 export async function downloadControlFile(from: string, to: string, periodLabel: string, fileTag: string): Promise<number> {
-  const [ops, ids, interac, envois, alertes, decl, biz, journal, acct] = await Promise.all([
+  const [ops, ids, interac, envois, alertes, decl, biz, journal, acct, rq] = await Promise.all([
     register("operations", from, to), register("identites", from, to), register("interac", from, to), register("envois", from, to),
-    register("alertes", from, to), register("declarations", from, to), businesses(from, to), teamJournal(from, to), accountingSheets(from, to, periodLabel),
+    register("alertes", from, to), register("declarations", from, to), businesses(from, to), teamJournal(from, to), accountingSheets(from, to, periodLabel), rqSheets(from, to),
   ]);
   const big = ops.filter((o) => Number(o.montant_cad) >= 10_000);
   const counts = {
     operations: ops.length, identites: ids.length, entreprises: biz.rows.length, interac: interac.length, envois: envois.length,
-    grosses: big.length, alertes: alertes.length, declarations: decl.length, journal: journal.rows.length,
+    grosses: big.length, alertes: alertes.length, declarations: decl.length, journal: journal.rows.length, ...rq.counts,
   };
   const sheets: Sheet[] = [
     readme(periodLabel, counts),
@@ -232,6 +288,7 @@ export async function downloadControlFile(from: string, to: string, periodLabel:
     sheet("Alertes", ALERTS, alertes),
     sheet("Déclarations", DECLARATIONS, decl),
     journal,
+    ...rq.sheets,
     ...acct.sheets.map((s) => ({ ...s, name: `Compta · ${s.name}`.slice(0, 31) })),
   ];
   downloadXlsx(`ooble-dossier-de-controle-${fileTag}`, sheets);

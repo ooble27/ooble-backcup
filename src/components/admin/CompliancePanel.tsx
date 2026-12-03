@@ -28,6 +28,7 @@ import { C, FONT } from "./adminTheme";
 import { Button, Field, Group, Notice, SidePanel, TextArea, TextInput, Workspace, fieldInput } from "./ui";
 import { ComplianceHero } from "./heroes";
 import ComplianceAlertView from "./ComplianceAlertView";
+import RevenuQuebecView from "./RevenuQuebecView";
 import {
   DataTable, EmptyState, FilterChips, KeyValues, Pill, Section, Tabs, Toolbar, TwoLine,
   type Column, type Tone,
@@ -950,7 +951,7 @@ function TodoView({ todos }: { todos: Todo[] }) {
 
 // ──────────────── Panneau principal ────────────────
 
-type ComplianceTab = "afaire" | "alertes" | "declarations" | "dossiers" | "programme";
+type ComplianceTab = "afaire" | "alertes" | "declarations" | "dossiers" | "programme" | "rq";
 type Overlay = null | "alert" | "declarer" | "decl-detail" | "signaler";
 
 const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminOrder[]; onOpenOrder?: (id: string) => void; onShowClient?: (id: string) => void }) => {
@@ -1238,6 +1239,7 @@ const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminO
         { id: "alertes", label: "Alertes", count: activeAlerts || undefined, tone: "warn" },
         { id: "declarations", label: "Déclarations", count: pendingDecl || undefined },
         { id: "dossiers", label: "Registre" },
+        { id: "rq", label: "Revenu Québec" },
         { id: "programme", label: "Programme" },
       ]} />
 
@@ -1252,6 +1254,7 @@ const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminO
           onOpen={(id) => { setSelectedDeclId(id); setOverlay("decl-detail"); }} />
       )}
       {tab === "dossiers" && <RegistreView stats={stats} onExport={exportRegister} busyKind={exporting} />}
+      {tab === "rq" && <RevenuQuebecView />}
       {tab === "programme" && <ProgrammeView checklist={checklist} onToggle={toggleChecklist} onEvidence={saveEvidence} busy={busy} />}
 
       {overlay === "alert" && selectedAlert && (
