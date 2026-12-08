@@ -14,11 +14,13 @@ import { T, useLang, useT } from "@/lib/i18n";
 import { parseAmount, toCad, toUsdt, type Unit } from "@/lib/tradeAmounts";
 import { supabase } from "@/integrations/supabase/client";
 import { t as tr, type TKey } from "@/lib/translations";
+import { otcCall } from "@/lib/otcDesk";
 
-/* Desk OTC : demande de prix pour un achat ou une vente de 10 000 $ et plus.
-   Même parcours qu'Acheter / Vendre : montant → réseau → origine des fonds →
-   récapitulatif. La demande arrive dans la boîte otc@ooble.ca (Admin →
-   Messagerie, pastille « OTC ») ; le desk répond avec un prix ferme.
+/* Desk OTC : achat ou vente de 10 000 $ et plus.
+   Même parcours qu'Acheter / Vendre : montant → réseau → origine des fonds → récapitulatif.
+   Achat : une vraie demande suivie (fonction otc-desk) ; payée par virement bancaire, au taux du
+   moment où le virement est reçu (marge OTC des Réglages). Le suivi est sur /app/otc/:id.
+   Vente : la demande arrive encore dans la boîte otc@ooble.ca (Admin → Messagerie, pastille « OTC »).
    Réservé à l'équipe Ooble tant que le bureau OTC n'est pas ouvert dans Réglages. */
 
 type Side = "buy" | "sell";
@@ -64,7 +66,7 @@ function OtcFlow() {
   const navigate = useNavigate();
   // Ouvert depuis Mon compte, Acheter ou Vendre : on revient d'où l'on vient (sinon, à l'accueil).
   const goBack = () => (window.history.length > 1 ? navigate(-1) : navigate("/app"));
-  const { networks, otcEmail } = useAppSettings();
+  const { networks, otcEmail, otcMarginPct } = useAppSettings();
   const [lang] = useLang();
   const { user } = useAuth();
   const rate = useUsdtRate({ asset: "usdc" });
@@ -95,7 +97,9 @@ function OtcFlow() {
     () => [
       { label: t("otcApp.sideLabel"), value: sideLabel },
       { label: lang === "en" ? "Amount" : "Montant", value: `${nfCad.format(cad)} CAD` },
-      { label: lang === "en" ? "Equivalent" : "Équivalent", value: `≈ ${nfUsdt.format(usdt)} USDC` },
+      ...(side === "buy"
+        ? [{ label: lang === "en" ? "Payment" : "Paiement", value: lang === "en" ? "Bank transfer" : "Virement bancaire" }]
+        : [{ label: lang === "en" ? "Equivalent" : "Équivalent", value: `≈ ${nfUsdt.format(usdt)} USDC` }]),
       { label: t("buy.network"), value: network ? `${network.name} · ${network.tag}` : "N/D" },
       ...(side === "buy" ? [{ label: t("buy.address"), value: short(address), mono: true }] : []),
       { label: t("otcApp.usage"), value: usage ? t(usage) : "N/D" },
@@ -108,14 +112,27 @@ function OtcFlow() {
     if (sending || !usage || !source) return;
     setSending(true);
     setErr(null);
+    // Achat : demande suivie, payée par virement bancaire.
+    if (side === "buy") {
+      try {
+        const res = await otcCall<{ id: string; ref: string }>("submit", {
+          network: net, address, cadAmount: cad, usage: tr(usage, "fr"), source: tr(source, "fr"), note: note.trim() || null,
+        });
+        navigate(`/app/otc/${res.id}`, { replace: true });
+      } catch (e) {
+        setErr((e as Error).message);
+        setSending(false);
+      }
+      return;
+    }
     const p = await getMyProfile();
     const company = p?.accountType === "business" ? p.businessName : null;
     const lines = [
       `Demande OTC ${ref}`,
-      `Sens : ${side === "buy" ? "achat de USDC" : "vente de USDC"}`,
+      "Sens : vente de USDC",
       `Montant : ${nfInt.format(cad)} $ CAD (≈ ${nfUsdt.format(usdt)} USDC au taux indicatif de ${nfCad.format(r)})`,
       `Réseau : ${network ? `${network.name} · ${network.tag}` : "N/D"}`,
-      side === "buy" ? `Adresse de réception : ${address}` : "Adresse de dépôt : à fournir par le desk",
+      "Adresse de dépôt : à fournir par le desk",
       `Usage : ${tr(usage, "fr")}`,
       `Origine des fonds : ${tr(source, "fr")}`,
       ...(note.trim() ? ["", "Précisions du client :", note.trim()] : []),
@@ -131,7 +148,7 @@ function OtcFlow() {
           desk: "otc",
           name: company || user?.name || user?.email || "Client",
           email: user?.email ?? "",
-          subject: `${side === "buy" ? "Achat" : "Vente"} ${nfInt.format(cad)} $ · ${ref}`,
+          subject: `Vente ${nfInt.format(cad)} $ · ${ref}`,
           message: lines.join("\n"),
         },
       },
@@ -161,13 +178,13 @@ function OtcFlow() {
 
         <div className="ac-opts mb-8" role="group" aria-label={t("otcApp.sideLabel")} style={{ gap: 24 }}>
           {(["buy", "sell"] as Side[]).map((sd) => (
-            <button key={sd} type="button" aria-pressed={side === sd} onClick={() => { setSide(sd); setNet(null); setAddress(""); }} style={{ fontSize: 18, fontWeight: 600 }}>
+            <button key={sd} type="button" aria-pressed={side === sd} onClick={() => { setSide(sd); setNet(null); setAddress(""); if (sd === "buy") setUnit("CAD"); }} style={{ fontSize: 18, fontWeight: 600 }}>
               {sd === "buy" ? t("otcApp.buyLabel") : t("otcApp.sellLabel")}
             </button>
           ))}
         </div>
 
-        <AmountField label={t("buy.amount")} units={["CAD", "USDT"] as Unit[]} unit={unit} coin="USDC" onUnit={(u) => { setUnit(u); setAmount(""); }}
+        <AmountField label={t("buy.amount")} units={(side === "buy" ? ["CAD"] : ["CAD", "USDT"]) as Unit[]} unit={side === "buy" ? "CAD" : unit} coin="USDC" onUnit={(u) => { setUnit(u); setAmount(""); }}
           value={amount} onChange={(v) => setAmount(v.replace(/[^\d.,]/g, ""))}>
           {belowMin && (
             <p className="ac-note">
@@ -177,15 +194,25 @@ function OtcFlow() {
         </AmountField>
 
         <div className="mt-6">
-          <Facts rows={[
-            { label: lang === "en" ? "Equivalent" : "Équivalent", value: `≈ ${unit === "CAD" ? `${nfUsdt.format(usdt)} USDC` : `${nfCad.format(cad)} CAD`}`, coin: "USDC", usdt: unit === "CAD" },
-            { label: lang === "en" ? "Indicative rate" : "Taux indicatif", value: `1 USDC = ${nfCad.format(r)} CAD` },
-          ]} />
-          <p className="ac-help">
-            <T en="The desk replies with a firm price. Nothing is committed until you accept it.">
-              Le desk vous répond avec un prix ferme. Rien n'est engagé tant que vous ne l'avez pas accepté.
-            </T>
-          </p>
+          {side === "buy" ? (
+            <p className="ac-help">
+              {lang === "en"
+                ? `Paid by bank transfer. The rate is the market rate at the moment your transfer reaches Ooble (1 to 3 business days), ${nfCad.format(otcMarginPct)} % margin included. We then send you the exact USDC amount.`
+                : `Payé par virement bancaire. Le taux est celui du marché au moment où votre virement arrive chez Ooble (1 à 3 jours ouvrables), marge de ${nfCad.format(otcMarginPct)} % comprise. Nous vous envoyons alors le montant exact d'USDC.`}
+            </p>
+          ) : (
+            <>
+              <Facts rows={[
+                { label: lang === "en" ? "Equivalent" : "Équivalent", value: `≈ ${unit === "CAD" ? `${nfUsdt.format(usdt)} USDC` : `${nfCad.format(cad)} CAD`}`, coin: "USDC", usdt: unit === "CAD" },
+                { label: lang === "en" ? "Indicative rate" : "Taux indicatif", value: `1 USDC = ${nfCad.format(r)} CAD` },
+              ]} />
+              <p className="ac-help">
+                <T en="The desk replies with a firm price. Nothing is committed until you accept it.">
+                  Le desk vous répond avec un prix ferme. Rien n'est engagé tant que vous ne l'avez pas accepté.
+                </T>
+              </p>
+            </>
+          )}
         </div>
 
         {next(() => setStep("network"), value <= 0 || belowMin)}
@@ -277,7 +304,9 @@ function OtcFlow() {
         />
         <Facts rows={recap} />
         <p className="ac-help">
-          <T en="The desk will reply to">Le desk vous répondra à</T> <span className="font-medium text-foreground">{user?.email}</span>.
+          {side === "buy"
+            ? (lang === "en" ? "Once the desk approves your request, you will get Ooble's banking details in the app and by email." : "Dès que le desk valide votre demande, vous recevez les coordonnées bancaires d'Ooble dans l'app et par courriel.")
+            : <><T en="The desk will reply to">Le desk vous répondra à</T> <span className="font-medium text-foreground">{user?.email}</span>.</>}
         </p>
 
         {err && <p className="ac-note">{err}</p>}

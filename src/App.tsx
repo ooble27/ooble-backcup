@@ -24,6 +24,7 @@ import AppAcheter from "./pages/app/AppAcheter";
 import AppVendre from "./pages/app/AppVendre";
 import Envoyer from "./pages/app/Envoyer";
 import AppOTC from "./pages/app/AppOTC";
+import AppOtcRequest from "./pages/app/AppOtcRequest";
 import Compte from "./pages/app/Compte";
 import ChangerEmail from "./pages/app/ChangerEmail";
 import ChangerMotDePasse from "./pages/app/ChangerMotDePasse";
@@ -107,6 +108,7 @@ export const AppRoutes = () => (
         <Route path="/app/vendre" element={<RequireAuth><BusinessGate><AppVendre /></BusinessGate></RequireAuth>} />
         <Route path="/app/envoyer" element={<RequireAuth><Envoyer /></RequireAuth>} />
         <Route path="/app/otc" element={<RequireAuth><AppOTC /></RequireAuth>} />
+        <Route path="/app/otc/:id" element={<RequireAuth><AppOtcRequest /></RequireAuth>} />
         <Route path="/app/activite" element={<RequireAuth><Activite /></RequireAuth>} />
         <Route path="/app/activite/:id" element={<RequireAuth><OrderDetail /></RequireAuth>} />
         <Route path="/app/compte" element={<RequireAuth><Compte /></RequireAuth>} />

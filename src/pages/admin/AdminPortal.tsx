@@ -26,6 +26,7 @@ import KpiDashboard from "@/components/admin/KpiDashboard";
 import { DialNav } from "@/components/admin/DialNav";
 import AnnouncementsPanel from "@/components/admin/AnnouncementsPanel";
 import SettlementPanel from "@/components/admin/SettlementPanel";
+import OtcDeskPanel from "@/components/admin/OtcDeskPanel";
 import MailboxPanel from "@/components/admin/MailboxPanel";
 import CampaignsPanel from "@/components/admin/CampaignsPanel";
 import SocialPanel from "@/components/admin/SocialPanel";
@@ -81,6 +82,7 @@ const GROUPS: NavGroup[] = [
     { id: "queue", label: "File d'attente", desc: "Prenez une commande en charge avant de la traiter : elle se verrouille pour le reste de l'équipe.", icon: NI.queue },
     { id: "orders", label: "Commandes", desc: "Toutes les commandes et leur historique.", icon: NI.orders },
     { id: "settlement", label: "Règlement auto", desc: "Soldes du portefeuille, virements Interac lus automatiquement, envoi de la cryptomonnaie et réglages.", icon: NI.settle },
+    { id: "otc", label: "Desk OTC", desc: "Achats de 10 000 $ et plus payés par virement bancaire : valider, saisir le virement reçu, envoyer les USDC.", icon: NI.vault },
   ] },
   { label: "Clients", menu: { label: "Clients", icon: NI.clients }, items: [
     { id: "clients", label: "Clients", desc: "Tous les inscrits : vérification, lieu, source, commandes et dernière connexion.", icon: NI.contacts },
@@ -109,6 +111,22 @@ const GROUPS: NavGroup[] = [
   ] },
 ];
 const NAV = GROUPS.flatMap((g) => g.items);
+
+/** Desk OTC : demandes nouvelles ou payées à traiter (pastille du menu), en direct. */
+function useOtcTodo(on: boolean) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const get = () => (supabase.from as any)("otc_requests").select("id", { count: "exact", head: true }).in("status", ["submitted", "client_paid", "received"])
+      .then(({ count }: { count: number | null }) => setN(count ?? 0));
+    get();
+    const ch = supabase.channel("otc-todo").on("postgres_changes", { event: "*", schema: "public", table: "otc_requests" }, get).subscribe();
+    const t = window.setInterval(get, 120_000);
+    return () => { void supabase.removeChannel(ch); window.clearInterval(t); };
+  }, [on]);
+  return n;
+}
 const GROUP_OF = new Map(GROUPS.flatMap((g) => g.items.map((i) => [i.id, g.label] as const)));
 
 const SIDEBAR_KEY = "ooble.admin.sidebar";
@@ -387,8 +405,9 @@ const AdminPortal = () => {
   };
 
   const active = visibleNav.find((n) => n.id === tab) ?? visibleNav[0];
+  const otcTodo = useOtcTodo(allowedTabs.has("otc"));
   const toProcess = orders.filter((o) => o.status === "recu").length;
-  const badges: Partial<Record<TabId, number>> = { queue: toProcess, notes: team?.unreadNotes, tasks: team?.myTasks };
+  const badges: Partial<Record<TabId, number>> = { queue: toProcess, notes: team?.unreadNotes, tasks: team?.myTasks, otc: otcTodo || undefined };
 
   // Ouvrir : la vue d'où l'on vient garde sa position ; la nouvelle s'ouvre en haut.
   const enter = () => { trail.current.push({ selected, clientView }); enterView(`d${trail.current.length}`); };
@@ -596,6 +615,7 @@ const AdminPortal = () => {
                   {tab === "treasury" && <TreasuryPanel />}
                   {tab === "compliance" && <CompliancePanel orders={orders} onOpenOrder={allowedTabs.has("orders") ? openOrderById : undefined} onShowClient={allowedTabs.has("clients") ? showClient : undefined} />}
                   {tab === "settlement" && <SettlementPanel />}
+                  {tab === "otc" && <OtcDeskPanel />}
                   {tab === "mailbox" && <MailboxPanel onShowClient={allowedTabs.has("clients") ? showClient : undefined} onOpenOrder={allowedTabs.has("orders") ? openOrderById : undefined} />}
                   {tab === "campaigns" && <CampaignsPanel />}
                   {tab === "social" && <SocialPanel />}

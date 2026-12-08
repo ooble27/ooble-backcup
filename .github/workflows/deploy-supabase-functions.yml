@@ -42,6 +42,7 @@ jobs:
           supabase functions deploy registres-excel --project-ref uukxacjjviiktmbikdwp --no-verify-jwt --yes
           supabase functions deploy reset-test-data --project-ref uukxacjjviiktmbikdwp --yes
           supabase functions deploy admin-tools --project-ref uukxacjjviiktmbikdwp --yes
+          supabase functions deploy otc-desk --project-ref uukxacjjviiktmbikdwp --no-verify-jwt --yes
           supabase functions deploy refresh-rate --project-ref uukxacjjviiktmbikdwp --no-verify-jwt --yes
           supabase functions deploy campaign-dispatch --project-ref uukxacjjviiktmbikdwp --no-verify-jwt --yes
           supabase functions deploy mail-events --project-ref uukxacjjviiktmbikdwp --no-verify-jwt --yes

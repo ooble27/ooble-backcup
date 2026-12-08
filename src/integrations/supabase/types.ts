@@ -369,6 +369,7 @@ export type Database = {
           networks: Json
           otc_email: string
           otc_enabled: boolean
+          otc_margin_pct: number
           rate_lock_minutes: number
           sell_expiry_hours: number
           buy_expiry_minutes: number
@@ -393,6 +394,7 @@ export type Database = {
           networks?: Json
           otc_email?: string
           otc_enabled?: boolean
+          otc_margin_pct?: number
           rate_lock_minutes?: number
           sell_expiry_hours?: number
           buy_expiry_minutes?: number
@@ -417,6 +419,7 @@ export type Database = {
           networks?: Json
           otc_email?: string
           otc_enabled?: boolean
+          otc_margin_pct?: number
           rate_lock_minutes?: number
           sell_expiry_hours?: number
           buy_expiry_minutes?: number

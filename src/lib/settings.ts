@@ -36,6 +36,8 @@ export interface AppSettings {
   supportEmail: string;
   interacEmail: string;
   otcEmail: string;
+  /** Marge du desk OTC (achat payé par virement bancaire), en %. */
+  otcMarginPct: number;
   updatedAt: string | null;
   updatedByName: string | null;
 }
@@ -56,7 +58,7 @@ const DEFAULTS: AppSettings = {
   tradingEnabled: false, verificationEnabled: false, otcEnabled: false,
   tradeMinCad: 100, tradeDailyMaxCad: 9999, buyMarginPct: 2, sellMarginPct: 2,
   networks: NETS_DEFAULT, assets: ASSETS_DEFAULT, signupsIndividual: true, signupsBusiness: true, rateLockMinutes: 15, sellExpiryHours: 48, buyExpiryMinutes: 30,
-  manualMarketRate: null, supportEmail: "support@ooble.ca", interacEmail: "interac@ooble.ca", otcEmail: "otc@ooble.ca",
+  manualMarketRate: null, supportEmail: "support@ooble.ca", interacEmail: "interac@ooble.ca", otcEmail: "otc@ooble.ca", otcMarginPct: 1.2,
   updatedAt: null, updatedByName: null,
 };
 /** Seuil de déclaration du CANAFE : les limites restent en dessous. */
@@ -78,7 +80,7 @@ function publish(s: AppSettings) {
 type Row = Database["public"]["Tables"]["app_settings"]["Row"];
 type StaffPart = Pick<Row, "buy_margin_pct" | "sell_margin_pct" | "manual_market_rate" | "updated_by_name">;
 /** Colonnes lisibles par tout le monde (clients et visiteurs). */
-const PUBLIC_COLS = "id, trading_enabled, verification_enabled, otc_enabled, trade_min_cad, trade_daily_max_cad, updated_at, networks, assets, signups_individual, signups_business, rate_lock_minutes, sell_expiry_hours, buy_expiry_minutes, support_email, interac_email, otc_email";
+const PUBLIC_COLS = "id, trading_enabled, verification_enabled, otc_enabled, trade_min_cad, trade_daily_max_cad, updated_at, networks, assets, signups_individual, signups_business, rate_lock_minutes, sell_expiry_hours, buy_expiry_minutes, support_email, interac_email, otc_email, otc_margin_pct";
 
 /** Équipe seulement : marges, cours figé, auteur du dernier changement (rien pour les autres). */
 async function staffPart(): Promise<StaffPart | null> {
@@ -117,6 +119,7 @@ const fromRow = (r: Row): AppSettings => ({
   supportEmail: r.support_email,
   interacEmail: r.interac_email,
   otcEmail: r.otc_email,
+  otcMarginPct: r.otc_margin_pct == null ? 1.2 : Number(r.otc_margin_pct),
   updatedAt: r.updated_at,
   updatedByName: r.updated_by_name,
 });
@@ -171,6 +174,7 @@ export async function saveAppSettings(patch: SettingsPatch): Promise<{ error?: s
   if (patch.supportEmail !== undefined) row.support_email = patch.supportEmail.trim();
   if (patch.interacEmail !== undefined) row.interac_email = patch.interacEmail.trim();
   if (patch.otcEmail !== undefined) row.otc_email = patch.otcEmail.trim();
+  if (patch.otcMarginPct !== undefined) row.otc_margin_pct = patch.otcMarginPct;
   const { data, error } = await supabase.from("app_settings").update(row).eq("id", 1).select(PUBLIC_COLS).maybeSingle();
   if (error) return { error: error.message };
   if (data) publish(merge(data, await staffPart()));

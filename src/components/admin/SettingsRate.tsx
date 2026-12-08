@@ -11,6 +11,7 @@ import { saveAppSettings, useAppSettings } from "@/lib/settings";
 import { primaryAsset } from "@/lib/assets";
 import { C } from "./adminTheme";
 import { Presets, SaveBar, SettingsPage, Stepper, ago, fmtDay } from "./settingsUi";
+import SettingsOtc from "./SettingsOtc";
 
 const pct = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 2 });
 const rate = new Intl.NumberFormat("fr-CA", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
@@ -102,6 +103,8 @@ export default function SettingsRate({ onBack }: { onBack: () => void }) {
           {msg && <p style={{ margin: 0, fontSize: 13.5, color: msg.ok ? C.sage : C.coral }}>{msg.text}</p>}
         </div>
       )}
+
+      <SettingsOtc />
 
       <p className="st-hint" style={{ margin: 0 }}>
         Le taux est recalculé toutes les 10 minutes avec ces marges. Une commande déjà passée garde le taux du moment.

@@ -5,10 +5,22 @@ import { ActivityRow } from "@/components/app/ActivityList";
 import { StepHeader } from "@/components/app/Flat";
 import { listMyOrders, peekMyOrders, type OrderRow } from "@/lib/orders";
 import { useAuth } from "@/lib/auth";
-import { useT } from "@/lib/i18n";
+import { useLang, useT } from "@/lib/i18n";
+import { fetchMyOtc, OTC_NET_NAME, type OtcRequest } from "@/lib/otcDesk";
 import type { TKey } from "@/lib/translations";
 
 type TabFilter = "all" | "buy" | "sell";
+
+const otcLabel = (s: OtcRequest["status"], en: boolean) => ({
+  submitted: en ? "Waiting for approval" : "En attente de validation",
+  approved: en ? "Send your bank transfer" : "Virement à faire",
+  client_paid: en ? "Transfer announced" : "Virement annoncé",
+  received: en ? "Transfer received, USDC on the way" : "Virement reçu, envoi en cours",
+  sending: en ? "Transfer received, USDC on the way" : "Virement reçu, envoi en cours",
+  completed: en ? "USDC sent" : "USDC envoyés",
+  refused: en ? "Not accepted" : "Non retenue",
+  cancelled: en ? "Cancelled" : "Annulée",
+}[s]);
 
 const Activite = () => {
   const navigate = useNavigate();
@@ -16,10 +28,15 @@ const Activite = () => {
   const { user } = useAuth();
   const [orders, setOrders] = useState<OrderRow[] | null>(() => peekMyOrders(user?.id, 100));
   const [tab, setTab] = useState<TabFilter>("all");
+  const [otc, setOtc] = useState<OtcRequest[]>([]);
+  const [lang] = useLang();
+  const en = lang === "en";
 
   useEffect(() => {
     let active = true;
     listMyOrders(100).then((rows) => { if (active) setOrders(rows); });
+    // Demandes OTC pas encore livrées (une demande livrée devient une transaction de la liste).
+    fetchMyOtc().then((rows) => { if (active) setOtc(rows.filter((r) => r.status !== "completed")); }).catch(() => undefined);
     return () => { active = false; };
   }, []);
 
@@ -42,6 +59,23 @@ const Activite = () => {
           <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} style={{ fontSize: 15 }}>{t(labelKey)}</button>
         ))}
       </div>
+
+      {tab !== "sell" && otc.length > 0 && (
+        <section className="mb-8" aria-label={en ? "OTC requests" : "Demandes OTC"}>
+          <p className="ac-k mb-1">{en ? "OTC requests" : "Demandes OTC"}</p>
+          <div className="ac-lines">
+            {otc.map((r) => (
+              <button key={r.id} type="button" onClick={() => navigate(`/app/otc/${r.id}`)} className="ac-kv w-full text-left">
+                <span className="min-w-0">
+                  <span className="block text-[15px] text-foreground">{r.ref} · {OTC_NET_NAME[r.network]}</span>
+                  <span className="block text-[13px] text-muted-foreground">{otcLabel(r.status, en)}</span>
+                </span>
+                <span className="text-[15px] tabular-nums text-foreground">{new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 }).format(r.cadAmount)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {filtered && filtered.length === 0 && (
         <div className="mt-8">
