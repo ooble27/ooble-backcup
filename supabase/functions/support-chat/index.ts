@@ -97,21 +97,19 @@ async function alertTeam(admin: Admin, who: { name: string; email: string }, top
 
 const firstName = (full?: string | null) => (full ?? "").trim().split(/\s+/)[0] ?? "";
 
-/** Prénom de chaque membre de l'équipe qui a répondu (jamais son adresse ni le nom de famille). */
-async function staffNames(admin: Admin, ids: (string | null)[]): Promise<Map<string, string>> {
-  const uniq = [...new Set(ids.filter((x): x is string => !!x))];
-  const out = new Map<string, string>();
-  if (!uniq.length) return out;
-  const { data } = await admin.from("profiles").select("id, full_name").in("id", uniq);
-  for (const p of (data ?? []) as { id: string; full_name: string | null }[]) { const f = firstName(p.full_name); if (f) out.set(p.id, f); }
-  return out;
+/**
+ * Le nom que voient les clients pour toute réponse de l'équipe : le profil unique de l'équipe
+ * (oli_settings.team_name, « Équipe Ooble » par défaut), jamais le prénom de la personne qui répond.
+ */
+let teamCache: { name: string; at: number } | null = null;
+async function teamProfileName(admin: Admin): Promise<string> {
+  if (teamCache && Date.now() - teamCache.at < 60_000) return teamCache.name;
+  const { data } = await admin.from("oli_settings").select("team_name").eq("id", 1).maybeSingle();
+  const name = ((data as { team_name?: string } | null)?.team_name ?? "").trim() || "Équipe Ooble";
+  teamCache = { name, at: Date.now() };
+  return name;
 }
-/** Le nom affiché pour un message de l'équipe : le prénom du membre ; sinon un nom enregistré qui n'est pas une adresse. */
-function teamName(names: Map<string, string>, staffId: string | null, fromName: string | null): string {
-  if (staffId && names.get(staffId)) return names.get(staffId)!;
-  const f = firstName(fromName);
-  return f && !f.includes("@") && f.toLowerCase() !== "ooble" ? f : "Ooble";
-}
+const enTeam = (name: string) => (/^équipe ooble$/i.test(name) ? "The Ooble team" : name);
 
 /** Ferme d'elle-même une discussion où l'équipe a répondu en dernier il y a plus de 7 jours. */
 async function autoClose(admin: Admin, t: ThreadRow): Promise<ThreadRow> {
@@ -121,7 +119,7 @@ async function autoClose(admin: Admin, t: ThreadRow): Promise<ThreadRow> {
   return { ...t, support_state: "resolved" };
 }
 
-/** L'équipe répond à une discussion de l'app : message signé du prénom, notification de l'app, courriel au client. */
+/** L'équipe répond à une discussion de l'app : message signé du profil de l'équipe, notification de l'app, courriel au client. */
 async function staffReply(admin: Admin, staffId: string, body: { threadId?: string; text?: string; close?: boolean }): Promise<Response> {
   // Membre de l'équipe seulement (même règle que is_staff : une ligne dans user_roles).
   const { count: roles } = await admin.from("user_roles").select("user_id", { count: "exact", head: true }).eq("user_id", staffId);
@@ -137,8 +135,8 @@ async function staffReply(admin: Admin, staffId: string, body: { threadId?: stri
   const th = t as (ThreadRow & { client_id: string | null; client_email: string; client_name: string | null; removed_at: string | null }) | null;
   if (!th || th.removed_at || !th.subject.startsWith(PREFIX)) return json({ error: "Discussion introuvable." }, 404);
 
-  const { data: me } = await admin.from("profiles").select("full_name").eq("id", staffId).maybeSingle();
-  const who = firstName((me as { full_name?: string } | null)?.full_name) || "Ooble";
+  // staff_id garde en interne quel accès a répondu ; le client voit le profil de l'équipe.
+  const who = await teamProfileName(admin);
 
   if (text) {
     const { error } = await admin.from("mail_messages").insert({
@@ -171,7 +169,7 @@ async function staffReply(admin: Admin, staffId: string, body: { threadId?: stri
       headers: { Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         user_id: th.client_id, url,
-        i18n: { fr: { title: `${who} vous a répondu`, body: preview }, en: { title: `${who} replied to you`, body: preview } },
+        i18n: { fr: { title: `${who} vous a répondu`, body: preview }, en: { title: `${enTeam(who)} replied to you`, body: preview } },
       }),
     }).catch((e) => console.warn("support-chat: notification non envoyée", e));
     // 2. Courriel, au cas où l'app est fermée ou les notifications coupées.
@@ -180,8 +178,8 @@ async function staffReply(admin: Admin, staffId: string, body: { threadId?: stri
       const site = Deno.env.get("SITE_URL") ?? "https://ooble.ca";
       const hi = firstName((prof as { full_name?: string } | null)?.full_name ?? th.client_name);
       const L = lang === "en"
-        ? { subj: `${who} from Ooble replied to you`, hi: hi ? `Hi ${escHtml(hi)},` : "Hi,", intro: `${escHtml(who)} from the Ooble team replied to your conversation:`, btn: "Open the conversation", end: "Reply in the app, the conversation stays in one place." }
-        : { subj: `${who} d'Ooble vous a répondu`, hi: hi ? `Bonjour ${escHtml(hi)},` : "Bonjour,", intro: `${escHtml(who)}, de l'équipe Ooble, a répondu à votre discussion :`, btn: "Ouvrir la discussion", end: "Répondez dans l'app : toute la discussion reste au même endroit." };
+        ? { subj: `${enTeam(who)} replied to you`, hi: hi ? `Hi ${escHtml(hi)},` : "Hi,", intro: `${escHtml(enTeam(who))} replied to your conversation:`, btn: "Open the conversation", end: "Reply in the app, the conversation stays in one place." }
+        : { subj: `${who} vous a répondu`, hi: hi ? `Bonjour ${escHtml(hi)},` : "Bonjour,", intro: `${escHtml(who)} a répondu à votre discussion :`, btn: "Ouvrir la discussion", end: "Répondez dans l'app : toute la discussion reste au même endroit." };
       const bodyHtml = `<p>${L.hi}</p><p>${L.intro}</p><blockquote style="white-space:pre-wrap">${escHtml(text)}</blockquote><p><a class="btn" href="${site}${url}">${L.btn}</a></p><p style="color:#6f6f6b;font-size:13px">${L.end}</p>`;
       await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -238,7 +236,7 @@ Deno.serve(async (req) => {
         .in("thread_id", ids).order("created_at", { ascending: false }).limit(400);
       for (const m of msgs ?? []) if (!last.has(m.thread_id)) last.set(m.thread_id, m);
     }
-    const names = await staffNames(admin, [...last.values()].map((m) => (m as { staff_id?: string | null }).staff_id ?? null));
+    const team = await teamProfileName(admin);
     return json({
       threads: threads.map((t) => {
         const m = last.get(t.id);
@@ -248,7 +246,7 @@ Deno.serve(async (req) => {
           open: !isClosed(t),
           // « team » : l'équipe a répondu en dernier (le client a peut-être une réponse à lire).
           lastFrom: m ? (m.direction === "outbound" ? "team" : "me") : null,
-          lastWho: m && m.direction === "outbound" ? teamName(names, m.staff_id ?? null, m.from_name) : null,
+          lastWho: m && m.direction === "outbound" ? team : null,
           preview: m ? cleanBody(m.body_text ?? "").slice(0, 140) : "",
           lastAt: m?.created_at ?? t.last_message_at,
           createdAt: t.created_at,
@@ -266,12 +264,12 @@ Deno.serve(async (req) => {
       .eq("thread_id", t.id)
       .order("created_at", { ascending: true })
       .limit(500);
-    const names = await staffNames(admin, (msgs ?? []).map((m) => m.staff_id));
+    const team = await teamProfileName(admin);
     const messages = (msgs ?? []).map((m) => ({
       id: m.id,
       mine: m.direction === "inbound",
-      // L'équipe est montrée par son prénom seulement.
-      who: m.direction === "outbound" ? teamName(names, m.staff_id, m.from_name) : null,
+      // Le client voit toujours le profil de l'équipe, jamais un prénom.
+      who: m.direction === "outbound" ? team : null,
       text: m.direction === "inbound" ? (m.body_text ?? "").trim() : cleanBody(m.body_text ?? ""),
       at: m.created_at,
     })).filter((m) => m.text);

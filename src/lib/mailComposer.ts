@@ -12,7 +12,7 @@
  *   par les valeurs client, avec un utilitaire pour lister les variables
  *   encore non-remplies (affichées en garde-fou dans le composer).
  * - `defaultSignature` : signature par défaut d'un envoi staff, préremplie
- *   avec le prénom déduit de l'e-mail de l'agent.
+ *   avec le nom du profil de l'équipe.
  *
  * On préfère du **markdown côté auteur** : plus lisible dans le textarea,
  * plus court, moins d'accidents que du HTML brut. La conversion en HTML
@@ -247,15 +247,9 @@ export function extractRemainingVars(text: string): string[] {
 export const CLIENT_VARS = ["prenom", "nom", "email", "nom_complet"] as const;
 
 /**
- * Signature par défaut, déduite de l'e-mail de l'agent. Minimaliste :
- * juste le prénom + « Ooble » sur deux lignes, sans faux e-mail ni
- * séparateur (le staff peut le rajouter s'il le veut).
+ * Signature par défaut : « Équipe Ooble ».
+ * Jamais le prénom ni l'adresse de la personne qui écrit.
  */
-export function defaultSignature(agentEmail: string | null, agentName?: string | null): string {
-  // Le prénom du membre (son profil) ; à défaut seulement, le début de son adresse.
-  const fromName = (agentName ?? "").trim().split(/\s+/)[0] ?? "";
-  const local = (agentEmail ?? "").split("@")[0] ?? "";
-  const fromEmail = local.split(/[.\-_]/)[0].replace(/^./, (c) => c.toUpperCase());
-  const name = (fromName && !fromName.includes("@") ? fromName : fromEmail) || "L'équipe Ooble";
-  return `\n\n${name}\nOoble`;
+export function defaultSignature(teamName?: string | null): string {
+  return `\n\n${(teamName ?? "").trim() || "Équipe Ooble"}`;
 }

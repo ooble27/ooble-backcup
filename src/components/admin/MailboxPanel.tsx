@@ -26,6 +26,7 @@
  *   4. Réception — bloc de configuration expliquant les étapes pour activer
  *                  la réception (Resend Inbound + webhook).
  */
+import { useTeamProfile } from "@/lib/teamName";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { takePendingDraft } from "@/lib/mailDraft";
 import { fetchCached, peek, put } from "@/lib/adminCache";
@@ -100,7 +101,7 @@ Nous n'avons pas encore reçu tous les documents nécessaires à la validation d
 Pour finaliser votre vérification, vous pouvez reprendre depuis votre espace :
 [Reprendre la vérification](https://ooble.ca/app/verification)
 
-Un membre de l'équipe reste disponible si vous avez la moindre question : répondez simplement à ce message.
+L'équipe Ooble reste disponible si vous avez la moindre question : répondez simplement à ce message.
 
 À bientôt,`,
   },
@@ -266,9 +267,9 @@ Merci pour votre patience,`,
     subject: "Ooble pour {{entreprise}} · un mot rapide",
     body: `Bonjour {{prenom}},
 
-Je suis {{agent}} chez Ooble. Nous accompagnons plusieurs entreprises comme {{entreprise}} dans leurs opérations USDC/CAD au Canada : règlement par Interac, tarification transparente, aucune garde des fonds.
+Ici l'équipe Ooble. Nous accompagnons plusieurs entreprises comme {{entreprise}} dans leurs opérations USDC/CAD au Canada : règlement par Interac, tarification transparente, aucune garde des fonds.
 
-Auriez-vous 15 minutes cette semaine pour un rapide échange sur vos besoins ? Je peux vous proposer des créneaux ou vous laisser choisir.
+Auriez-vous 15 minutes cette semaine pour un rapide échange sur vos besoins ? Nous pouvons vous proposer des créneaux ou vous laisser choisir.
 
 Bien à vous,`,
   },
@@ -416,7 +417,7 @@ Prochaines étapes pour finaliser votre dossier :
 2. Justificatif d'existence de la société (extrait Kbis, NEQ, etc.)
 3. Justificatif de l'activité économique
 
-Un chargé de compte prendra contact avec vous dans les 24h. En attendant, répondez à ce message si vous avez la moindre question.
+L'équipe Ooble prendra contact avec vous dans les 24 h. En attendant, répondez à ce message si vous avez la moindre question.
 
 Cordialement,`,
   },
@@ -459,7 +460,7 @@ Cordialement,`,
     subject: "Joyeux anniversaire, {{prenom}}",
     body: `Bonjour {{prenom}},
 
-Toute l'équipe Ooble se joint à moi pour vous souhaiter un très joyeux anniversaire.
+Toute l'équipe Ooble vous souhaite un très joyeux anniversaire.
 
 Merci pour votre confiance depuis {{depuis}}.
 
@@ -503,7 +504,9 @@ interface ComposeViewProps {
 function ComposeView({ onSent, initial, onConsumed, clients, clientsLoading, replyThreadId, replyMailbox, onDone, onDirty }: ComposeViewProps) {
   const { user } = useAuth();
   const author = user?.email ?? "staff";
-  const signature = useMemo(() => defaultSignature(author, user?.name), [author, user?.name]);
+  // Les courriels sont signés du profil de l'équipe, jamais d'un prénom.
+  const team = useTeamProfile().name;
+  const signature = useMemo(() => defaultSignature(team), [team]);
 
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [cc, setCc] = useState("");
