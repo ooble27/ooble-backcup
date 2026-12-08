@@ -1,11 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
-import { logAdminAction } from "@/lib/audit";
 import { fetchCached, peek, prefetch, put } from "@/lib/adminCache";
 
 /**
  * Notes internes sur un client, partagées par toute l'équipe (table client_notes).
- * On ajoute, on ne modifie pas. Un administrateur peut retirer une note : elle disparaît du
- * back-office mais reste conservée en base (removed_at, removed_by). Mémoire de session seulement.
+ * On ajoute, on ne modifie pas. Un administrateur peut supprimer une note : elle est effacée
+ * définitivement (fonction serveur admin-tools). Mémoire de session seulement.
  */
 export interface ClientNote { id: string; body: string; author: string; createdAt: string }
 
@@ -46,15 +45,11 @@ export async function addNote(clientId: string, body: string, authorName: string
   return { note };
 }
 
-/** Retire une note de la fiche (administrateurs). Elle reste conservée en base, avec qui l'a retirée et quand. */
+/** Efface définitivement une note de la fiche (administrateurs ; fonction serveur admin-tools). */
 export async function removeNote(clientId: string, noteId: string): Promise<{ error?: string }> {
-  const { data: s } = await supabase.auth.getSession();
-  const uid = s.session?.user?.id;
-  if (!uid) return { error: "Session expirée : reconnectez-vous." };
-  const { data, error } = await db.from("client_notes").update({ removed_at: new Date().toISOString(), removed_by: uid }).eq("id", noteId).is("removed_at", null).select("id");
-  if (error) return { error: error.message };
-  if (!data?.length) return { error: "Réservé aux administrateurs." };
+  const { data, error } = await supabase.functions.invoke("admin-tools", { body: { action: "remove_client_note", noteId } });
+  const msg = (data as { error?: string } | null)?.error;
+  if (error || msg) return { error: msg ?? "La note n'a pas pu être supprimée. Réessayez." };
   put(key(clientId), (peekNotes(clientId) ?? []).filter((n) => n.id !== noteId));
-  void logAdminAction({ action: "client.note_remove", entityKind: "client", entityId: clientId, metadata: { note_id: noteId } });
   return {};
 }

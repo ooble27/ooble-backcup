@@ -1,7 +1,7 @@
 /**
  * Notes internes sur un client, partagées par toute l'équipe (lib/clientNotes.ts).
- * On ajoute, on ne modifie pas ; chaque note garde son auteur et sa date. Un administrateur peut la retirer
- * de la fiche (« Supprimer ») : elle reste conservée en base.
+ * On ajoute, on ne modifie pas ; chaque note garde son auteur et sa date. Un administrateur peut la
+ * supprimer : elle est effacée définitivement.
  */
 import { useEffect, useState } from "react";
 import { StickyNote } from "lucide-react";
@@ -50,7 +50,7 @@ const ClientNotes = ({ userId, onAdded }: { userId: string; onAdded?: (n: Client
 
   return (
     <div style={{ fontFamily: FONT }}>
-      <p style={{ margin: "0 0 10px", fontSize: 12.5, lineHeight: 1.55, color: C.t3 }}>Visibles par toute l'équipe. Une note ne se modifie pas{isAdmin ? " ; « Supprimer » la retire de la fiche (elle reste conservée en base)." : "."}</p>
+      <p style={{ margin: "0 0 10px", fontSize: 12.5, lineHeight: 1.55, color: C.t3 }}>Visibles par toute l'équipe. Une note ne se modifie pas{isAdmin ? " ; « Supprimer » l'efface définitivement." : "."}</p>
       <style>{`.cn-act{all:unset;cursor:pointer;font-family:${FONT};font-size:12px;color:var(--a-t3);transition:color .15s}.cn-act:hover{color:var(--a-t1)}.cn-act:focus-visible{outline:2px solid var(--a-accent);outline-offset:2px;border-radius:4px}.cn-act:disabled{opacity:.5;cursor:default}`}</style>
       <TextArea rows={draft ? 3 : 2} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ajouter une note pour l'équipe…"
         onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void save(); } }} style={{ resize: "none" }} />

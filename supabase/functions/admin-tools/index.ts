@@ -6,6 +6,7 @@
 //   { action: "confirm_email", userId }       admin, support : confirme l'adresse d'un client bloqué à l'inscription
 //   { action: "suspend" | "unsuspend", userId } admin, conformité : bloque ou rouvre l'accès au compte
 //   { action: "test_kyc" }                    admin : le client fictif Camille Tremblay envoie un nouveau dossier
+//   { action: "remove_client_note", noteId }  admin : efface pour de bon une note laissée sur une fiche client
 //
 // Chaque changement sur un compte est inscrit au journal d'audit.
 
@@ -36,6 +37,7 @@ const ALLOWED: Record<string, string[]> = {
   suspend: ["admin", "compliance"],
   unsuspend: ["admin", "compliance"],
   test_kyc: ["admin"],
+  remove_client_note: ["admin"],
   // Outils : taux officiel de la Banque du Canada, pour toute l'équipe.
   boc_rate: ["admin", "operator", "compliance", "accounting", "kyc_reviewer", "support", "marketing"],
 };
@@ -53,7 +55,7 @@ Deno.serve(async (req) => {
   const caller = auth?.user;
   if (!caller) return json({ error: "Session invalide ou expirée." }, 401);
 
-  let body: { action?: string; userId?: string; date?: string };
+  let body: { action?: string; userId?: string; date?: string; noteId?: string };
   try { body = await req.json(); } catch { return json({ error: "Requête invalide." }, 400); }
   const action = body.action ?? "";
   const allowed = ALLOWED[action];
@@ -73,6 +75,17 @@ Deno.serve(async (req) => {
     if (action === "email_usage") return json(await emailUsage());
     if (action === "test_kyc") return json(await testKyc(db));
     if (action === "boc_rate") return json(await bocRate(body.date));
+    if (action === "remove_client_note") {
+      // Décision du dirigeant : une note retirée d'une fiche client disparaît définitivement.
+      const noteId = body.noteId ?? "";
+      if (!/^[0-9a-f-]{36}$/i.test(noteId)) return json({ error: "Note introuvable." }, 400);
+      const { data: note } = await db.from("client_notes").select("id, client_id").eq("id", noteId).maybeSingle();
+      if (!note) return json({ ok: true });
+      const { error: e } = await db.from("client_notes").delete().eq("id", noteId);
+      if (e) return json({ error: e.message }, 500);
+      await audit("client.note_remove", (note as { client_id: string }).client_id, { note_id: noteId });
+      return json({ ok: true });
+    }
 
     const userId = body.userId ?? "";
     if (!/^[0-9a-f-]{36}$/i.test(userId)) return json({ error: "Client introuvable." }, 400);
