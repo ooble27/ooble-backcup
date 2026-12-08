@@ -15,7 +15,6 @@
  * Mise à jour en direct. Raccourcis : J / K (suivante, précédente), R (répondre), E (régler).
  * Les membres de l'équipe sont montrés par leur prénom seulement.
  */
-import { useTeamProfile } from "@/lib/oli";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowUp, Check, ChevronRight, Globe, Hand, Loader2, MessageSquarePlus, RotateCcw, Search, Smartphone, Trash2, UserRound, X } from "lucide-react";
@@ -612,11 +611,8 @@ function ReplyBox({ thread, me, orderRef, onSent, registerFocus }: {
   const [lang, setLang] = useState<ReplyLang>("fr");
   const [closing, setClosing] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
-  // Les clients voient le profil de l'équipe, jamais le prénom de la personne qui répond.
-  const agent = useTeamProfile().name;
-  // « ici l'équipe Ooble » plutôt que « ici Équipe Ooble » dans les modèles.
-  const agentPhrase = /^équipe\b/i.test(agent) ? `l'é${agent.slice(1)}` : agent;
-  const vars = useMemo(() => ({ prenom: first(thread.clientName), reference: orderRef, agent: agentPhrase }), [thread.clientName, orderRef, agentPhrase]);
+  const agent = first(me?.name);
+  const vars = useMemo(() => ({ prenom: first(thread.clientName), reference: orderRef, agent }), [thread.clientName, orderRef, agent]);
   const closed = thread.supportState === "resolved";
 
   useEffect(() => { registerFocus(() => area.current?.focus()); }, [registerFocus]);
@@ -641,15 +637,15 @@ function ReplyBox({ thread, me, orderRef, onSent, registerFocus }: {
       const msg = (data as { error?: string } | null)?.error;
       if (error || msg) { ok = false; setErr(msg ?? "Envoi impossible. Réessayez."); }
     } else if (v) {
-      // Message du site : la réponse part par courriel, signée du profil de l'équipe, et s'ajoute à la conversation.
-      const body = `${v}\n\n${agent || "Équipe Ooble"}`;
+      // Message du site : la réponse part par courriel, signée du prénom, et s'ajoute à la conversation.
+      const body = `${v}\n\n${agent || "L'équipe"}\nOoble`;
       const subject = thread.subject.startsWith("Re:") ? thread.subject : `Re: ${threadTitle(thread)}`;
       const html = markdownToHtml(body);
       const res = await sendCustomEmail({ to: thread.clientEmail, subject, html, text: body, replyTo: threadReplyTo(thread.mailbox) });
       if (res.error) { ok = false; setErr(`Courriel non envoyé : ${res.error}`); }
       else {
         await insertOutboundMessage({
-          threadId: thread.id, fromEmail: threadReplyTo(thread.mailbox), fromName: agent || "Équipe Ooble", toEmail: thread.clientEmail,
+          threadId: thread.id, fromEmail: threadReplyTo(thread.mailbox), fromName: agent || "Ooble", toEmail: thread.clientEmail,
           subject, bodyText: body, bodyHtml: html, staffId: me?.id, resendId: res.id,
         });
       }

@@ -19,9 +19,9 @@ const TEAM: TabId[] = ["me", "notes", "tasks"];
 
 /** Nom des pages, pour dire à un membre ce qu'il verra. */
 export const TAB_LABEL: Record<TabId, string> = {
-  me: "Mon espace", dashboard: "Tableau de bord", control: "Salle de contrôle", notes: "Notes", tasks: "Tâches", queue: "File d'attente", orders: "Commandes", settlement: "Règlement auto", clients: "Clients", kyc: "Vérifications",
+  me: "Mon espace", dashboard: "Tableau de bord", control: "Salle de contrôle", notes: "Notes à l'équipe", tasks: "Tâches", queue: "File d'attente", orders: "Commandes", settlement: "Règlement auto", clients: "Clients", kyc: "Vérifications",
   accounting: "Comptabilité", treasury: "Trésorerie", compliance: "Conformité", mailbox: "Messagerie", campaigns: "Marketing", social: "Réseaux sociaux", announcements: "Bannière et maintenance",
-  team: "Accès au profil", platform: "Réglages", tools: "Outils", kb: "Base de connaissances", manual: "Manuel", techdocs: "Documentation technique",
+  team: "Équipe", platform: "Réglages", tools: "Outils", kb: "Base de connaissances", manual: "Manuel", techdocs: "Documentation technique",
 };
 
 export interface RoleDef {

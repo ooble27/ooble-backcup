@@ -72,9 +72,9 @@ const GROUPS: NavGroup[] = [
     { id: "me", label: "Mon espace", desc: "Vos tâches, les notes de l'équipe, vos commandes en cours et votre bloc-notes.", icon: NI.home },
     { id: "dashboard", label: "Tableau de bord", desc: "Volumes, marge, alertes et actions à traiter.", icon: NI.dash },
   ] },
-  { label: "Organisation", place: "top", menu: { label: "Organisation", icon: NI.people }, items: [
-    { id: "notes", label: "Notes", desc: "Des notes internes, épinglées et lues, pour ne rien oublier.", icon: NI.notes },
-    { id: "tasks", label: "Tâches", desc: "Ce qu'il reste à faire, avec une échéance.", icon: NI.tasks },
+  { label: "Équipe", place: "top", menu: { label: "Équipe", icon: NI.people }, items: [
+    { id: "notes", label: "Notes à l'équipe", desc: "Un mot à toute l'équipe ou à un poste : on voit qui l'a lu, et on y répond.", icon: NI.notes },
+    { id: "tasks", label: "Tâches", desc: "Ce que chacun a à faire : confié à une personne ou à un poste, avec une échéance.", icon: NI.tasks },
   ] },
   { label: "Opérations", menu: { label: "Opérations", icon: NI.ops }, items: [
     { id: "control", label: "Salle de contrôle", desc: "Ce qui se passe maintenant : commandes en direct, taux, stock, équipe. L'écran à laisser ouvert au bureau.", icon: NI.control },
@@ -98,7 +98,7 @@ const GROUPS: NavGroup[] = [
     { id: "announcements", label: "Bannière et maintenance", desc: "Message en haut du site pour tous les clients, et mode maintenance qui suspend les commandes.", icon: NI.flag },
   ] },
   { label: "Administration", place: "foot", menu: { label: "Administration", icon: NI.sliders }, items: [
-    { id: "team", label: "Accès au profil", desc: "Le profil « Équipe Ooble » que voient les clients, les accès qui s'y connectent et le journal de chaque action.", icon: NI.people },
+    { id: "team", label: "Équipe", desc: "Membres, rôles et permissions, et le journal de toutes les actions de l'équipe.", icon: NI.people },
     { id: "platform", label: "Réglages", desc: "Ouverture, courriels, santé, tests, démarrage et sauvegardes.", icon: NI.sliders },
   ] },
   { label: "Ressources", place: "foot", menu: { label: "Ressources", icon: NI.kb }, items: [
@@ -603,7 +603,7 @@ const AdminPortal = () => {
                   {tab === "team" && (
                     <>
                       <TeamPanel />
-                      <Section title="Journal d'audit" description="Chaque action, avec l'accès qui l'a faite, horodatée et non modifiable (exigence CANAFE).">
+                      <Section title="Journal d'audit" description="Chaque action de l'équipe, horodatée et non modifiable (exigence CANAFE).">
                         <AuditLogPanel />
                       </Section>
                     </>

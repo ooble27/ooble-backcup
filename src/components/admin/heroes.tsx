@@ -417,16 +417,6 @@ export function BannerHero({ banner, maintenance, loading }: {
 /* ─── Équipe ───────────────────────────────────────────────── */
 
 /** `members` : une entrée par rôle tenu (un membre peut en cumuler plusieurs) ; `people` : nombre de personnes. */
-/** Accès au profil : un seul profil visible (« Équipe Ooble »), plusieurs accès possibles derrière. */
-export function AccessHero({ name, accesses, loading }: { name: string; accesses: number; loading: boolean }) {
-  return (
-    <Hero
-      title={loading ? <span className="mute">…</span> : <>{name} <span className="mute">· {accesses} {plural(accesses, "accès", "accès")}</span></>}
-      sub="Les clients voient uniquement ce nom. Chaque accès garde son propre compte : le journal sait qui a agi."
-    />
-  );
-}
-
 export function TeamHero({ members, loading, people }: { members: { name: string; role: string }[]; loading: boolean; people?: number }) {
   const roles = members.reduce<Record<string, number>>((a, m) => { a[m.role] = (a[m.role] ?? 0) + 1; return a; }, {});
   const n = people ?? members.length;

@@ -169,20 +169,17 @@ async function teamJournal(from: string, to: string): Promise<Sheet> {
   const { data } = await db.from("admin_audit_log").select("created_at, actor_user_id, action, entity_kind, entity_id, metadata")
     .gte("created_at", from).lt("created_at", to).order("created_at").limit(50000);
   const rows = (data ?? []) as Row[];
-  // Un seul profil (« Équipe Ooble ») ; la colonne Accès dit quelle connexion a agi (traçabilité).
-  const { data: st } = await db.from("oli_settings").select("team_name").eq("id", 1).maybeSingle();
-  const team = ((st as { team_name?: string } | null)?.team_name ?? "").trim() || "Équipe Ooble";
   const ids = [...new Set(rows.map((r) => r.actor_user_id).filter(Boolean))] as string[];
-  const access = new Map<string, string>();
+  const names = new Map<string, string>();
   if (ids.length) {
-    const { data: ps } = await db.from("profiles").select("id, email").in("id", ids);
-    for (const p of (ps ?? []) as { id: string; email: string | null }[]) access.set(p.id, p.email ?? "");
+    const { data: ps } = await db.from("profiles").select("id, full_name").in("id", ids);
+    for (const p of (ps ?? []) as { id: string; full_name: string | null }[]) names.set(p.id, (p.full_name ?? "").trim().split(/\s+/)[0] || "Équipe");
   }
   return sheet("Journal de l'équipe", [
-    { key: "created_at", header: "Date", fmt: "date", width: 17 }, { key: "who", header: "Par", width: 18 }, { key: "access", header: "Accès utilisé", width: 30 },
+    { key: "created_at", header: "Date", fmt: "date", width: 17 }, { key: "who", header: "Membre", width: 14 },
     { key: "action", header: "Action", width: 34 }, { key: "entity_kind", header: "Sur", width: 14 }, { key: "entity_id", header: "Identifiant", width: 38 },
     { key: "metadata", header: "Détails", width: 60 },
-  ], rows.map((r) => ({ ...r, who: r.actor_user_id ? team : "Oli (automatique)", access: r.actor_user_id ? access.get(String(r.actor_user_id)) ?? "" : "" })));
+  ], rows.map((r) => ({ ...r, who: r.actor_user_id ? names.get(String(r.actor_user_id)) ?? "Équipe" : "Oli (automatique)" })));
 }
 
 /** Registres Revenu Québec (personnel, cocontractants, documents transmis, modifications) et conciliation bancaire. */
@@ -274,7 +271,7 @@ function readme(periodLabel: string, counts: Record<string, number>): Sheet {
       line("Opérations 10 000 $ et +", `Les opérations de 10 000 $ ou plus prises une à une. Les cumuls sur 24 heures sont dans Alertes. (${counts.grosses ?? 0})`, "Déclarations des opérations importantes (CANAFE)"),
       line("Alertes", `Ce que la surveillance a signalé et la décision prise, avec son motif. (${counts.alertes ?? 0})`, "Surveillance continue"),
       line("Déclarations", `Les déclarations faites au CANAFE et leur numéro. (${counts.declarations ?? 0})`, "Copie des déclarations"),
-      line("Journal de l'équipe", `Ce qui a été fait dans le back-office (profil Équipe Ooble, avec l'accès utilisé), et ce que la plateforme a fait seule. (${counts.journal ?? 0})`, "Piste d'audit"),
+      line("Journal de l'équipe", `Qui a fait quoi dans le back-office (prénom), et ce que la plateforme a fait seule. (${counts.journal ?? 0})`, "Piste d'audit"),
       line("L'entreprise", "La fiche d'Ooble Technologies inc. : NEQ, forme juridique, siège, structure, permis ESM, inscription CANAFE, répondant.", "Renseignements du permis (Revenu Québec)"),
       line("Pièces de l'entreprise", `Les documents officiels déposés (statuts, résolutions, plan d'affaires, organigramme, états financiers…) ; les fichiers sont dans le back-office. (${counts.pieces ?? 0})`, "Dossier de l'entreprise (Revenu Québec)"),
       line("Personnel et dirigeants", `Nom, adresse, téléphone et fonctions des dirigeants, administrateurs, associés, actionnaires et employés. (${counts.personnel ?? 0})`, "Dossier du personnel (Revenu Québec)"),

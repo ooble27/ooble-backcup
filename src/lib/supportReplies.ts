@@ -3,7 +3,7 @@
  * Un clic insère le texte, prêt à envoyer ou à retoucher. Variables remplacées à l'insertion :
  *   {prenom}    prénom du client
  *   {reference} commande de la discussion (OOB-…), ou « votre commande »
- *   {agent}     nom du profil de l'équipe (Réglages › Accès au profil), jamais un prénom
+ *   {agent}     prénom du membre de l'équipe qui répond
  * Ton : court, poli, vouvoiement ; jamais de promesse de délai qu'on ne tient pas.
  */
 
@@ -25,24 +25,24 @@ export const REPLY_TEMPLATES: ReplyTemplate[] = [
     id: "hello", group: "start",
     title: { fr: "Prise en charge", en: "Taking it" },
     text: {
-      fr: "Bonjour {prenom}, ici {agent}. Nous regardons votre demande et revenons vers vous ici même.",
-      en: "Hi {prenom}, this is {agent}. We're looking into your request and will get back to you right here.",
+      fr: "Bonjour {prenom}, ici {agent} de l'équipe Ooble. Je regarde votre demande et je reviens vers vous ici même.",
+      en: "Hi {prenom}, this is {agent} from the Ooble team. I'm looking into your request and will get back to you right here.",
     },
   },
   {
     id: "more-info", group: "start",
     title: { fr: "Demander une précision", en: "Ask for details" },
     text: {
-      fr: "Merci {prenom}. Pour vous aider rapidement, pouvez-vous nous donner la référence de la commande (OOB-…) et nous dire ce que vous voyez à l'écran ?",
-      en: "Thanks {prenom}. To help you quickly, could you share the order reference (OOB-…) and tell us what you see on screen?",
+      fr: "Merci {prenom}. Pour vous aider rapidement, pouvez-vous me donner la référence de la commande (OOB-…) et me dire ce que vous voyez à l'écran ?",
+      en: "Thanks {prenom}. To help you quickly, could you share the order reference (OOB-…) and tell me what you see on screen?",
     },
   },
   {
     id: "order-check", group: "order",
-    title: { fr: "Nous vérifions la commande", en: "Checking the order" },
+    title: { fr: "Je vérifie la commande", en: "Checking the order" },
     text: {
-      fr: "Merci {prenom}. Nous vérifions {reference} tout de suite et vous confirmons où elle en est.",
-      en: "Thanks {prenom}. We're checking {reference} right now and will confirm where it stands.",
+      fr: "Merci {prenom}. Je vérifie {reference} tout de suite et je vous confirme où elle en est.",
+      en: "Thanks {prenom}. I'm checking {reference} right now and will confirm where it stands.",
     },
   },
   {
@@ -73,8 +73,8 @@ export const REPLY_TEMPLATES: ReplyTemplate[] = [
     id: "interac-missing", group: "interac",
     title: { fr: "Virement pas encore reçu", en: "Transfer not received yet" },
     text: {
-      fr: "Nous ne voyons pas encore votre virement pour {reference}, {prenom}. Un virement Interac peut prendre jusqu'à 30 minutes. Vérifiez qu'il a bien été envoyé à interac@ooble.ca, avec la référence dans le message. Nous surveillons de notre côté.",
-      en: "We can't see your transfer for {reference} yet, {prenom}. An Interac transfer can take up to 30 minutes. Please check it was sent to interac@ooble.ca with the reference in the message. We're keeping an eye on it.",
+      fr: "Je ne vois pas encore votre virement pour {reference}, {prenom}. Un virement Interac peut prendre jusqu'à 30 minutes. Vérifiez qu'il a bien été envoyé à interac@ooble.ca, avec la référence dans le message. Je surveille de mon côté.",
+      en: "I can't see your transfer for {reference} yet, {prenom}. An Interac transfer can take up to 30 minutes. Please check it was sent to interac@ooble.ca with the reference in the message. I'm keeping an eye on it.",
     },
   },
   {
@@ -129,16 +129,16 @@ export const REPLY_TEMPLATES: ReplyTemplate[] = [
     id: "close-check", group: "close",
     title: { fr: "Tout est réglé ?", en: "All sorted?" },
     text: {
-      fr: "Avons-nous répondu à toutes vos questions, {prenom} ? Nous clôturons cette discussion. Si quelque chose n'est pas réglé, ouvrez une nouvelle discussion dans Support : nous serons là. Bonne journée !",
-      en: "Have we answered all your questions, {prenom}? We're closing this conversation. If anything isn't sorted, start a new one in Support: we'll be there. Have a great day!",
+      fr: "Avons-nous répondu à toutes vos questions, {prenom} ? Je clôture cette discussion. Si quelque chose n'est pas réglé, ouvrez une nouvelle discussion dans Support : nous serons là. Bonne journée !",
+      en: "Have we answered all your questions, {prenom}? I'm closing this conversation. If anything isn't sorted, start a new one in Support: we'll be there. Have a great day!",
     },
   },
   {
     id: "close-done", group: "close",
     title: { fr: "Merci, à bientôt", en: "Thanks, see you" },
     text: {
-      fr: "Ravis d'avoir pu vous aider, {prenom}. Nous clôturons la discussion. Pour toute autre question, vous pouvez ouvrir une nouvelle discussion à tout moment.",
-      en: "Glad we could help, {prenom}. We're closing the conversation. For anything else, you can start a new conversation anytime.",
+      fr: "Ravi d'avoir pu vous aider, {prenom}. Je clôture la discussion. Pour toute autre question, vous pouvez ouvrir une nouvelle discussion à tout moment.",
+      en: "Glad I could help, {prenom}. I'm closing the conversation. For anything else, you can start a new conversation anytime.",
     },
   },
 ];
@@ -150,6 +150,6 @@ export function fillReply(text: string, v: { prenom: string; reference: string |
     : text.replace(/,\s*\{prenom\}/g, "").replace(/\s*\{prenom\}/g, "");
   return named
     .replace(/\{reference\}/g, v.reference ?? (lang === "en" ? "your order" : "votre commande"))
-    .replace(/\{agent\}/g, lang === "en" && /^l'équipe ooble$/i.test(v.agent || "l'équipe Ooble") ? "the Ooble team" : v.agent || "l'équipe Ooble")
+    .replace(/\{agent\}/g, v.agent || "Ooble")
     .replace(/^(.)/, (c) => c.toUpperCase());
 }

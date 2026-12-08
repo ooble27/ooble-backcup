@@ -27,22 +27,10 @@ export interface OliSettings extends OliLook {
   minAge: number;
   /** Ancienneté maximale de la preuve d'adresse, en jours. */
   addressMaxDays: number;
-  /** Profil unique de l'équipe : le seul nom que voient les clients (jamais un prénom). */
-  teamName: string;
-  teamAvatar: string;
 }
 export const OLI_DEFAULTS: OliSettings = {
   name: "Oli", avatar: "robot", bg: "sage", color: "sage", kycCheck: true, expiryWarnDays: 30, minAge: 18, addressMaxDays: 92,
-  teamName: "Équipe Ooble", teamAvatar: "cercle",
 };
-
-// Le profil de l'équipe, lu avec les réglages d'Oli.
-let team = { name: OLI_DEFAULTS.teamName, avatar: OLI_DEFAULTS.teamAvatar };
-const teamSubs = new Set<() => void>();
-const setTeam = (next: { name: string; avatar: string }) => { team = next; teamSubs.forEach((f) => f()); };
-/** Le nom affiché aux clients pour toute réponse humaine. */
-export const teamProfileName = () => team.name;
-export const useTeamProfile = () => useSyncExternalStore((f) => { teamSubs.add(f); return () => teamSubs.delete(f); }, () => team);
 
 // Ce que tout le back-office affiche : lu une fois, puis mis à jour après chaque enregistrement.
 let look: OliLook = { name: OLI_DEFAULTS.name, avatar: OLI_DEFAULTS.avatar, bg: OLI_DEFAULTS.bg, color: OLI_DEFAULTS.color };
@@ -55,7 +43,7 @@ export const oliGalleryUrl = (id: string) => `/illustrations/oli/${id}.svg`;
 // oli_settings n'est pas encore dans les types générés.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const table = () => (supabase.from as any)("oli_settings");
-const COLS = "kyc_check, name, avatar, avatar_bg, name_color, expiry_warn_days, min_age, address_max_days, team_name, team_avatar";
+const COLS = "kyc_check, name, avatar, avatar_bg, name_color, expiry_warn_days, min_age, address_max_days";
 
 export async function fetchOli(): Promise<OliSettings> {
   const { data } = await table().select(COLS).eq("id", 1).maybeSingle();
@@ -65,10 +53,8 @@ export async function fetchOli(): Promise<OliSettings> {
     bg: data.avatar_bg || OLI_DEFAULTS.bg, color: data.name_color || OLI_DEFAULTS.color,
     expiryWarnDays: data.expiry_warn_days ?? OLI_DEFAULTS.expiryWarnDays, minAge: data.min_age ?? OLI_DEFAULTS.minAge,
     addressMaxDays: data.address_max_days ?? OLI_DEFAULTS.addressMaxDays,
-    teamName: data.team_name || OLI_DEFAULTS.teamName, teamAvatar: data.team_avatar || OLI_DEFAULTS.teamAvatar,
   } : OLI_DEFAULTS;
   setLook({ name: s.name, avatar: s.avatar, bg: s.bg, color: s.color });
-  setTeam({ name: s.teamName, avatar: s.teamAvatar });
   return s;
 }
 
@@ -87,13 +73,10 @@ export async function saveOli(patch: Partial<OliSettings>): Promise<{ error?: st
   if (patch.expiryWarnDays !== undefined) row.expiry_warn_days = patch.expiryWarnDays;
   if (patch.minAge !== undefined) row.min_age = patch.minAge;
   if (patch.addressMaxDays !== undefined) row.address_max_days = patch.addressMaxDays;
-  if (patch.teamName !== undefined) row.team_name = patch.teamName.trim();
-  if (patch.teamAvatar !== undefined) row.team_avatar = patch.teamAvatar;
   const { data, error } = await table().update(row).eq("id", 1).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Réservé aux administrateurs." };
   setLook({ name: patch.name?.trim() || look.name, avatar: patch.avatar ?? look.avatar, bg: patch.bg ?? look.bg, color: patch.color ?? look.color });
-  if (patch.teamName !== undefined || patch.teamAvatar !== undefined) setTeam({ name: patch.teamName?.trim() || team.name, avatar: patch.teamAvatar ?? team.avatar });
   return {};
 }
 

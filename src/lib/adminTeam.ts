@@ -1,7 +1,6 @@
 /**
- * Back-office — accès au profil unique de l'équipe (table user_roles + profiles).
- * Les clients ne voient que le profil « Équipe Ooble » ; chaque accès garde son compte pour le journal.
- * Un accès peut cumuler plusieurs rôles ; seul un administrateur les modifie (RLS).
+ * Back-office — équipe réelle (table user_roles + profiles).
+ * Un membre peut cumuler plusieurs rôles ; seul un administrateur les modifie (RLS).
  */
 import { supabase } from "@/integrations/supabase/client";
 import { logAdminAction } from "@/lib/audit";
@@ -12,22 +11,6 @@ export interface LiveTeamMember {
   name: string;
   email: string;
   roles: Role[];
-  /** Dernière connexion de cet accès (connue des administrateurs seulement). */
-  lastSignIn?: string | null;
-}
-
-/** Les accès au profil de l'équipe, avec leur dernière connexion (administrateurs). */
-export async function fetchAccesses(): Promise<LiveTeamMember[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase.rpc as any)("team_profile_accesses");
-  if (error || !Array.isArray(data)) return fetchTeam();
-  return (data as { user_id: string; email: string | null; full_name: string | null; roles: string[]; last_sign_in_at: string | null }[]).map((r) => ({
-    userId: r.user_id,
-    name: r.full_name?.trim() || r.email || "Accès",
-    email: r.email ?? "",
-    roles: sortRoles(r.roles as Role[]) as Role[],
-    lastSignIn: r.last_sign_in_at,
-  }));
 }
 
 /** Liste les membres de l'équipe et tous leurs rôles. */
@@ -57,7 +40,7 @@ async function currentUid() {
 
 /** Donne exactement ces rôles au membre : ajoute ceux qui manquent, retire les autres. */
 export async function setMemberRoles(userId: string, roles: Role[]): Promise<{ error?: string }> {
-  if (roles.length === 0) return { error: "Choisissez au moins un droit, ou retirez cet accès." };
+  if (roles.length === 0) return { error: "Choisissez au moins un rôle, ou retirez la personne de l'équipe." };
   const { data: before } = await supabase.from("user_roles").select("role").eq("user_id", userId);
   const previous = (before ?? []).map((r) => r.role as Role);
   if (userId === (await currentUid()) && previous.includes("admin") && !roles.includes("admin")) {
@@ -88,7 +71,7 @@ export async function setMemberRoles(userId: string, roles: Role[]): Promise<{ e
 
 /** Retire la personne de l'équipe (son compte client reste intact). */
 export async function removeMember(userId: string): Promise<{ error?: string }> {
-  if (userId === (await currentUid())) return { error: "Vous ne pouvez pas retirer votre propre accès." };
+  if (userId === (await currentUid())) return { error: "Vous ne pouvez pas vous retirer vous-même de l'équipe." };
   const { data: before } = await supabase.from("user_roles").select("role").eq("user_id", userId);
   const previous = (before ?? []).map((r) => r.role);
 
@@ -105,10 +88,10 @@ export async function removeMember(userId: string): Promise<{ error?: string }> 
  */
 export async function addMemberByEmail(email: string, roles: Role[]): Promise<{ error?: string; userId?: string }> {
   const clean = email.trim().toLowerCase();
-  if (roles.length === 0) return { error: "Choisissez au moins un droit." };
+  if (roles.length === 0) return { error: "Choisissez au moins un rôle." };
   const { data: prof, error: pErr } = await supabase.from("profiles").select("id").ilike("email", clean).maybeSingle();
   if (pErr) return { error: pErr.message };
-  if (!prof) return { error: "Aucun compte Ooble avec ce courriel : créez d'abord le compte, puis ajoutez l'accès." };
+  if (!prof) return { error: "Aucun compte Ooble avec ce courriel. La personne doit d'abord s'inscrire." };
 
   const { data: existing } = await supabase.from("user_roles").select("role").eq("user_id", prof.id);
   const merged = [...new Set([...(existing ?? []).map((r) => r.role as Role), ...roles])];
