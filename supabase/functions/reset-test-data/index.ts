@@ -12,6 +12,10 @@
 // En option aussi, avant le lancement seulement (décision du dirigeant, 8 déc. 2026) :
 // les vérifications d'identité et d'entreprise de test et leurs pièces sont effacées,
 // et chaque compte repasse « non vérifié » : tout le monde refait sa vérification.
+// En option enfin (même décision) : l'espace d'équipe (notes, tâches, passations, planning…), les notes
+// clients, les alertes et déclarations de conformité et les envois de campagnes de test sont effacés ;
+// les « ajouté / modifié / fermé par » qui restent passent au nom du compte qui lance la remise à zéro.
+// Les comptes clients, eux, sont toujours gardés.
 //
 // JAMAIS touché : les comptes clients, les destinataires enregistrés, le
 // registre de conformité (et les commandes qu'il cite), les comptes de
@@ -19,7 +23,7 @@
 //
 // POST JSON, jeton d'un administrateur connecté (JWT vérifié par Supabase) :
 //   { action: "preview" }
-//   { action: "reset", confirm: "REINITIALISER", mail?: bool, logs?: bool, kyc?: bool }
+//   { action: "reset", confirm: "REINITIALISER", mail?: bool, logs?: bool, kyc?: bool, team?: bool }
 //   { action: "launch", confirm: "DEMARRER" }  irréversible depuis l'app
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -122,6 +126,67 @@ async function resetKyc(db: SupabaseClient) {
   const { error: ep } = await db.from("profiles").update({ kyc_status: "not_started", business_status: "not_started" })
     .or("kyc_status.neq.not_started,business_status.neq.not_started");
   if (ep) throw new Error(`Statuts des comptes : ${ep.message}`);
+  return before;
+}
+
+/** Traces de test effacées avec l'option « équipe », dans l'ordre (les tables qui citent d'abord). [table, colonne jamais vide] */
+const TEAM_WIPE: [string, string][] = [
+  ["team_note_reads", "note_id"], ["team_note_replies", "id"], ["team_notes", "id"],
+  ["team_task_comments", "id"], ["team_tasks", "id"], ["team_handoff_reads", "handoff_id"], ["team_handoffs", "id"],
+  ["team_shifts", "user_id"], ["team_onboarding_done", "user_id"], ["team_private_notes", "user_id"], ["team_day_checks", "id"],
+  ["team_approvals", "id"], ["client_notes", "id"],
+  ["campaign_events", "id"], ["journey_runs", "id"], ["campaign_sends", "id"],
+  ["compliance_declarations", "id"], ["compliance_alerts", "id"], ["compliance_flags", "id"],
+];
+/** Mentions gardées qui passent au nom du compte qui lance la remise à zéro. [table, colonne id, colonne nom ?] */
+const TEAM_RENAME: [string, string, string | null][] = [
+  ["deposit_addresses", "added_by", "added_by_name"], ["compliance_checklist", "done_by", null],
+  ["app_messages", "created_by", "created_by_name"], ["campaigns", "created_by", "created_by_name"],
+  ["team_checklist_templates", "created_by", "created_by_name"],
+  ["settlement_settings", "updated_by", null], ["mail_designs", "updated_by", null], ["growth_settings", "updated_by", null],
+  ["marketing_settings", "updated_by", null], ["oli_settings", "updated_by", null],
+];
+const TEAM_LABEL = "Espace d'équipe, notes clients, conformité et campagnes de test";
+
+async function teamPreview(db: SupabaseClient) {
+  const n = async (t: string, col: string) => {
+    const { count: c, error } = await db.from(t).select("*", { count: "exact", head: true }).not(col, "is", null);
+    if (error) throw new Error(`${t} : ${error.message}`);
+    return c ?? 0;
+  };
+  const by: Record<string, number> = {};
+  for (const [t, col] of TEAM_WIPE) by[t] = await n(t, col);
+  const sumOf = (ts: string[]) => ts.reduce((a, t) => a + (by[t] ?? 0), 0);
+  return {
+    team: sumOf(["team_notes", "team_note_replies", "team_tasks", "team_task_comments", "team_handoffs", "team_shifts", "team_approvals", "team_day_checks", "team_private_notes"]),
+    clientNotes: by.client_notes ?? 0,
+    compliance: sumOf(["compliance_alerts", "compliance_declarations", "compliance_flags"]),
+    campaigns: by.campaign_sends ?? 0,
+  };
+}
+
+/** Efface les traces de test de l'équipe et met les mentions restantes au nom de `me`. */
+async function resetTeam(db: SupabaseClient, me: { id: string; name: string }) {
+  const before = await teamPreview(db);
+  for (const [t, col] of TEAM_WIPE) {
+    const { error } = await db.from(t).delete().not(col, "is", null);
+    if (error) throw new Error(`${t} : ${error.message}`);
+  }
+  // Profils et réglages de notification des anciens membres (plus aucun rôle) : effacés.
+  const { data: roles } = await db.from("user_roles").select("user_id");
+  const keepIds = [...new Set(((roles ?? []) as { user_id: string }[]).map((r) => r.user_id))];
+  for (const t of ["team_profiles", "team_push_prefs"]) {
+    let q = db.from(t).delete().not("user_id", "is", null);
+    if (keepIds.length) q = q.not("user_id", "in", `(${keepIds.join(",")})`);
+    const { error } = await q;
+    if (error) throw new Error(`${t} : ${error.message}`);
+  }
+  for (const [t, idCol, nameCol] of TEAM_RENAME) {
+    const patch: Record<string, string> = { [idCol]: me.id };
+    if (nameCol) patch[nameCol] = me.name;
+    const { error } = await db.from(t).update(patch).not(idCol, "is", null).neq(idCol, me.id);
+    if (error) throw new Error(`${t} : ${error.message}`);
+  }
   return before;
 }
 
@@ -233,7 +298,7 @@ Deno.serve(async (req) => {
   const { data: role } = await db.from("user_roles").select("role").eq("user_id", me.id).eq("role", "admin").maybeSingle();
   if (!role) return json({ error: "Réservé aux administrateurs." }, 403);
 
-  let body: { action?: string; confirm?: string; mail?: boolean; logs?: boolean; kyc?: boolean } = {};
+  let body: { action?: string; confirm?: string; mail?: boolean; logs?: boolean; kyc?: boolean; team?: boolean } = {};
   try { body = await req.json(); } catch { /* corps vide */ }
   const confirm = (body.confirm ?? "").trim().toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -253,6 +318,7 @@ Deno.serve(async (req) => {
         logs: await Promise.all(LOGS.map((t) => item(t, null))),
         keptOrders: keep.length,
         kyc: st.launchedAt ? null : await kycPreview(db),
+        team: st.launchedAt ? null : { label: TEAM_LABEL, ...(await teamPreview(db)) },
       });
     }
 
@@ -274,6 +340,13 @@ Deno.serve(async (req) => {
 
       const pl = await plan(db);
       if (pl.unknown.length) return json({ error: blockedMessage(pl.unknown) }, 409);
+      // Option « équipe » d'abord : les alertes de test effacées, plus aucune commande n'est à garder pour le registre.
+      let team: Awaited<ReturnType<typeof teamPreview>> | null = null;
+      if (body.team) {
+        const { data: prof } = await db.from("profiles").select("full_name").eq("id", me.id).maybeSingle();
+        const name = ((prof as { full_name?: string } | null)?.full_name ?? "").trim().split(/\s+/)[0] || "Ooble";
+        team = await resetTeam(db, { id: me.id, name });
+      }
       const keep = await protectedOrders(db, pl);
       const done: Record<string, number> = {};
       await unlink(db, pl, keep);
@@ -290,9 +363,9 @@ Deno.serve(async (req) => {
       await db.from("platform_state").update({ last_reset_at: at, last_reset_by: me.id }).eq("id", true);
       await db.from("admin_audit_log").insert({
         actor_user_id: me.id, actor_role: "admin", actor_email: me.email, action: "platform.reset_test_orders", entity_kind: "platform",
-        metadata: { at, tables: done, keptOrders: keep.length, mail: !!body.mail, logs: !!body.logs, kyc },
+        metadata: { at, tables: done, keptOrders: keep.length, mail: !!body.mail, logs: !!body.logs, kyc, team },
       });
-      return json({ ok: true, tables: done, keptOrders: keep.length, lastResetAt: at, kyc });
+      return json({ ok: true, tables: done, keptOrders: keep.length, lastResetAt: at, kyc, team });
     }
 
     return json({ error: "Action inconnue." }, 400);

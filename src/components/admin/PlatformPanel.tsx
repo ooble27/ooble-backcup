@@ -26,14 +26,17 @@ export interface PlatformPreview {
   unlinked?: Count[];
   /** Vérifications de test (avant le lancement seulement) : pièces, dossiers, comptes à remettre « non vérifié ». */
   kyc?: KycCounts | null;
+  /** Espace d'équipe et traces de test (avant le lancement seulement). */
+  team?: TeamCounts | null;
 }
+type TeamCounts = { label: string; team: number; clientNotes: number; compliance: number; campaigns: number };
 type KycCounts = { files: number; verifications: number; checks: number; businesses: number; accounts: number };
-interface ResetResult { ok: boolean; tables: Record<string, number>; keptOrders: number; kyc?: KycCounts | null }
+interface ResetResult { ok: boolean; tables: Record<string, number>; keptOrders: number; kyc?: KycCounts | null; team?: TeamCounts | null }
 
 const KEPT = [
   "Comptes clients",
   "Adresses et courriels enregistrés par les clients",
-  "Registre de conformité, et les commandes qu'il cite",
+  "Liste de conformité, dossier de l'entreprise et dossier Revenu Québec",
   "Équipe, règlement auto et trésorerie",
 ];
 
@@ -79,6 +82,7 @@ export function LaunchSections({ p, reload }: { p: PlatformPreview; reload: () =
   const [logs, setLogs] = useState(true);
   // Effacer les pièces d'identité est définitif : décoché tant qu'on ne le choisit pas.
   const [kycOn, setKycOn] = useState(false);
+  const [teamOn, setTeamOn] = useState(true);
   const [typed, setTyped] = useState("");
   const [launchTyped, setLaunchTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -95,7 +99,9 @@ export function LaunchSections({ p, reload }: { p: PlatformPreview; reload: () =
   const linked = sum(p.core.filter((c) => c.table !== "orders"));
   const k = p.kyc;
   const kycTotal = k ? k.files + k.verifications + k.businesses : 0;
-  const total = sum(p.core) + (mail ? sum(p.mail) : 0) + (logs ? sum(p.logs) : 0) + (kycOn ? kycTotal : 0);
+  const tm = p.team;
+  const teamTotal = tm ? tm.team + tm.clientNotes + tm.compliance + tm.campaigns : 0;
+  const total = sum(p.core) + (mail ? sum(p.mail) : 0) + (logs ? sum(p.logs) : 0) + (kycOn ? kycTotal : 0) + (teamOn ? teamTotal : 0);
 
   return (
     <div style={{ fontFamily: FONT, display: "grid", gap: 36 }}>
@@ -110,6 +116,7 @@ export function LaunchSections({ p, reload }: { p: PlatformPreview; reload: () =
                 {result.tables.orders ?? 0} commandes de test effacées.
                 {result.keptOrders > 0 && ` ${result.keptOrders} gardée(s) pour le registre de conformité, et masquée(s) des listes.`}
                 {result.kyc && ` ${result.kyc.files} pièces d'identité effacées : chacun refera sa vérification.`}
+                {result.team && ` Espace d'équipe et traces de test effacés.`}
               </span>
               <Button size="sm" variant="ghost" icon={<RotateCcw style={{ width: 13, height: 13 }} />} onClick={() => window.location.reload()}>Recharger</Button>
             </span>
@@ -138,6 +145,12 @@ export function LaunchSections({ p, reload }: { p: PlatformPreview; reload: () =
                   <Switch checked={logs} onChange={setLogs} label="Journaux"
                     hint={`${sum(p.logs)} entrées : activité de l'équipe, assistant IA.`} />
                 </Line>
+                {tm && (
+                  <Line>
+                    <Switch checked={teamOn} onChange={setTeamOn} label="Espace d'équipe et traces"
+                      hint={`${tm.team} notes, tâches, passations et gardes · ${tm.clientNotes} notes sur les fiches clients · ${tm.compliance} alertes et déclarations de conformité · ${tm.campaigns} envois de campagnes. Les « ajouté par » et « modifié par » restants passent au nom de votre compte.`} />
+                  </Line>
+                )}
                 {k && (
                   <Line>
                     <Switch checked={kycOn} onChange={setKycOn} label="Vérifications d'identité"
@@ -167,7 +180,7 @@ export function LaunchSections({ p, reload }: { p: PlatformPreview; reload: () =
           <Confirm
             word="RÉINITIALISER" value={typed} onChange={setTyped} busy={busy} disabled={total === 0 || !!p.blocked} danger
             label="Remettre à zéro"
-            onSubmit={() => run({ action: "reset", confirm: typed, mail, logs, kyc: kycOn }, (r) => { setResult(r as ResetResult); setTyped(""); })}
+            onSubmit={() => run({ action: "reset", confirm: typed, mail, logs, kyc: kycOn, team: teamOn }, (r) => { setResult(r as ResetResult); setTyped(""); })}
           />
         </div>
       )}
