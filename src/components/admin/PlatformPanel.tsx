@@ -24,12 +24,14 @@ export interface PlatformPreview {
   blocked?: string | null;
   /** Lignes gardées qui perdront leur lien vers une commande effacée (parrainages, tâches). */
   unlinked?: Count[];
+  /** Vérifications de test (avant le lancement seulement) : pièces, dossiers, comptes à remettre « non vérifié ». */
+  kyc?: KycCounts | null;
 }
-interface ResetResult { ok: boolean; tables: Record<string, number>; keptOrders: number }
+type KycCounts = { files: number; verifications: number; checks: number; businesses: number; accounts: number };
+interface ResetResult { ok: boolean; tables: Record<string, number>; keptOrders: number; kyc?: KycCounts | null }
 
 const KEPT = [
   "Comptes clients",
-  "Vérifications d'identité et d'entreprise, avec les documents",
   "Adresses et courriels enregistrés par les clients",
   "Registre de conformité, et les commandes qu'il cite",
   "Équipe, règlement auto et trésorerie",
@@ -75,6 +77,8 @@ export function LaunchSections({ p, reload }: { p: PlatformPreview; reload: () =
   const [err, setErr] = useState<string | null>(null);
   const [mail, setMail] = useState(true);
   const [logs, setLogs] = useState(true);
+  // Effacer les pièces d'identité est définitif : décoché tant qu'on ne le choisit pas.
+  const [kycOn, setKycOn] = useState(false);
   const [typed, setTyped] = useState("");
   const [launchTyped, setLaunchTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -89,7 +93,9 @@ export function LaunchSections({ p, reload }: { p: PlatformPreview; reload: () =
   const launched = !!p.launchedAt;
   const orders = p.core.find((c) => c.table === "orders")?.n ?? 0;
   const linked = sum(p.core.filter((c) => c.table !== "orders"));
-  const total = sum(p.core) + (mail ? sum(p.mail) : 0) + (logs ? sum(p.logs) : 0);
+  const k = p.kyc;
+  const kycTotal = k ? k.files + k.verifications + k.businesses : 0;
+  const total = sum(p.core) + (mail ? sum(p.mail) : 0) + (logs ? sum(p.logs) : 0) + (kycOn ? kycTotal : 0);
 
   return (
     <div style={{ fontFamily: FONT, display: "grid", gap: 36 }}>
@@ -103,6 +109,7 @@ export function LaunchSections({ p, reload }: { p: PlatformPreview; reload: () =
               <span style={{ flex: 1 }}>
                 {result.tables.orders ?? 0} commandes de test effacées.
                 {result.keptOrders > 0 && ` ${result.keptOrders} gardée(s) pour le registre de conformité, et masquée(s) des listes.`}
+                {result.kyc && ` ${result.kyc.files} pièces d'identité effacées : chacun refera sa vérification.`}
               </span>
               <Button size="sm" variant="ghost" icon={<RotateCcw style={{ width: 13, height: 13 }} />} onClick={() => window.location.reload()}>Recharger</Button>
             </span>
@@ -131,12 +138,18 @@ export function LaunchSections({ p, reload }: { p: PlatformPreview; reload: () =
                   <Switch checked={logs} onChange={setLogs} label="Journaux"
                     hint={`${sum(p.logs)} entrées : activité de l'équipe, assistant IA.`} />
                 </Line>
+                {k && (
+                  <Line>
+                    <Switch checked={kycOn} onChange={setKycOn} label="Vérifications d'identité"
+                      hint={`${k.files} pièces (identité, selfie, adresse), ${k.verifications} dossiers de particuliers, ${k.businesses} d'entreprises. ${k.accounts} comptes repassent « non vérifié » : chacun refait sa vérification.`} />
+                  </Line>
+                )}
               </div>
             </div>
             <div>
               <p style={{ margin: "0 0 4px", fontSize: 12.5, color: C.t3 }}>Toujours gardé</p>
               <div>
-                {KEPT.map((k) => (
+                {[...KEPT, ...(kycOn ? [] : ["Vérifications d'identité et d'entreprise, avec les documents"])].map((k) => (
                   <Line key={k} muted>
                     <span style={{ display: "flex", alignItems: "center", gap: 10, color: C.t2 }}>
                       <Lock style={{ width: 13, height: 13, color: C.t3, flexShrink: 0 }} strokeWidth={1.8} />{k}
@@ -154,7 +167,7 @@ export function LaunchSections({ p, reload }: { p: PlatformPreview; reload: () =
           <Confirm
             word="RÉINITIALISER" value={typed} onChange={setTyped} busy={busy} disabled={total === 0 || !!p.blocked} danger
             label="Remettre à zéro"
-            onSubmit={() => run({ action: "reset", confirm: typed, mail, logs }, (r) => { setResult(r as ResetResult); setTyped(""); })}
+            onSubmit={() => run({ action: "reset", confirm: typed, mail, logs, kyc: kycOn }, (r) => { setResult(r as ResetResult); setTyped(""); })}
           />
         </div>
       )}

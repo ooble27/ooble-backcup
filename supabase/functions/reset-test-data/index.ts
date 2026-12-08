@@ -9,15 +9,17 @@
 // les envois de cryptomonnaie, les dépôts reçus, les codes promo utilisés.
 // Détaché (gardé, sans lien vers la commande) : parrainages, tâches de l'équipe.
 // En option : la messagerie et les journaux (activité de l'équipe, assistant IA).
+// En option aussi, avant le lancement seulement (décision du dirigeant, 8 déc. 2026) :
+// les vérifications d'identité et d'entreprise de test et leurs pièces sont effacées,
+// et chaque compte repasse « non vérifié » : tout le monde refait sa vérification.
 //
-// JAMAIS touché : les comptes clients, les vérifications d'identité et
-// d'entreprise et leurs documents, les destinataires enregistrés, le
+// JAMAIS touché : les comptes clients, les destinataires enregistrés, le
 // registre de conformité (et les commandes qu'il cite), les comptes de
 // l'équipe, le règlement auto, la trésorerie.
 //
 // POST JSON, jeton d'un administrateur connecté (JWT vérifié par Supabase) :
 //   { action: "preview" }
-//   { action: "reset", confirm: "REINITIALISER", mail?: bool, logs?: bool }
+//   { action: "reset", confirm: "REINITIALISER", mail?: bool, logs?: bool, kyc?: bool }
 //   { action: "launch", confirm: "DEMARRER" }  irréversible depuis l'app
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -68,6 +70,60 @@ const LABEL: Record<string, string> = {
   ai_alerts: "Alertes de l'assistant IA", ai_calls: "Questions à l'assistant IA", admin_audit_log: "Journal d'activité de l'équipe",
   referrals: "Parrainages", team_tasks: "Tâches de l'équipe",
 };
+
+/** Tous les fichiers du dossier de stockage « kyc » (pièces, selfies, preuves d'adresse), sous-dossiers compris. */
+async function kycFiles(db: SupabaseClient): Promise<string[]> {
+  const out: string[] = [];
+  const walk = async (prefix: string, depth: number) => {
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await db.storage.from("kyc").list(prefix, { limit: 1000, offset });
+      if (error) throw new Error(`Pièces d'identité : ${error.message}`);
+      for (const it of data ?? []) {
+        const path = prefix ? `${prefix}/${it.name}` : it.name;
+        if (it.id) out.push(path); else if (depth < 6) await walk(path, depth + 1); // sans id : un sous-dossier
+      }
+      if ((data ?? []).length < 1000) break;
+    }
+  };
+  await walk("", 0);
+  return out;
+}
+
+/** Ce que la remise à zéro des vérifications toucherait. */
+async function kycPreview(db: SupabaseClient) {
+  const n = async (t: string, or?: string) => {
+    const q = db.from(t).select("*", { count: "exact", head: true });
+    const { count: c, error } = await (or ? q.or(or) : q);
+    if (error) throw new Error(`${t} : ${error.message}`);
+    return c ?? 0;
+  };
+  return {
+    files: (await kycFiles(db)).length,
+    verifications: await n("kyc_verifications"),
+    checks: await n("kyc_checks"),
+    businesses: await n("business_verifications"),
+    accounts: await n("profiles", "kyc_status.neq.not_started,business_status.neq.not_started"),
+  };
+}
+
+/** Efface les vérifications de test et leurs pièces ; chaque compte repasse « non vérifié ». */
+async function resetKyc(db: SupabaseClient) {
+  const before = await kycPreview(db);
+  const files = await kycFiles(db);
+  for (let i = 0; i < files.length; i += 100) {
+    const { error } = await db.storage.from("kyc").remove(files.slice(i, i + 100));
+    if (error) throw new Error(`Pièces d'identité : ${error.message}`);
+  }
+  // Les rapports d'Oli citent les dossiers : effacés d'abord.
+  for (const [t, key] of [["kyc_checks", "kyc_id"], ["kyc_verifications", "id"], ["business_verifications", "id"]] as const) {
+    const { error } = await db.from(t).delete().not(key, "is", null);
+    if (error) throw new Error(`${t} : ${error.message}`);
+  }
+  const { error: ep } = await db.from("profiles").update({ kyc_status: "not_started", business_status: "not_started" })
+    .or("kyc_status.neq.not_started,business_status.neq.not_started");
+  if (ep) throw new Error(`Statuts des comptes : ${ep.message}`);
+  return before;
+}
 
 type Q = ReturnType<SupabaseClient["from"]>;
 interface Plan { wipe: string[]; unlink: [string, string, Record<string, null>][]; protect: [string, string][]; unknown: string[] }
@@ -177,7 +233,7 @@ Deno.serve(async (req) => {
   const { data: role } = await db.from("user_roles").select("role").eq("user_id", me.id).eq("role", "admin").maybeSingle();
   if (!role) return json({ error: "Réservé aux administrateurs." }, 403);
 
-  let body: { action?: string; confirm?: string; mail?: boolean; logs?: boolean } = {};
+  let body: { action?: string; confirm?: string; mail?: boolean; logs?: boolean; kyc?: boolean } = {};
   try { body = await req.json(); } catch { /* corps vide */ }
   const confirm = (body.confirm ?? "").trim().toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -196,6 +252,7 @@ Deno.serve(async (req) => {
         mail: await Promise.all(MAIL.map((t) => item(t, null))),
         logs: await Promise.all(LOGS.map((t) => item(t, null))),
         keptOrders: keep.length,
+        kyc: st.launchedAt ? null : await kycPreview(db),
       });
     }
 
@@ -227,14 +284,15 @@ Deno.serve(async (req) => {
         if (eh) throw new Error(`Commandes gardées : ${eh.message}`);
       }
       for (const t of [...(body.mail ? MAIL : []), ...(body.logs ? LOGS : [])]) { done[t] = await count(db, t, null); if (done[t]) await wipe(db, t, null); }
+      const kyc = body.kyc ? await resetKyc(db) : null;
 
       const at = new Date().toISOString();
       await db.from("platform_state").update({ last_reset_at: at, last_reset_by: me.id }).eq("id", true);
       await db.from("admin_audit_log").insert({
         actor_user_id: me.id, actor_role: "admin", actor_email: me.email, action: "platform.reset_test_orders", entity_kind: "platform",
-        metadata: { at, tables: done, keptOrders: keep.length, mail: !!body.mail, logs: !!body.logs },
+        metadata: { at, tables: done, keptOrders: keep.length, mail: !!body.mail, logs: !!body.logs, kyc },
       });
-      return json({ ok: true, tables: done, keptOrders: keep.length, lastResetAt: at });
+      return json({ ok: true, tables: done, keptOrders: keep.length, lastResetAt: at, kyc });
     }
 
     return json({ error: "Action inconnue." }, 400);
