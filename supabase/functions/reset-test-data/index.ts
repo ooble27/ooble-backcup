@@ -12,8 +12,7 @@
 // En option aussi, avant le lancement seulement (décision du dirigeant, 8 déc. 2026) :
 // les vérifications d'identité et d'entreprise de test et leurs pièces sont effacées,
 // et chaque compte repasse « non vérifié » : tout le monde refait sa vérification.
-// En option enfin (même décision) : l'espace d'équipe (notes, tâches, passations, planning…), les notes
-// clients, les alertes et déclarations de conformité et les envois de campagnes de test sont effacés ;
+// En option enfin (même décision) : l'espace d'équipe (notes, tâches, passations, planning…), les alertes et déclarations de conformité et les envois de campagnes de test sont effacés ;
 // les « ajouté / modifié / fermé par » qui restent passent au nom du compte qui lance la remise à zéro.
 // Les comptes clients, eux, sont toujours gardés.
 //
@@ -134,19 +133,21 @@ const TEAM_WIPE: [string, string][] = [
   ["team_note_reads", "note_id"], ["team_note_replies", "id"], ["team_notes", "id"],
   ["team_task_comments", "id"], ["team_tasks", "id"], ["team_handoff_reads", "handoff_id"], ["team_handoffs", "id"],
   ["team_shifts", "user_id"], ["team_onboarding_done", "user_id"], ["team_private_notes", "user_id"], ["team_day_checks", "id"],
-  ["team_approvals", "id"], ["client_notes", "id"],
+  ["team_approvals", "id"],
   ["campaign_events", "id"], ["journey_runs", "id"], ["campaign_sends", "id"],
   ["compliance_declarations", "id"], ["compliance_alerts", "id"], ["compliance_flags", "id"],
 ];
 /** Mentions gardées qui passent au nom du compte qui lance la remise à zéro. [table, colonne id, colonne nom ?] */
 const TEAM_RENAME: [string, string, string | null][] = [
+  // Notes des fiches clients : un registre, jamais effacé ; seul l'auteur passe au compte qui lance la remise à zéro.
+  ["client_notes", "author_id", "author_name"],
   ["deposit_addresses", "added_by", "added_by_name"], ["compliance_checklist", "done_by", null],
   ["app_messages", "created_by", "created_by_name"], ["campaigns", "created_by", "created_by_name"],
   ["team_checklist_templates", "created_by", "created_by_name"],
   ["settlement_settings", "updated_by", null], ["mail_designs", "updated_by", null], ["growth_settings", "updated_by", null],
   ["marketing_settings", "updated_by", null], ["oli_settings", "updated_by", null],
 ];
-const TEAM_LABEL = "Espace d'équipe, notes clients, conformité et campagnes de test";
+const TEAM_LABEL = "Espace d'équipe, conformité et campagnes de test";
 
 async function teamPreview(db: SupabaseClient) {
   const n = async (t: string, col: string) => {
@@ -159,7 +160,7 @@ async function teamPreview(db: SupabaseClient) {
   const sumOf = (ts: string[]) => ts.reduce((a, t) => a + (by[t] ?? 0), 0);
   return {
     team: sumOf(["team_notes", "team_note_replies", "team_tasks", "team_task_comments", "team_handoffs", "team_shifts", "team_approvals", "team_day_checks", "team_private_notes"]),
-    clientNotes: by.client_notes ?? 0,
+    clientNotes: 0,
     compliance: sumOf(["compliance_alerts", "compliance_declarations", "compliance_flags"]),
     campaigns: by.campaign_sends ?? 0,
   };

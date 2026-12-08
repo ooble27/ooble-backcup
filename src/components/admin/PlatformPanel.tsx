@@ -37,6 +37,7 @@ const KEPT = [
   "Comptes clients",
   "Adresses et courriels enregistrés par les clients",
   "Liste de conformité, dossier de l'entreprise et dossier Revenu Québec",
+  "Notes des fiches clients",
   "Équipe, règlement auto et trésorerie",
 ];
 
@@ -148,7 +149,7 @@ export function LaunchSections({ p, reload }: { p: PlatformPreview; reload: () =
                 {tm && (
                   <Line>
                     <Switch checked={teamOn} onChange={setTeamOn} label="Espace d'équipe et traces"
-                      hint={`${tm.team} notes, tâches, passations et gardes · ${tm.clientNotes} notes sur les fiches clients · ${tm.compliance} alertes et déclarations de conformité · ${tm.campaigns} envois de campagnes. Les « ajouté par » et « modifié par » restants passent au nom de votre compte.`} />
+                      hint={`${tm.team} notes, tâches, passations et gardes · ${tm.compliance} alertes et déclarations de conformité · ${tm.campaigns} envois de campagnes. Les notes des fiches clients sont gardées ; leur auteur, comme les « ajouté par » et « modifié par » restants, passe au nom de votre compte.`} />
                   </Line>
                 )}
                 {k && (
