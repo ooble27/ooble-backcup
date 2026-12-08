@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Check, Download } from "lucide-react";
+import { Check, ChevronRight, Download, Landmark } from "lucide-react";
+import InfoSheet from "@/components/app/InfoSheet";
 import AppShell from "@/components/app/AppShell";
 import CopyRow from "@/components/app/CopyRow";
 import { Action, Actions, Facts, StepHeader } from "@/components/app/Flat";
@@ -26,6 +27,8 @@ const AppOtcRequest = () => {
   const [bank, setBank] = useState<{ bank: BankDetails; company: CompanyIds | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [copied, setCopied] = useState(false);
   const dt = (s: string) => new Intl.DateTimeFormat(en ? "en-CA" : "fr-CA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(s));
 
   const load = useCallback(async () => {
@@ -54,6 +57,15 @@ const AppOtcRequest = () => {
     setBusy(true);
     try { await downloadBankPdf(r.ref, bank.bank, bank.company); } catch { setErr(en ? "The document could not be created. Try again." : "Le document n'a pas pu être créé. Réessayez."); }
     setBusy(false);
+  };
+
+  const copyAll = async () => {
+    if (!bank || !r) return;
+    const b = bank.bank;
+    const text = en
+      ? `Beneficiary: ${bank.company?.legal_name || b.beneficiary}\nInstitution: ${b.institution}\nTransit: ${b.transit}\nAccount: ${b.account}\nReference: ${r.ref}`
+      : `Bénéficiaire : ${bank.company?.legal_name || b.beneficiary}\nInstitution : ${b.institution}\nTransit : ${b.transit}\nCompte : ${b.account}\nRéférence : ${r.ref}`;
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* presse-papiers indisponible */ }
   };
 
   if (r === undefined) return <AppShell center>{null}</AppShell>;
@@ -123,20 +135,38 @@ const AppOtcRequest = () => {
           <p className="ac-help" style={{ marginTop: 0 }}>{en
             ? "From an account in your name, send a bank transfer to Ooble's account with your reference. The rate is the market rate when your transfer arrives (1 to 3 business days)."
             : "Depuis un compte à votre nom, faites un virement bancaire vers le compte d'Ooble avec votre référence. Le taux est celui du marché à l'arrivée de votre virement (1 à 3 jours ouvrables)."}</p>
-          {bank ? (
-            <div className="ac-lines mt-4">
-              <CopyRow label={en ? "Beneficiary" : "Bénéficiaire"} value={bank.company?.legal_name || bank.bank.beneficiary} />
-              <CopyRow label="Institution" value={bank.bank.institution} mono />
-              <CopyRow label="Transit" value={bank.bank.transit} mono />
-              <CopyRow label={en ? "Account" : "Compte"} value={bank.bank.account} mono />
-              <CopyRow label={en ? "Amount" : "Montant"} value={nfCad.format(r.cadAmount)} />
-              <CopyRow label={en ? "Reference to include" : "Référence à indiquer"} value={r.ref} mono />
-            </div>
-          ) : <p className="ac-help">{en ? "Loading the banking details…" : "Chargement des coordonnées…"}</p>}
+          {/* Sur la page : ce qui est propre à ce client. Le compte d'Ooble s'ouvre dans une fenêtre courte. */}
+          <div className="ac-lines mt-4">
+            <CopyRow label={en ? "Amount" : "Montant"} value={nfCad.format(r.cadAmount)} />
+            <CopyRow label={en ? "Reference to include" : "Référence à indiquer"} value={r.ref} mono />
+            <button type="button" className="ac-row" onClick={() => setSheet(true)} disabled={!bank}>
+              <Landmark className="ac-ico" strokeWidth={1.8} />
+              <span className="ac-txt">
+                <span className="ac-n">{en ? "Ooble's bank account" : "Compte bancaire d'Ooble"}</span>
+                <span className="ac-d">{bank ? `${bank.bank.institution} · ${bank.bank.transit} · ${bank.bank.account}` : (en ? "Loading…" : "Chargement…")}</span>
+              </span>
+              <ChevronRight className="ac-go" strokeWidth={1.9} />
+            </button>
+          </div>
+          {sheet && bank && (
+            <InfoSheet title={en ? "Ooble's bank account" : "Compte bancaire d'Ooble"}
+              sub={en ? `Add the reference ${r.ref} to your transfer.` : `Indiquez la référence ${r.ref} dans votre virement.`}
+              onClose={() => setSheet(false)}>
+              <div className="ac-lines">
+                <CopyRow label={en ? "Beneficiary" : "Bénéficiaire"} value={bank.company?.legal_name || bank.bank.beneficiary} />
+                <CopyRow label="Institution" value={bank.bank.institution} mono />
+                <CopyRow label="Transit" value={bank.bank.transit} mono />
+                <CopyRow label={en ? "Account" : "Compte"} value={bank.bank.account} mono />
+              </div>
+              <Actions>
+                <Action onClick={copyAll}>{copied ? (en ? "Copied" : "Copié") : (en ? "Copy everything" : "Tout copier")}</Action>
+                <Action quiet disabled={busy} onClick={pdf}><Download className="h-4 w-4" />{en ? "Download the PDF" : "Télécharger le PDF"}</Action>
+              </Actions>
+            </InfoSheet>
+          )}
           {err && <p className="ac-note">{err}</p>}
           <Actions>
             {r.status === "approved" && <Action disabled={busy} onClick={() => act("client_paid")}>{en ? "I sent the transfer" : "J'ai fait le virement"}</Action>}
-            <Action quiet disabled={busy || !bank} onClick={pdf}><Download className="h-4 w-4" />{en ? "Banking details (PDF)" : "Coordonnées bancaires (PDF)"}</Action>
           </Actions>
           {r.status === "client_paid" && (
             <p className="ac-help">{en ? "Thanks. We will write to you as soon as the transfer arrives." : "Merci. Nous vous écrivons dès que le virement arrive."}</p>
