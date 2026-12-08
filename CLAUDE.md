@@ -45,6 +45,8 @@ Toujours répondre en **français**.
 ## Back-office
 
 - Style plat : pas de boîtes teintées ou arrondies, pas d'alertes rouges ni colorées.
-- Membres de l'équipe affichés par **prénom seulement**.
+- Ooble est gérée par **une seule personne** : un seul profil visible, « **Équipe Ooble** » (nom et avatar dans
+  Accès au profil). Les clients ne voient **jamais de prénom** (messagerie, courriels, notifications). Chaque accès garde
+  son propre compte pour le journal ; pas de « membres de l'équipe » affichés.
 - Navigation : on entre dans une page → en haut ; on en ressort → même position (`src/lib/pageMotion.ts`).
 - Penser à tous les états, parcours et cas limites ; ne pas casser ce qui fonctionne.

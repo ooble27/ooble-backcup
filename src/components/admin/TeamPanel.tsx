@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, BadgeCheck, Calculator, Check, ChevronRight, Headphones, Megaphone, ScanFace, ShieldCheck, UserPlus, Users } from "lucide-react";
-import { TeamHero } from "./heroes";
+import { AccessHero } from "./heroes";
 import { TeamActivity } from "./TeamActivity";
 import { useAuth } from "@/lib/auth";
 import { fetchCached, peek, put } from "@/lib/adminCache";
-import { fetchTeam, setMemberRoles, removeMember, addMemberByEmail, type LiveTeamMember } from "@/lib/adminTeam";
+import { fetchAccesses, setMemberRoles, removeMember, addMemberByEmail, type LiveTeamMember } from "@/lib/adminTeam";
+import { OLI_GALLERY, oliGalleryUrl, saveOli, useTeamProfile } from "@/lib/oli";
 import { ROLES, TAB_LABEL, roleLabel, tabsFor, type Role } from "@/lib/roles";
 import { C, FONT } from "./adminTheme";
 import { Button, Field, Notice, SidePanel, TextInput } from "./ui";
 import { Avatar, DataTable, EmptyState, Toolbar, TwoLine, type Column } from "./layout";
 
 /**
- * Équipe : qui fait quoi. Chaque membre peut cumuler plusieurs rôles (ex. Marketing + Support) ;
- * en cochant, on voit tout de suite les pages auxquelles la personne aura accès.
+ * Accès au profil : Ooble a un seul profil visible, « Équipe Ooble » (nom et avatar réglables ici).
+ * Les clients ne voient jamais de prénom. Derrière ce profil, chaque accès garde son propre compte
+ * et ses droits, pour que le journal sache qui a agi (traçabilité exigée lors d'un contrôle).
  */
 
 const validEmail = (v: string) => /^\S+@\S+\.\S+$/.test(v);
@@ -74,8 +76,64 @@ function RolePicker({ value, onChange }: { value: Role[]; onChange: (r: Role[]) 
   );
 }
 
+/** Le profil que voient les clients : nom et avatar. */
+function ProfileCard({ isAdmin }: { isAdmin: boolean }) {
+  const team = useTeamProfile();
+  const [name, setName] = useState(team.name);
+  const [avatar, setAvatar] = useState(team.avatar);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => { setName(team.name); setAvatar(team.avatar); }, [team.name, team.avatar]);
+  const dirty = name.trim() !== team.name || avatar !== team.avatar;
+  const save = async () => {
+    if (!name.trim() || busy) return;
+    setBusy(true); setMsg(null);
+    const res = await saveOli({ teamName: name, teamAvatar: avatar });
+    setBusy(false);
+    setMsg(res.error ? { ok: false, text: res.error } : { ok: true, text: "Enregistré : les prochaines réponses portent ce nom." });
+  };
+  return (
+    <section style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16, padding: "20px 0 28px", borderBottom: `1px solid ${C.bd}`, marginBottom: 8 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <img src={oliGalleryUrl(avatar)} alt="" width={52} height={52} style={{ borderRadius: 99, background: C.hover2, flexShrink: 0 }} />
+        <div style={{ minWidth: 0 }}>
+          <p style={{ margin: 0, fontSize: 12.5, color: C.t3 }}>Profil visible par les clients</p>
+          <p style={{ margin: "2px 0 0", fontSize: 18, color: C.t1, fontWeight: 500 }}>{team.name}</p>
+          <p style={{ margin: "2px 0 0", fontSize: 12.5, lineHeight: 1.5, color: C.t3 }}>Messagerie, notifications et courriels sont signés de ce nom. Les réponses automatiques restent signées d'Oli.</p>
+        </div>
+      </div>
+      {isAdmin && (
+        <div style={{ display: "grid", gap: 14, maxWidth: 560 }}>
+          <Field label="Nom affiché">
+            <TextInput value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Équipe Ooble" />
+          </Field>
+          <div>
+            <p style={{ margin: "0 0 8px", fontSize: 12.5, color: C.t2 }}>Avatar</p>
+            <div role="radiogroup" aria-label="Avatar du profil" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {OLI_GALLERY.map((g) => (
+                <button key={g.id} type="button" role="radio" aria-checked={avatar === g.id} aria-label={g.label} title={g.label} onClick={() => setAvatar(g.id)}
+                  style={{ all: "unset", cursor: "pointer", width: 40, height: 40, borderRadius: 99, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: avatar === g.id ? `0 0 0 2px ${C.t1}` : `inset 0 0 0 1px ${C.bd}` }}>
+                  <img src={oliGalleryUrl(g.id)} alt="" width={32} height={32} style={{ borderRadius: 99 }} />
+                </button>
+              ))}
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <Button variant="primary" size="sm" disabled={!dirty || !name.trim() || busy} onClick={save}>{busy ? "Enregistrement…" : "Enregistrer le profil"}</Button>
+            {msg && <span style={{ fontSize: 12.5, color: msg.ok ? C.t2 : C.coral }}>{msg.text}</span>}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const lastFmt = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const lastText = (d?: string | null) => (d ? lastFmt.format(new Date(d)) : "Jamais connecté");
+
 const TeamPanel = () => {
   const { isAdmin } = useAuth();
+  const team = useTeamProfile();
   const [members, setMembers] = useState<LiveTeamMember[]>(() => peek<LiveTeamMember[]>("team")?.value?.filter((m) => Array.isArray(m.roles)) ?? []);
   const [loading, setLoading] = useState(() => !peek("team"));
   const [filter, setFilter] = useState<"all" | Role>("all");
@@ -92,9 +150,9 @@ const TeamPanel = () => {
   const [saving, setSaving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
 
-  const reload = () => fetchTeam().then((m) => { setMembers(m); put("team", m); });
+  const reload = () => fetchAccesses().then((m) => { setMembers(m); put("team", m); });
   useEffect(() => {
-    fetchCached("team", fetchTeam).then((m) => { setMembers(m); setLoading(false); });
+    fetchCached("team", fetchAccesses).then((m) => { setMembers(m); setLoading(false); });
   }, []);
 
   const openEdit = (m: LiveTeamMember) => { setEditing(m); setEditRoles(m.roles); setEditMsg(null); setConfirmRemove(false); };
@@ -126,7 +184,7 @@ const TeamPanel = () => {
     const res = await addMemberByEmail(inviteEmail, inviteRoles);
     setInviteBusy(false);
     if (res.error) { setInviteMsg({ ok: false, text: res.error }); return; }
-    setInviteMsg({ ok: true, text: `${inviteEmail} fait maintenant partie de l'équipe : ${rolesText(inviteRoles)}.` });
+    setInviteMsg({ ok: true, text: `Accès ajouté pour ${inviteEmail} : ${rolesText(inviteRoles)}.` });
     setInviteEmail("");
     void reload();
   };
@@ -139,8 +197,9 @@ const TeamPanel = () => {
   const rows = filter === "all" ? members : members.filter((m) => m.roles.includes(filter));
 
   const columns: Column<LiveTeamMember>[] = [
-    { key: "who", header: "Membre", sort: (m) => m.name, render: (m) => <TwoLine lead={<Avatar name={m.name} />} primary={m.name} secondary={m.email} /> },
-    { key: "role", header: "Rôles", sort: (m) => m.roles.join(), render: (m) => (
+    { key: "who", header: "Accès", sort: (m) => m.email, render: (m) => <TwoLine lead={<Avatar name={m.email || m.name} />} primary={m.email || m.name} secondary="Connexion personnelle au profil" /> },
+    { key: "last", header: "Dernière connexion", sort: (m) => m.lastSignIn ?? "", render: (m) => <span style={{ color: C.t2 }}>{lastText(m.lastSignIn)}</span> },
+    { key: "role", header: "Droits", sort: (m) => m.roles.join(), render: (m) => (
       <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
         <span style={{ display: "inline-flex" }}>
           {m.roles.slice(0, 4).map((r, i) => { const Icon = ICON[r]; return (
@@ -158,13 +217,14 @@ const TeamPanel = () => {
   return (
     <div>
       <style>{CSS}</style>
-      <TeamHero loading={loading} members={members.flatMap((m) => m.roles.map((r) => ({ name: m.name, role: roleLabel(r) })))} people={members.length} />
+      <AccessHero loading={loading} name={team.name} accesses={members.length} />
+      <ProfileCard isAdmin={isAdmin} />
       <Toolbar style={{ marginTop: 0 }} right={
         <Button variant="primary" size="sm" icon={<UserPlus style={{ width: 14, height: 14 }} />} onClick={() => { setAdding(true); setInviteMsg(null); }}>
-          Ajouter un membre
+          Ajouter un accès
         </Button>
       }>
-        <nav aria-label="Filtrer par rôle" style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
+        <nav aria-label="Filtrer par droit" style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "center" }}>
           <button type="button" className="tm-f" aria-pressed={filter === "all"} onClick={() => setFilter("all")}><span>Tous</span> <small style={{ color: C.t3 }}>{members.length}</small></button>
           {ROLES.filter((r) => counts[r.id]).map((r) => (
             <button key={r.id} type="button" className="tm-f" aria-pressed={filter === r.id} onClick={() => setFilter(r.id)}><span>{r.label}</span> <small style={{ color: C.t3 }}>{counts[r.id]}</small></button>
@@ -179,46 +239,46 @@ const TeamPanel = () => {
         onRowClick={openEdit}
         selectedKey={editing?.userId}
         initialSort={{ key: "who", dir: "asc" }}
-        empty={<EmptyState icon={Users} title={loading ? "Chargement…" : "Aucun membre"} text={loading ? undefined : "Ajoutez un premier membre à l'équipe."} />}
-        mobile={(m) => <TwoLine lead={<Avatar name={m.name} size={34} />} primary={m.name} secondary={rolesText(m.roles)} />}
+        empty={<EmptyState icon={Users} title={loading ? "Chargement…" : "Aucun accès"} text={loading ? undefined : "Ajoutez un premier accès au profil."} />}
+        mobile={(m) => <TwoLine lead={<Avatar name={m.email || m.name} size={34} />} primary={m.email || m.name} secondary={`${lastText(m.lastSignIn)} · ${rolesText(m.roles)}`} />}
       />
 
       {isAdmin && <TeamActivity />}
 
       {adding && (
-        <SidePanel title="Ajouter un membre" subtitle="Donner un ou plusieurs rôles à un compte Ooble existant" onClose={() => setAdding(false)}
+        <SidePanel title="Ajouter un accès" subtitle="Une connexion de plus au profil, avec ses propres droits" onClose={() => setAdding(false)}
           footer={<>
             <Button variant="ghost" onClick={() => setAdding(false)}>Fermer</Button>
-            <Button variant="primary" disabled={inviteBusy || !validEmail(inviteEmail) || !inviteRoles.length} onClick={invite}>{inviteBusy ? "Ajout…" : "Ajouter à l'équipe"}</Button>
+            <Button variant="primary" disabled={inviteBusy || !validEmail(inviteEmail) || !inviteRoles.length} onClick={invite}>{inviteBusy ? "Ajout…" : "Ajouter l'accès"}</Button>
           </>}>
           <p style={{ margin: "0 0 20px", fontSize: 13, lineHeight: 1.6, color: C.t2 }}>
-            La personne crée d'abord son compte Ooble normalement, puis vous lui donnez ses rôles ici avec son courriel.
-            Elle reçoit automatiquement ses tâches de démarrage (premiers pas et prise en main de son poste), à faire dans la semaine.
+            Créez d'abord un compte Ooble avec ce courriel, puis ajoutez-le ici. Il se connecte au même profil « {team.name} » :
+            les clients ne voient jamais à qui appartient l'accès, mais le journal le garde.
           </p>
           <Field label="Courriel du compte">
             <TextInput type="email" spellCheck={false} autoCapitalize="none" autoFocus placeholder="prenom@exemple.ca"
               value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void invite(); }} />
           </Field>
-          <p style={{ margin: "24px 0 4px", fontSize: 12.5, color: C.t2 }}>Rôles</p>
+          <p style={{ margin: "24px 0 4px", fontSize: 12.5, color: C.t2 }}>Droits</p>
           <RolePicker value={inviteRoles} onChange={setInviteRoles} />
           {inviteMsg && <div style={{ marginTop: 16 }}><Notice tone={inviteMsg.ok ? "ok" : "err"}>{inviteMsg.text}</Notice></div>}
         </SidePanel>
       )}
 
       {editing && (
-        <SidePanel title={editing.name} subtitle={editing.email} onClose={() => setEditing(null)}
+        <SidePanel title={editing.email || editing.name} subtitle={`Accès au profil · ${lastText(editing.lastSignIn)}`} onClose={() => setEditing(null)}
           footer={<>
             <Button variant="ghost" onClick={() => setEditing(null)}>Annuler</Button>
             <Button variant="primary" disabled={saving || !editRoles.length || same(editRoles, editing.roles)} onClick={saveRoles}>{saving ? "Enregistrement…" : "Enregistrer"}</Button>
           </>}>
-          <p style={{ margin: "0 0 4px", fontSize: 12.5, color: C.t2 }}>Rôles</p>
+          <p style={{ margin: "0 0 4px", fontSize: 12.5, color: C.t2 }}>Droits</p>
           <RolePicker value={editRoles} onChange={setEditRoles} />
           {editMsg && <div style={{ marginTop: 16 }}><Notice tone="err">{editMsg}</Notice></div>}
 
           <div style={{ marginTop: 32 }}>
-            <p style={{ margin: 0, fontSize: 13.5, color: C.t1 }}>Retirer de l'équipe</p>
+            <p style={{ margin: 0, fontSize: 13.5, color: C.t1 }}>Retirer cet accès</p>
             <p style={{ margin: "4px 0 12px", fontSize: 12.5, lineHeight: 1.55, color: C.t3 }}>
-              La personne perd l'accès au back-office. Son compte client reste intact.
+              Ce compte ne peut plus se connecter au back-office. Le compte et son historique au journal sont conservés.
             </p>
             {confirmRemove ? (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
