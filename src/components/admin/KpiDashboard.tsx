@@ -15,7 +15,6 @@ import {
   type CustomerFunnel, type ComplianceAlertsCount, type DailyVolumePoint,
 } from "@/lib/kpi";
 import { C, FONT } from "./adminTheme";
-import { FilterChips, Section, StatStrip } from "./layout";
 import OriginsCard from "./OriginsCard";
 import { HundredSignups } from "./viz";
 import { coinNow } from "@/lib/assets";
@@ -87,72 +86,104 @@ const KpiDashboard = ({ onNavigate }: KpiDashboardProps) => {
     compliance.open > 0 && { n: compliance.open, text: `alerte${compliance.open > 1 ? "s" : ""} de conformité ouverte${compliance.open > 1 ? "s" : ""}`, sub: compliance.critical ? `dont ${compliance.critical} critique${compliance.critical > 1 ? "s" : ""}` : "à examiner", go: "compliance" as const, tone: "warn" },
   ].filter(Boolean) as { n: number; text: string; sub: string; go: "queue" | "compliance"; tone: string }[];
 
+  const stats = [
+    { label: "Achats", color: C.sage, value: loading || !volume ? "…" : money(volume.period.buyCad), hint: volume ? `${volume.period.buyCount} commande${volume.period.buyCount > 1 ? "s" : ""}${pct(volume.changePct) ? ` · volume ${pct(volume.changePct)}` : ""}` : "" },
+    { label: "Ventes", color: C.coral, value: loading || !volume ? "…" : money(volume.period.sellCad), hint: volume ? `${volume.period.sellCount} commande${volume.period.sellCount > 1 ? "s" : ""}` : "" },
+    { label: "Marge brute", color: C.t1, value: loading || !margin ? "…" : money(margin.marginCad), hint: margin ? `${margin.completedCount} terminée${margin.completedCount > 1 ? "s" : ""}${pct(margin.changePct) ? ` · ${pct(margin.changePct)}` : ""}` : "" },
+    { label: `${coinNow()} échangés`, color: C.t1, value: loading || !volume ? "…" : nfUsdt.format(volume.totalUsdt), hint: label },
+  ];
+
   return (
     <div style={{ fontFamily: FONT, color: C.t1 }}>
-      {/* Ouverture : grande typographie, chiffres aux couleurs d'Ooble. */}
-      <header style={{ display: "flex", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 420px", minWidth: 0 }}>
-          <p style={{ margin: 0, fontSize: 14, color: C.coral }}>{today.charAt(0).toUpperCase() + today.slice(1)} · en direct</p>
-          <h1 className="kd-title">
+      <style>{KD_CSS}</style>
+      {/* La carte jaune : le volume de la période ; à côté, ce qui demande une action. */}
+      <section className="hz viz">
+        <div className="hz-y">
+          <p className="hz-eye">{today.charAt(0).toUpperCase() + today.slice(1)} · en direct</p>
+          <h1 className="hz-title">
             {greeting}.<br />
-            <span style={{ color: C.sun }}>{loading || !volume ? "…" : money(volume.totalCad)}</span>{" "}
-            <span style={{ color: C.t3 }}>échangés{period === "1" ? " en 24 h" : period === "7" ? " cette semaine" : " ce mois-ci"}.</span>
+            {loading || !volume ? "…" : money(volume.totalCad)}{" "}
+            <span className="mute">échangés{period === "1" ? " en 24 h" : period === "7" ? " cette semaine" : " ce mois-ci"}.</span>
           </h1>
+          <div className="kd-per" role="group" aria-label="Période">
+            {PERIODS.map((p) => <button key={p.id} type="button" aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
+          </div>
         </div>
-        <FilterChips value={period} onChange={setPeriod} options={PERIODS} />
-      </header>
-
-      {/* À faire : des phrases, le chiffre en couleur. */}
-      <section aria-label="À faire" style={{ margin: "26px 0 34px", display: "grid", gap: 6 }}>
-        {todo.length === 0 ? (
-          <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 10, fontSize: 16, color: C.t2 }}>
-            <ShieldCheck style={{ width: 18, height: 18, color: C.sage }} />
-            Rien d'urgent : aucune commande payée en attente, aucune alerte ouverte.
-          </p>
-        ) : todo.map((t) => (
-          <button key={t.go} type="button" className="kd-todo" onClick={() => onNavigate?.(t.go)}>
-            <span style={{ color: t.tone === "danger" ? C.coral : C.sun, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{t.n}</span>
-            <span>{t.text}</span>
-            <span style={{ fontSize: 14, color: C.t3 }}>{t.sub}</span>
-            <ChevronRight className="kd-go" style={{ width: 18, height: 18 }} />
-          </button>
-        ))}
+        <div className="hz-v" style={{ justifyContent: "flex-start" }}>
+          <span className="kd-k">À faire</span>
+          {todo.length === 0 ? (
+            <p style={{ margin: "14px 0 0", display: "flex", alignItems: "flex-start", gap: 10, fontSize: 14.5, lineHeight: 1.5, color: C.t2 }}>
+              <ShieldCheck style={{ width: 18, height: 18, color: C.sage, flexShrink: 0, marginTop: 2 }} />
+              Rien d'urgent : aucune commande payée en attente, aucune alerte ouverte.
+            </p>
+          ) : todo.map((t) => (
+            <button key={t.go} type="button" className="kd-todo" onClick={() => onNavigate?.(t.go)}>
+              <span className="kd-n" style={{ color: t.tone === "danger" ? C.coral : C.t1 }}>{t.n}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 15, color: C.t1 }}>{t.text}</span>
+                <span style={{ display: "block", fontSize: 12.5, color: C.t3, marginTop: 2 }}>{t.sub}</span>
+              </span>
+              <ChevronRight className="kd-go" style={{ width: 18, height: 18 }} />
+            </button>
+          ))}
+        </div>
       </section>
 
-      <StatStrip items={[
-        { label: "Achats", color: C.sage, value: loading || !volume ? "…" : money(volume.period.buyCad), hint: volume ? `${volume.period.buyCount} commande${volume.period.buyCount > 1 ? "s" : ""}${pct(volume.changePct) ? ` · volume ${pct(volume.changePct)}` : ""}` : undefined },
-        { label: "Ventes", color: C.coral, value: loading || !volume ? "…" : money(volume.period.sellCad), hint: volume ? `${volume.period.sellCount} commande${volume.period.sellCount > 1 ? "s" : ""}` : undefined },
-        { label: "Marge brute", color: C.sun, value: loading || !margin ? "…" : money(margin.marginCad), hint: margin ? `${margin.completedCount} terminée${margin.completedCount > 1 ? "s" : ""}${pct(margin.changePct) ? ` · ${pct(margin.changePct)}` : ""}` : undefined },
-        { label: `${coinNow()} échangés`, value: loading || !volume ? "…" : nfUsdt.format(volume.totalUsdt), hint: label },
-      ]} />
-
-      <style>{`
-        .kd-title { margin: 12px 0 0; font-size: clamp(34px, 4.4vw, 56px); line-height: 1.05; font-weight: 600; letter-spacing: -0.045em; color: var(--a-t1); text-wrap: balance; }
-        .kd-todo { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 22px; letter-spacing: -0.02em; color: var(--a-t1); padding: 4px 0; }
-        .kd-todo .kd-go { align-self: center; color: var(--a-t3); transition: transform .25s cubic-bezier(.22,1,.36,1), color .2s; }
-        .kd-todo:hover .kd-go { transform: translateX(4px); color: var(--a-t1); }
-        .kd-todo:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 4px; border-radius: 6px; }
-      `}</style>
-
-      <Section title="Volume par jour" description={`Les ${daily.length} derniers jours, en dollars canadiens.`}>
-        <VolumeChart data={daily} />
-      </Section>
-
-      <div className="grid grid-cols-1 gap-x-16 xl:grid-cols-2">
-        <Section title="Où en sont les commandes" actions={<LinkButton onClick={() => onNavigate?.("orders")}>Toutes les commandes</LinkButton>}>
-          {statuses && <StatusNumbers s={statuses} />}
-        </Section>
-        <Section title="Parcours des inscrits">
-          {funnel && <HundredSignups f={funnel} />}
-        </Section>
+      <div className="kd-stats">
+        {stats.map((x) => (
+          <div key={x.label} className="kd-card">
+            <span className="kd-k">{x.label}</span>
+            <p style={{ margin: "10px 0 0", fontSize: 28, fontWeight: 600, letterSpacing: "-0.04em", color: x.color, fontVariantNumeric: "tabular-nums" }}>{x.value}</p>
+            <p style={{ margin: "4px 0 0", fontSize: 12.5, color: C.t3 }}>{x.hint || "\u00a0"}</p>
+          </div>
+        ))}
       </div>
 
-      <Section title="Origine des inscriptions">
+      <div className="kd-card" style={{ marginTop: 14 }}>
+        <div className="kd-h"><span><b>Volume par jour</b><small>Les {daily.length} derniers jours, en dollars canadiens.</small></span></div>
+        <VolumeChart data={daily} />
+      </div>
+
+      <div className="kd-two">
+        <div className="kd-card">
+          <div className="kd-h"><span><b>Où en sont les commandes</b></span><LinkButton onClick={() => onNavigate?.("orders")}>Toutes les commandes</LinkButton></div>
+          {statuses && <StatusNumbers s={statuses} />}
+        </div>
+        <div className="kd-card">
+          <div className="kd-h"><span><b>Parcours des inscrits</b></span></div>
+          {funnel && <HundredSignups f={funnel} />}
+        </div>
+      </div>
+
+      <div className="kd-card" style={{ marginTop: 14 }}>
+        <div className="kd-h"><span><b>Origine des inscriptions</b></span></div>
         <OriginsCard />
-      </Section>
+      </div>
     </div>
   );
 };
+
+const KD_CSS = `
+.kd-per { display: inline-flex; gap: 4px; margin-top: 20px; padding: 4px; border-radius: 12px; background: rgba(20,17,15,.08); }
+.kd-per button { height: 30px; padding: 0 13px; border: none; border-radius: 9px; background: none; font: inherit; font-size: 13px; color: rgba(20,17,15,.72); cursor: pointer; }
+.kd-per button[aria-pressed="true"] { background: #14110f; color: #fff; }
+.kd-per button:focus-visible { outline: 2px solid #14110f; outline-offset: 2px; }
+.kd-k { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 500; color: var(--a-t3); }
+.kd-todo { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 0; }
+.kd-todo + .kd-todo { border-top: 1px solid var(--a-bds); }
+.kd-n { font-size: 30px; font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; min-width: 34px; }
+.kd-todo .kd-go { color: var(--a-t3); transition: transform .25s cubic-bezier(.22,1,.36,1), color .2s; }
+.kd-todo:hover .kd-go { transform: translateX(4px); color: var(--a-t1); }
+.kd-todo:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 4px; border-radius: 6px; }
+.kd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.kd-card { background: var(--a-l1); border-radius: 22px; padding: 20px 22px; min-width: 0; }
+.kd-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+@media (max-width: 520px) { .kd-two { grid-template-columns: minmax(0, 1fr); } }
+.kd-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.kd-h b { display: block; font-size: 15px; font-weight: 600; color: var(--a-t1); }
+.kd-h small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--a-t3); }
+@media (prefers-reduced-motion: reduce) { .kd-todo .kd-go { transition: none; } }
+`;
 
 export default KpiDashboard;
 

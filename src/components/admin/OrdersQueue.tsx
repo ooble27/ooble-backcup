@@ -133,25 +133,27 @@ function MyDay({ orders, active, claimable, onTake, onSells }: {
   const doneToday = orders.filter((o) => o.status === "termine" && o.updatedAt && new Date(o.updatedAt) >= today);
   const mineToday = doneToday.filter((o) => o.assignedTo === CURRENT_OPERATOR);
 
-  const cell = (label: string, value: React.ReactNode, sub: React.ReactNode, action?: React.ReactNode) => (
-    <div style={{ minWidth: 0 }}>
-      <p style={{ margin: 0, fontSize: 12.5, color: C.t3 }}>{label}</p>
+  const cell = (label: string, value: React.ReactNode, sub: React.ReactNode, action?: React.ReactNode, hot?: boolean) => (
+    <div className={`oq-card${hot ? " hot" : ""}`}>
+      <p style={{ margin: 0, fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", fontWeight: 500, color: C.t3 }}>{label}</p>
       <p style={{ margin: "4px 0 0", fontSize: 30, fontWeight: 600, letterSpacing: "-0.035em", fontVariantNumeric: "tabular-nums", lineHeight: 1.15 }}>{value}</p>
       <p style={{ margin: "2px 0 0", fontSize: 12.5, color: C.t3, lineHeight: 1.5 }}>{sub}</p>
-      {action && <div style={{ marginTop: 10 }}>{action}</div>}
+      {action && <div style={{ marginTop: "auto", paddingTop: 14 }}>{action}</div>}
     </div>
   );
 
   return (
-    <section aria-label="Ma journée" style={{ marginTop: 30 }}>
-      <p style={{ margin: "0 0 14px", fontSize: 13, color: C.t2 }}>
+    <section aria-label="Ma journée" style={{ marginTop: 26 }}>
+      <style>{`.oq-card { background: var(--a-l1); border-radius: 22px; padding: 20px 22px; min-width: 0; display: flex; flex-direction: column; }
+.dark .oq-card.hot { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--a-coral) 45%, transparent); }`}</style>
+      <p style={{ margin: "0 0 12px", fontSize: 13, color: C.t2 }}>
         Ma journée <span style={{ color: C.t3 }}>· {dayFmt.format(new Date())}</span>
       </p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 28 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
         {cell("À traiter maintenant",
           <span style={{ color: toTake.length ? C.coral : C.t1 }}>{toTake.length}</span>,
           oldest ? <>La plus ancienne attend depuis {ageShort(oldest.createdMinsAgo)}.</> : "Rien en attente : tout est pris en charge.",
-          oldest && <Button size="sm" variant="primary" icon={<Hand style={{ width: 14, height: 14 }} />} onClick={() => onTake(oldest)}>Prendre la plus ancienne</Button>)}
+          oldest && <Button size="sm" variant="primary" icon={<Hand style={{ width: 14, height: 14 }} />} onClick={() => onTake(oldest)}>Prendre la plus ancienne</Button>, toTake.length > 0)}
         {cell("Ventes à verser par Interac",
           sells.length,
           sells.length ? <>{nfCad.format(sellsCad)} $ à envoyer aux clients.</> : "Aucun virement à envoyer.",

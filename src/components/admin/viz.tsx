@@ -46,6 +46,8 @@ function useBoxWidth(fallback: number): [React.RefObject<HTMLDivElement>, number
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => (n > 1 ? many : one);
+/** Surtitre de la carte jaune : la page et la date du jour. */
+const eyebrow = (page: string) => `${page} · ${new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })}`;
 const nf = new Intl.NumberFormat("fr-CA");
 
 /* ─── Sur 100 inscrits (gaufre) ───────────────────────────── */
@@ -127,7 +129,7 @@ export function ClientsPopulation({ clients }: { clients: PopClient[] | null }) 
     return out;
   }, [clients]);
 
-  if (!clients) return <p className="vz-head" style={{ color: C.t3 }}>…</p>;
+  if (!clients) return <section className="hz"><div className="hz-y"><p className="hz-eye">{eyebrow("Clients")}</p><h2 className="hz-title"><span className="mute">…</span></h2></div></section>;
 
   const n = clients.length;
   const ok = clients.filter((c) => c.status === "approved").length;
@@ -152,17 +154,18 @@ export function ClientsPopulation({ clients }: { clients: PopClient[] | null }) 
   const dayLabel = (i: number) => new Date(Date.now() - (days - 1 - i) * 86400000).toLocaleDateString("fr-CA", { day: "numeric", month: "short" });
 
   return (
-    <div style={{ fontFamily: FONT, display: "grid", gap: 22 }} className="lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end">
-      <div style={{ minWidth: 0 }}>
-        <p className="vz-head" style={{ fontSize: "clamp(34px, 4.4vw, 56px)" }}>
-          <span style={{ color: C.coral }}>{nf.format(n)}</span> {plural(n, "personne")} <span className="mute">{plural(n, "a", "ont")} rejoint Ooble.</span>
-        </p>
-        <p className="vz-sub">
+    <section className="hz viz" style={{ fontFamily: FONT, marginBottom: 0 }}>
+      <div className="hz-y">
+        <p className="hz-eye">{eyebrow("Clients")}</p>
+        <h2 className="hz-title">
+          {nf.format(n)} {plural(n, "personne")} <span className="mute">{plural(n, "a", "ont")} rejoint Ooble.</span>
+        </h2>
+        <p className="hz-sub">
           {nf.format(ordered)} {plural(ordered, "a", "ont")} déjà commandé{biz ? <>, {nf.format(biz)} {plural(biz, "entreprise")}</> : null}.
         </p>
         {n > 0 && (
           <>
-            <div aria-hidden style={{ display: "flex", gap: 2, height: 12, marginTop: 18, borderRadius: 99, overflow: "hidden" }}>
+            <div aria-hidden style={{ display: "flex", gap: 2, height: 12, marginTop: 18, borderRadius: 99, overflow: "hidden", maxWidth: 620, background: "rgba(20,17,15,.1)" }}>
               {segs.filter((s) => s.n).map((s) => <span key={s.label} style={{ flex: `${s.n} 0 0`, minWidth: 4, background: s.color }} />)}
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 20px", marginTop: 10 }}>
@@ -177,9 +180,9 @@ export function ClientsPopulation({ clients }: { clients: PopClient[] | null }) 
           </>
         )}
       </div>
-      <div onMouseLeave={() => setHover(null)}>
+      <div className="hz-v" onMouseLeave={() => setHover(null)}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6 }}>
-          <span style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-0.04em", color: C.sun, fontVariantNumeric: "tabular-nums" }}>+{nf.format(week)}</span>
+          <span style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-0.04em", color: C.t1, fontVariantNumeric: "tabular-nums" }}>+{nf.format(week)}</span>
           <span style={{ fontSize: 13, color: C.t3 }}>cette semaine · {nf.format(month)} en 30 jours</span>
         </div>
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: "100%", height: H, display: "block", overflow: "visible" }}
@@ -195,7 +198,7 @@ export function ClientsPopulation({ clients }: { clients: PopClient[] | null }) 
           {hover !== null ? `${dayLabel(hover)} : ${series[hover]} ${plural(series[hover], "inscription")}` : "Inscriptions par jour, 30 derniers jours"}
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -242,17 +245,19 @@ export function OrdersCalendar({ orders }: { orders: AdminOrder[] }) {
   const W = LEFT + weeks * (CELL + G), H = TOP + 7 * (CELL + G);
 
   return (
-    <div style={{ fontFamily: FONT, display: "grid", gap: 20 }} className="xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
-      <div style={{ minWidth: 0 }}>
-        <p className="vz-head">
-          <span style={{ color: C.coral }}>{nf.format(data.inRange)}</span> {plural(data.inRange, "commande")} <span className="mute">en {weeks} semaines,</span>{" "}
-          <span style={{ color: C.sun, whiteSpace: "nowrap" }}>{nfCad.format(data.vol)} $</span> <span className="mute">échangés.</span>
-        </p>
-        <p className="vz-sub">
+    <section className="hz viz" style={{ fontFamily: FONT, marginBottom: 0 }}>
+      <div className="hz-y">
+        <p className="hz-eye">{eyebrow("Commandes")}</p>
+        <h2 className="hz-title">
+          {nf.format(data.inRange)} {plural(data.inRange, "commande")} <span className="mute">en {weeks} semaines,</span>{" "}
+          <span style={{ whiteSpace: "nowrap" }}>{nfCad.format(data.vol)} $</span> <span className="mute">échangés.</span>
+        </h2>
+        <p className="hz-sub">
           {data.inRange ? <>Le <b style={{ color: C.t1, fontWeight: 500 }}>{WEEKDAYS[best]}</b> est le jour le plus actif ({data.byDow[best]} {plural(data.byDow[best], "commande")}).</> : "Le calendrier se remplira avec les premières commandes."}
         </p>
       </div>
       {/* Largeur fixe : la légende qui change au survol ne fait plus bouger la phrase à gauche. */}
+      <div className="hz-v" style={{ alignItems: "center" }}>
       <div style={{ width: W, maxWidth: "100%", overflowX: "auto", scrollbarWidth: "none" }}>
         <svg viewBox={`0 0 ${W} ${H}`} style={{ width: W, maxWidth: "100%", height: "auto", display: "block" }} role="img"
           aria-label={`Commandes par jour sur ${weeks} semaines : ${data.inRange} au total.`} onMouseLeave={() => setHover(null)}>
@@ -282,7 +287,8 @@ export function OrdersCalendar({ orders }: { orders: AdminOrder[] }) {
           </span>
         </div>
       </div>
-    </div>
+      </div>
+    </section>
   );
 }
 
@@ -314,28 +320,34 @@ export function QueueWait({ orders, onOpen, mine, unassigned }: { orders: AdminO
     }
     return placed;
   }, [orders, maxMin, AX, W]);
-  const ticks = (W < 520 ? [0, 30, 60, 240, 1440] : [0, 15, 30, 60, 120, 240, 720, 1440]).filter((t) => t <= maxMin);
+  const ticks = (W < 520 ? [0, 60, 240, 1440] : [0, 60, 240, 720, 1440, 4320, 10080]).filter((t) => t <= maxMin)
+    // Les graduations trop proches (échelle en racine carrée) ne s'affichent pas.
+    .filter((t, i, a) => i === 0 || x(t) - x(a[i - 1]) >= 34);
 
   return (
-    <div ref={box} style={{ fontFamily: FONT }}>
-      <p className="vz-head" style={{ fontSize: "clamp(34px, 4.4vw, 56px)" }}>
-        {paid.length ? (
-          <><span style={{ color: C.coral }}>{paid.length}</span> {plural(paid.length, "commande payée vous attend", "commandes payées vous attendent")}.</>
-        ) : sending ? (
-          <><span style={{ color: C.vzIndigo }}>{sending}</span> {plural(sending, "envoi d'Oli en cours", "envois d'Oli en cours")}. <span className="mute">Rien à faire.</span></>
-        ) : waiting ? (
-          <><span style={{ color: C.sun }}>{waiting}</span> {plural(waiting, "commande attend", "commandes attendent")} <span className="mute">le paiement du client.</span></>
-        ) : (
-          <>File à jour. <span style={{ color: C.sage }}>Rien</span> <span className="mute">à traiter.</span></>
-        )}
-      </p>
-      <p className="vz-sub">
-        {paid.length ? <>La plus ancienne attend depuis <b style={{ color: C.sun, fontWeight: 600 }}>{ageText(oldest)}</b>. </> : null}
-        {unassigned} à prendre · {mine} en charge par vous · {orders.length} {plural(orders.length, "commande active", "commandes actives")}.
-      </p>
+    <section className="hz" style={{ fontFamily: FONT, marginBottom: 0 }}>
+      <div className="hz-y">
+        <p className="hz-eye">{eyebrow("File d'attente")}</p>
+        <h2 className="hz-title">
+          {paid.length ? (
+            <>{paid.length} {plural(paid.length, "commande payée vous attend", "commandes payées vous attendent")}.</>
+          ) : sending ? (
+            <>{sending} {plural(sending, "envoi d'Oli en cours", "envois d'Oli en cours")}. <span className="mute">Rien à faire.</span></>
+          ) : waiting ? (
+            <>{waiting} {plural(waiting, "commande attend", "commandes attendent")} <span className="mute">le paiement du client.</span></>
+          ) : (
+            <>File à jour. <span className="mute">Rien à traiter.</span></>
+          )}
+        </h2>
+        <p className="hz-sub">
+          {paid.length ? <>La plus ancienne attend depuis <b style={{ fontWeight: 600, color: "var(--a-t1)" }}>{ageText(oldest)}</b>. </> : null}
+          {unassigned} à prendre · {mine} en charge par vous · {orders.length} {plural(orders.length, "commande active", "commandes actives")}.
+        </p>
+      </div>
 
       {orders.length > 0 && (
-        <div style={{ marginTop: 18 }} onMouseLeave={() => setHover(null)}>
+        <div className="hz-v" ref={box} onMouseLeave={() => setHover(null)}>
+          <span className="ch-k" style={{ fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", color: C.t3, marginBottom: 10 }}>Attente de chaque commande active</span>
           <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} style={{ maxWidth: "100%", height: "auto", display: "block", overflow: "visible" }} role="img"
             aria-label={`Attente des ${orders.length} commandes actives : ${paid.length} payées, la plus ancienne depuis ${ageText(oldest)}.`}>
             <line x1={PAD} x2={W - PAD} y1={AX} y2={AX} stroke={C.bd} strokeWidth={1} />
@@ -365,6 +377,6 @@ export function QueueWait({ orders, onOpen, mine, unassigned }: { orders: AdminO
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

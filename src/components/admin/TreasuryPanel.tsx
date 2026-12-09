@@ -10,6 +10,7 @@ import { C, FONT } from "./adminTheme";
 import { Button, Notice, SidePanel } from "./ui";
 import { DataTable, Section, type Column } from "./layout";
 import { GR_CSS, Opts } from "./GrowthPanel";
+import { Hero } from "./heroes";
 import { ago } from "./settingsUi";
 import { networkLive, openAssets } from "@/lib/assets";
 
@@ -100,22 +101,17 @@ const TreasuryPanel = () => {
   return (
     <div style={{ fontFamily: FONT }}>
       <style>{GR_CSS}</style>
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
-        <div style={{ flex: 1, minWidth: 260 }}>
-          <p className="vz-head" style={{ fontSize: "clamp(32px, 4.2vw, 54px)" }}>
-            <span style={{ color: C.sage }}>{nfUsdt.format(available)} {SYM[asset]}</span> disponibles <span className="mute">sur {live.length} réseau{live.length > 1 ? "x" : ""}.</span>
-          </p>
-          <p className="vz-sub">
-            {rows === null ? "Lecture du stock…" : live.length === 0
-              ? "Aucun relevé pour l'instant : le premier arrive dans les 5 minutes."
-              : <>Solde total {nfUsdt.format(total)} {SYM[asset]}, dont <b style={{ color: C.t1, fontWeight: 600 }}>{nfUsdt.format(reserved)} {SYM[asset]}</b> réservés par les achats en cours. Relevé {ago(lastAt)}.</>}
-          </p>
-        </div>
-        <Button size="sm" onClick={refreshNow} disabled={busy}
+      <Hero eyebrow={`Trésorerie · ${new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })}`}
+        title={low.length
+          ? <>{low.length} réseau{low.length > 1 ? "x" : ""} à recharger. <span className="mute">{nfUsdt.format(available)} {SYM[asset]} disponibles sur {live.length} réseau{live.length > 1 ? "x" : ""}.</span></>
+          : <>{nfUsdt.format(available)} {SYM[asset]} disponibles <span className="mute">sur {live.length} réseau{live.length > 1 ? "x" : ""}.</span></>}
+        sub={rows === null ? "Lecture du stock…" : live.length === 0
+          ? "Aucun relevé pour l'instant : le premier arrive dans les 5 minutes."
+          : <>Solde total {nfUsdt.format(total)} {SYM[asset]}, dont <b style={{ color: C.t1, fontWeight: 600 }}>{nfUsdt.format(reserved)} {SYM[asset]}</b> réservés par les achats en cours. Relevé {ago(lastAt)}.</>}
+        action={<Button size="sm" onClick={refreshNow} disabled={busy}
           icon={busy ? <Loader2 style={{ width: 14, height: 14, animation: "spin 1s linear infinite" }} /> : <RefreshCw style={{ width: 14, height: 14 }} />}>
           {busy ? "Relevé…" : "Relever maintenant"}
-        </Button>
-      </div>
+        </Button>} />
 
       <p style={{ margin: "18px 0 0", fontSize: 15, lineHeight: 1.9, color: C.t2 }}>
         Stock en {open.length > 1 ? <Opts value={asset} options={open.map((a) => ({ v: a.id, label: a.symbol }))} onChange={(v) => setAsset(v as StockRow["asset"])} /> : <b style={{ color: C.t1, fontWeight: 600 }}>{SYM[asset]}</b>}

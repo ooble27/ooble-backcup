@@ -10,6 +10,7 @@ import { ExpensesView, ProfitStatement, PurchasesView } from "./LedgerViews";
 import { JournalView, StatementsView } from "./JournalViews";
 import { BankReconView } from "./BankReconView";
 import { AccountingTodo } from "./AccountingTodo";
+import { Hero } from "./heroes";
 import AccountingMonth from "./AccountingMonth";
 import { replayRise } from "@/lib/pageMotion";
 import { coinNow } from "@/lib/assets";
@@ -108,6 +109,11 @@ const AccountingPanel = ({ onOpenOrder }: { onOpenOrder?: (id: string) => void }
   return (
     <div style={{ fontFamily: FONT }}>
       <style>{CSS}</style>
+      <Hero eyebrow={`Comptabilité · ${new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })}`}
+        title={(t?.to_check ?? 0) > 0
+          ? <>{t!.to_check} commande{t!.to_check > 1 ? "s" : ""} à vérifier. <span className="mute">{money(t!.margin)} de marge réelle sur {money(t!.volume)} échangés.</span></>
+          : <>{money(t?.margin ?? 0)} de marge réelle <span className="mute">sur {money(t?.volume ?? 0)} échangés.</span></>}
+        sub={t ? <>Soit <b style={{ color: C.t1, fontWeight: 600 }}>{pct(t.margin, t.volume)}</b> du volume, sur {t.n} commande{t.n > 1 ? "s" : ""} terminée{t.n > 1 ? "s" : ""}{t.n ? `, panier moyen ${money(t.volume / t.n)}` : ""}.</> : "Calcul en cours."} />
 
       {/* Période : du texte, souligné quand il est choisi (pas de pilules). */}
       <nav aria-label="Période" data-still style={{ display: "flex", gap: 22, flexWrap: "wrap", alignItems: "center" }}>
@@ -135,15 +141,6 @@ const AccountingPanel = ({ onOpenOrder }: { onOpenOrder?: (id: string) => void }
 
       <AccountingTodo tick={tick} toCheck={t?.to_check ?? 0} onGo={setView} onOpenMonth={(m) => openMonth(m)}
         onCheck={() => { const first = data?.months.find((m) => m.to_check > 0); if (first) openMonth(first.month, true); }} />
-
-      <div style={{ marginTop: 26 }}>
-        <p className="vz-head" style={{ fontSize: "clamp(34px, 4.4vw, 58px)" }}>
-          <span style={{ color: C.sage }}>{money(t?.margin ?? 0)}</span> de marge réelle <span className="mute">sur {money(t?.volume ?? 0)} échangés.</span>
-        </p>
-        <p className="vz-sub">
-          {t ? <>Soit <b style={{ color: C.t1, fontWeight: 600 }}>{pct(t.margin, t.volume)}</b> du volume, sur {t.n} commande{t.n > 1 ? "s" : ""} terminée{t.n > 1 ? "s" : ""}{t.n ? `, panier moyen ${money(t.volume / t.n)}` : ""}.</> : "Calcul en cours."}
-        </p>
-      </div>
 
       {err && <div style={{ marginTop: 16 }}><Notice tone="err">{err}</Notice></div>}
 
