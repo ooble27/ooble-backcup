@@ -12,8 +12,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { nfCad, type AdminOrder } from "@/lib/adminOrders";
 import type { CustomerFunnel } from "@/lib/kpi";
 import { C, FONT } from "./adminTheme";
-import { NETWORKS } from "@/components/app/networks";
-import { Bubbles, SplitRing, UnitColumns, VizTitle, type BubbleItem } from "./vizArt";
 
 export const VIZ_CSS = `
 .vz-head { margin: 0; font-size: clamp(34px, 4.4vw, 56px); line-height: 1.05; font-weight: 600; letter-spacing: -0.045em; color: var(--a-t1); text-wrap: balance; }
@@ -379,57 +377,6 @@ export function QueueWait({ orders, onOpen, mine, unassigned }: { orders: AdminO
           </div>
         </div>
       )}
-    </section>
-  );
-}
-
-/* ─── Commandes : la composition (réseaux, achats/ventes, tailles) ─── */
-
-const BUCKETS = [
-  { max: 500, label: "Moins de 500 $" },
-  { max: 1000, label: "500 à 1 000 $" },
-  { max: 3000, label: "1 000 à 3 000 $" },
-  { max: 10000, label: "3 000 à 10 000 $" },
-  { max: Infinity, label: "10 000 $ et plus" },
-];
-
-/** Trois lectures de la même liste, posées sur le fond de la page : où, dans quel sens, de quelle taille. */
-export function OrdersMix({ orders }: { orders: AdminOrder[] }) {
-  const done = orders.filter((o) => o.status !== "annule" && !o.isTest);
-  if (done.length === 0) return null;
-  const byNet = new Map<string, { n: number; cad: number }>();
-  for (const o of done) {
-    if (o.type !== "buy" || !o.network) continue;
-    const c = byNet.get(o.network) ?? { n: 0, cad: 0 }; c.n += 1; c.cad += o.cad; byNet.set(o.network, c);
-  }
-  const palette = [C.vzGreen, C.vzIndigo, C.sage, C.vzGray];
-  const name = (id: string) => NETWORKS.find((n) => n.id === id)?.name ?? id;
-  const bubbles: BubbleItem[] = [...byNet.entries()].sort((a, b) => b[1].cad - a[1].cad)
-    .map(([id, v], i) => ({ id, label: name(id), value: v.cad, color: palette[i % palette.length], sub: `${nfCad.format(v.cad)} $ · ${v.n}` }));
-  const buy = done.filter((o) => o.type === "buy"), sell = done.filter((o) => o.type === "sell");
-  const buyCad = buy.reduce((n, o) => n + o.cad, 0), sellCad = sell.reduce((n, o) => n + o.cad, 0);
-  const sizes = BUCKETS.map((b, i) => done.filter((o) => o.cad < b.max && o.cad >= (i ? BUCKETS[i - 1].max : 0)).length);
-  const big = sizes[4];
-
-  return (
-    <section style={{ fontFamily: FONT, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "34px 56px", margin: "34px 0 38px", alignItems: "start" }}>
-      <div style={{ display: "grid", gap: 14 }}>
-        <VizTitle>Achats par réseau</VizTitle>
-        {bubbles.length ? <Bubbles items={bubbles} /> : <span style={{ fontSize: 13, color: C.t3 }}>Aucun achat.</span>}
-      </div>
-      <div style={{ display: "grid", gap: 14 }}>
-        <VizTitle>Achats et ventes</VizTitle>
-        <SplitRing
-          a={{ label: "Achats", value: buyCad, color: C.vzGreen, sub: `${nfCad.format(buyCad)} $ · ${buy.length} commande${buy.length > 1 ? "s" : ""}` }}
-          b={{ label: "Ventes", value: sellCad, color: C.vzCoral, sub: `${nfCad.format(sellCad)} $ · ${sell.length} commande${sell.length > 1 ? "s" : ""}` }} />
-      </div>
-      <div style={{ display: "grid", gap: 14 }}>
-        <VizTitle>Taille des commandes · un point par commande</VizTitle>
-        <UnitColumns groups={["< 500 $", "500–1k", "1–3k", "3–10k", "10k $ +"].map((label, i) => ({ label, n: sizes[i], hot: i === 4 }))} />
-        <p style={{ margin: 0, fontSize: 12.5, color: C.t3, lineHeight: 1.5 }}>
-          {big ? <><span style={{ color: C.coral }}>{big} commande{big > 1 ? "s" : ""}</span> à 10 000 $ ou plus : vérifier la déclaration au CANAFE (seuil DOIMV).</> : "Aucune commande à 10 000 $ ou plus (seuil de déclaration DOIMV)."}
-        </p>
-      </div>
     </section>
   );
 }

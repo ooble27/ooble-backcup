@@ -11,7 +11,6 @@ import { Button, Notice, SidePanel } from "./ui";
 import { DataTable, Section, type Column } from "./layout";
 import { GR_CSS, Opts } from "./GrowthPanel";
 import { Hero } from "./heroes";
-import { DayDots, Rings, VizTitle, type RingItem } from "./vizArt";
 import { ago } from "./settingsUi";
 import { networkLive, openAssets } from "@/lib/assets";
 
@@ -34,46 +33,6 @@ function Spark({ points }: { points: { day: string; usdt: number }[] }) {
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden style={{ display: "block", marginLeft: "auto" }}>
       <path d={d} fill="none" stroke={C.sage} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
     </svg>
-  );
-}
-
-const RING_COLORS = [C.vzGreen, C.vzIndigo, C.sun, C.sage];
-
-/** Un anneau par réseau : la part disponible du plus gros stock, et le seuil d'alerte en repère. */
-function StockRings({ rows, sym, total }: { rows: StockRow[]; sym: string; total: number }) {
-  if (!rows.length) return null;
-  const max = Math.max(1, ...rows.map((r) => Math.max(r.usdt ?? 0, r.alertEnabled ? r.threshold : 0)));
-  const items: RingItem[] = [...rows].sort((x, y) => (y.available ?? 0) - (x.available ?? 0)).map((r, i) => {
-    const avail = Math.max(0, r.available ?? 0), low = r.alertEnabled && avail < r.threshold;
-    return {
-      id: r.network, label: NET_NAME[r.network] ?? r.network, value: avail, max, mark: r.alertEnabled ? r.threshold : undefined,
-      color: low ? C.vzCoral : RING_COLORS[i % RING_COLORS.length],
-      note: `${low ? "Sous le seuil · " : ""}${nfUsdt.format(r.reserved)} réservés`,
-    };
-  });
-  return (
-    <div style={{ display: "grid", gap: 14 }}>
-      <VizTitle>Disponible par réseau · trait : seuil d'alerte</VizTitle>
-      <Rings items={items} center={nfUsdt.format(total)} centerSub={`${sym} disponibles`} />
-    </div>
-  );
-}
-
-/** Le stock total jour par jour (somme des réseaux), en cercles. */
-function StockDays({ rows, sym }: { rows: StockRow[]; sym: string }) {
-  const byDay = new Map<string, number>();
-  for (const r of rows) for (const p of r.history) byDay.set(p.day, (byDay.get(p.day) ?? 0) + p.usdt);
-  const pts = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, value]) => ({ day, value }));
-  if (pts.length < 2) return null;
-  const delta = pts[pts.length - 1].value - pts[0].value;
-  return (
-    <section style={{ marginTop: 34, display: "grid", gap: 14 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-        <b style={{ fontSize: 15, fontWeight: 600, color: C.t1 }}>Le stock, jour par jour</b>
-        <span style={{ fontSize: 13, color: delta >= 0 ? C.sage : C.coral, fontVariantNumeric: "tabular-nums" }}>{delta >= 0 ? "+" : "−"}{nfUsdt.format(Math.abs(delta))} {sym} en {pts.length} jours</span>
-      </div>
-      <DayDots points={pts} unit={sym} />
-    </section>
   );
 }
 
@@ -152,15 +111,17 @@ const TreasuryPanel = () => {
         action={<Button size="sm" onClick={refreshNow} disabled={busy}
           icon={busy ? <Loader2 style={{ width: 14, height: 14, animation: "spin 1s linear infinite" }} /> : <RefreshCw style={{ width: 14, height: 14 }} />}>
           {busy ? "Relevé…" : "Relever maintenant"}
-        </Button>}>
-        {live.length > 0 ? <StockRings rows={live} sym={SYM[asset]} total={available} /> : null}
-      </Hero>
-      <StockDays rows={live} sym={SYM[asset]} />
+        </Button>} />
 
       <p style={{ margin: "18px 0 0", fontSize: 15, lineHeight: 1.9, color: C.t2 }}>
         Stock en {open.length > 1 ? <Opts value={asset} options={open.map((a) => ({ v: a.id, label: a.symbol }))} onChange={(v) => setAsset(v as StockRow["asset"])} /> : <b style={{ color: C.t1, fontWeight: 600 }}>{SYM[asset]}</b>}
       </p>
       {err && <div style={{ marginTop: 16 }}><Notice tone="err">{err}</Notice></div>}
+      {low.length > 0 && (
+        <p style={{ margin: "18px 0 0", fontSize: 14, color: C.t2 }}>
+          <span style={{ color: C.coral }}>À recharger :</span> {low.map((r) => `${NET_NAME[r.network] ?? r.network} (${nfUsdt.format(r.available ?? 0)} ${SYM[asset]})`).join(", ")}.
+        </p>
+      )}
 
       <Section title="Par réseau" description={`Disponible = solde − ${SYM[asset]} réservés par les achats pas encore envoyés. Sous le seuil, l'équipe reçoit une alerte par courriel (au plus une fois toutes les 6 heures). Seuls les réseaux ouverts s'affichent.`}>
         <DataTable rows={rows ?? []} columns={cols} rowKey={(r) => `${r.network}:${r.asset}`}
