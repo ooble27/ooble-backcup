@@ -955,13 +955,117 @@ function TodoView({ todos }: { todos: Todo[] }) {
 
 // ──────────────── Panneau principal ────────────────
 
-type ComplianceTab = "afaire" | "alertes" | "declarations" | "dossiers" | "programme" | "rq";
+type ComplianceTab = "accueil" | "afaire" | "alertes" | "declarations" | "dossiers" | "programme" | "rq";
+
+// ──────────────── Accueil : la liste dans l'ordre et une tuile par section ────────────────
+
+const HOME_CSS = `
+.ch-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 4px; }
+.ch-tile { all: unset; box-sizing: border-box; cursor: pointer; background: ${C.l1}; border-radius: 22px; padding: 18px 20px; min-height: 150px; display: flex; flex-direction: column; font-family: ${FONT}; color: ${C.t1};
+  transition: transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s; }
+.ch-tile:hover { transform: translateY(-3px); box-shadow: ${C.shadowHeavy}; }
+.ch-tile:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 3px; }
+.dark .ch-tile.hot { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, ${C.coral} 45%, transparent); }
+.ch-k { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 500; color: ${C.t3}; }
+.ch-big { font-size: 34px; font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ch-row { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 14px; padding: 11px 0; font-family: ${FONT}; }
+.ch-row + .ch-row { border-top: 1px solid ${C.bds}; }
+@media (prefers-reduced-motion: reduce) { .ch-tile { transition: none; } }
+`;
+
+/** Anneau de progression (programme, score). */
+function HomeRing({ value, color, size = 52, label }: { value: number; color: string; size?: number; label?: string }) {
+  const r = size / 2 - 5, c = 2 * Math.PI * r;
+  return (
+    <span style={{ position: "relative", width: size, height: size, flexShrink: 0, display: "inline-block" }}>
+      <svg width={size} height={size} style={{ transform: "rotate(-90deg)", display: "block" }} aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={C.l3} strokeWidth={5} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" strokeDasharray={`${c * Math.max(0, Math.min(1, value))} ${c}`} />
+      </svg>
+      {label && <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{label}</span>}
+    </span>
+  );
+}
+
+/** Les 4 premières choses à faire, numérotées, dans la carte à côté du bandeau jaune. */
+function HomeTodo({ todos, onAll }: { todos: Todo[]; onAll: () => void }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <div style={{ display: "flex", alignItems: "center", marginBottom: 4 }}>
+        <span className="ch-k">À faire, dans l'ordre</span>
+        <span style={{ marginLeft: "auto", fontSize: 12, color: C.t3 }}>Oli propose, l'équipe décide</span>
+      </div>
+      {todos.length === 0 ? (
+        <p style={{ margin: "18px 0 0", fontSize: 14, color: C.t2 }}>Rien à faire : aucune alerte ouverte, aucun brouillon, aucune échéance proche.</p>
+      ) : todos.slice(0, 4).map((t, i) => {
+        const d = t.date ? daysUntil(t.date) : null;
+        return (
+          <button key={t.key} type="button" className="ch-row" onClick={t.onClick}>
+            <span style={{ width: 26, height: 26, borderRadius: 99, flexShrink: 0, border: `1.5px solid ${C.l3}`, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: C.t2 }}>{i + 1}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 14, fontWeight: 500, color: C.t1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.title}</span>
+              <span style={{ display: "block", fontSize: 12, color: C.t3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.sub}</span>
+            </span>
+            {d !== null && <span style={{ fontSize: 12.5, fontWeight: 500, flexShrink: 0, color: d < 0 ? C.coral : d <= 7 ? C.t1 : C.t3 }}>{d < 0 ? `En retard · ${-d} j` : d === 0 ? "Aujourd'hui" : `Dans ${d} j`}</span>}
+          </button>
+        );
+      })}
+      {todos.length > 4 && <button type="button" onClick={onAll} style={{ all: "unset", cursor: "pointer", marginTop: "auto", paddingTop: 10, fontSize: 13, color: C.t2, textDecoration: "underline", textUnderlineOffset: 3 }}>Voir les {todos.length} choses à faire</button>}
+    </div>
+  );
+}
+
+/** Une tuile par section, avec son petit visuel. */
+function HomeTiles({ todos, alerts, declarations, checklist, stats, onTab }: {
+  todos: Todo[]; alerts: ComplianceAlert[]; declarations: ComplianceDeclaration[]; checklist: ChecklistItem[]; stats: RegisterStats | null; onTab: (t: ComplianceTab) => void;
+}) {
+  const late = todos.filter((t) => t.date && daysUntil(t.date) < 0).length;
+  const open = alerts.filter(isOpen);
+  const drafts = declarations.filter((d) => d.status === "brouillon");
+  const next = drafts.map((d) => d.dueDate).filter(Boolean).sort()[0] as string | undefined;
+  const nextDays = next ? daysUntil(next) : null;
+  const done = checklist.filter((c) => c.done).length;
+  const pct = checklist.length ? done / checklist.length : 0;
+  const weeks = Array.from({ length: 7 }, (_, i) => todos.filter((t) => t.date && Math.floor(Math.max(0, daysUntil(t.date)) / 7) === i).length);
+  const peak = Math.max(1, ...weeks);
+  const entries = stats ? [stats.operations, stats.identites, stats.declarations, stats.alertes].reduce((t, v) => t + (Number(v) || 0), 0) : null;
+  const tile = (id: ComplianceTab, label: string, body: React.ReactNode, viz: React.ReactNode, hot = false) => (
+    <button key={id} type="button" className={`ch-tile${hot ? " hot" : ""}`} onClick={() => onTab(id)}>
+      <span style={{ display: "flex", alignItems: "center" }}><span className="ch-k">{label}</span><span style={{ marginLeft: "auto", color: C.t3 }}>→</span></span>
+      <span style={{ display: "flex", alignItems: "flex-end", gap: 12, marginTop: "auto", paddingTop: 18 }}>
+        <span style={{ flex: 1, minWidth: 0 }}>{body}</span>{viz}
+      </span>
+    </button>
+  );
+  return (
+    <div className="ch-tiles">
+      {tile("afaire", "À faire",
+        <><span className="ch-big">{todos.length}</span><span style={{ display: "block", fontSize: 12.5, color: late ? C.coral : C.t3 }}>{late ? `${late} en retard` : "rien en retard"}</span></>,
+        <span style={{ display: "flex", gap: 4, alignItems: "flex-end", height: 40 }} aria-hidden>{weeks.map((v, i) => <span key={i} style={{ width: 9, height: 5 + (v / peak) * 34, borderRadius: 3, background: i === 0 && v ? C.coral : C.l3 }} />)}</span>, late > 0)}
+      {tile("alertes", "Alertes",
+        <><span className="ch-big">{open.length} <span style={{ fontSize: 15, color: C.t3, fontWeight: 500 }}>ouverte{open.length > 1 ? "s" : ""}</span></span><span style={{ display: "block", fontSize: 12.5, color: C.t3 }}>{open.filter((a) => a.mine).length} prise{open.filter((a) => a.mine).length > 1 ? "s" : ""} en charge par vous</span></>,
+        <HomeRing value={open.length ? Math.min(1, open.length / 5) : 0} color={open.length ? C.coral : C.brand} label={String(open.length)} />)}
+      {tile("declarations", "Déclarations",
+        <><span className="ch-big">{drafts.length} <span style={{ fontSize: 15, color: C.t3, fontWeight: 500 }}>à envoyer</span></span><span style={{ display: "block", fontSize: 12.5, color: C.t3 }}>{declarations.filter((d) => d.status === "soumise" || d.status === "acceptee").length} soumise{declarations.length > 1 ? "s" : ""} au CANAFE</span></>,
+        nextDays !== null ? <span style={{ width: 52, height: 52, borderRadius: 16, background: "#ffc94d", color: "#14110f", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13 }}>{nextDays < 0 ? "retard" : `${nextDays} j`}</span> : null)}
+      {tile("dossiers", "Registre",
+        <><span className="ch-big">{entries === null ? "…" : nf0.format(entries)}</span><span style={{ display: "block", fontSize: 12.5, color: C.t3 }}>entrées · conservées 6 ans</span></>,
+        <span style={{ display: "grid", gridTemplateColumns: "repeat(6, 8px)", gap: 3 }} aria-hidden>{Array.from({ length: 24 }, (_, i) => <span key={i} style={{ width: 8, height: 8, borderRadius: 2, background: C.brand, opacity: 0.25 + (i / 24) * 0.75 }} />)}</span>)}
+      {tile("rq", "Revenu Québec",
+        <><span style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.03em" }}>Registres ESM</span><span style={{ display: "block", fontSize: 12.5, color: C.t3 }}>personnel, cocontractants, documents transmis</span></>,
+        <span style={{ fontSize: 12, fontWeight: 600, color: C.brand }}>● Permis</span>)}
+      {tile("programme", "Programme",
+        <><span className="ch-big">{Math.round(pct * 100)} %</span><span style={{ display: "block", fontSize: 12.5, color: C.t3 }}>{done} point{done > 1 ? "s" : ""} prouvé{done > 1 ? "s" : ""} sur {checklist.length}</span></>,
+        <HomeRing value={pct} color={C.brand} />)}
+    </div>
+  );
+}
 type Overlay = null | "alert" | "declarer" | "decl-detail" | "signaler";
 
 const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminOrder[]; onOpenOrder?: (id: string) => void; onShowClient?: (id: string) => void }) => {
   const { user } = useAuth();
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [tab, setTab] = useState<ComplianceTab>("afaire");
+  const [tab, setTab] = useState<ComplianceTab>("accueil");
   // Dernier état connu affiché tout de suite (mémoire de la session), mis à jour ensuite.
   type Lists = { a: ComplianceAlert[]; d: ComplianceDeclaration[]; c: ChecklistItem[] };
   const cached = peek<Lists>("cmp")?.value;
@@ -1235,10 +1339,13 @@ const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminO
         </div>
       )}
 
+      <style>{HOME_CSS}</style>
       <ComplianceHero loaded={loaded} alerts={activeAlerts} pendingDecl={pendingDecl} nextDeadline={nextDeadline}
-        checklist={checklist.map((c) => ({ label: c.label, done: c.done, category: c.category }))} />
+        checklist={checklist.map((c) => ({ label: c.label, done: c.done, category: c.category }))}
+        side={tab === "accueil" ? <HomeTodo todos={todos} onAll={() => setTab("afaire")} /> : undefined} />
 
       <Tabs value={tab} onChange={setTab} items={[
+        { id: "accueil", label: "Accueil" },
         { id: "afaire", label: "À faire", count: todos.length || undefined, tone: todos.some((t) => t.date && daysUntil(t.date) < 0) ? "danger" : "warn" },
         { id: "alertes", label: "Alertes", count: activeAlerts || undefined, tone: "warn" },
         { id: "declarations", label: "Déclarations", count: pendingDecl || undefined },
@@ -1247,6 +1354,7 @@ const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminO
         { id: "programme", label: "Programme" },
       ]} />
 
+      {tab === "accueil" && <><div style={{ height: 18 }} /><HomeTiles todos={todos} alerts={alerts} declarations={declarations} checklist={checklist} stats={stats} onTab={setTab} /><Watch lists={sanctionLists} /></>}
       {tab === "afaire" && <><Watch lists={sanctionLists} /><TodoView todos={todos} /></>}
       {tab === "alertes" && (
         <AlertesView alerts={alerts} busy={busy} selectedId={overlay === "alert" ? selectedAlertId : null}

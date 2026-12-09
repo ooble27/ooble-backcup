@@ -44,7 +44,7 @@ Toujours répondre en **français**.
 
 ## Back-office
 
-- Style plat : pas de boîtes teintées ou arrondies, pas d'alertes rouges ni colorées.
+- Style « Nuit » : en tête de chaque page, une seule carte jaune hachurée (#ffc94d, texte encre) qui dit en une phrase ce qui compte aujourd'hui, puis des cartes (fond `l1`, coins arrondis) propres à la page. Le jaune signale ce qui demande une action, jamais de décoration. Fiches au centre de l'écran (reçu prédécoupé), pas de panneau latéral. Liseré corail des cartes à traiter en mode sombre seulement. Toujours vérifier les deux thèmes. Pas d'alertes rouges en bandeau.
 - Membres de l'équipe affichés par **prénom seulement**.
 - Navigation : on entre dans une page → en haut ; on en ressort → même position (`src/lib/pageMotion.ts`).
 - Penser à tous les états, parcours et cas limites ; ne pas casser ce qui fonctionne.

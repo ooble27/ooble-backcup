@@ -25,23 +25,35 @@ const ago = (iso: string) => {
 };
 
 export const HERO_CSS = `
-.hz { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; margin-bottom: 30px; font-family: inherit; }
-@media (min-width: 1024px) { .hz { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); align-items: center; gap: 40px; } }
-.hz-title { margin: 0; font-size: clamp(34px, 4.4vw, 56px); line-height: 1.05; font-weight: 600; letter-spacing: -0.045em; color: var(--a-t1); text-wrap: balance; }
+.hz { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 28px; font-family: inherit; }
+@media (min-width: 1024px) { .hz.viz { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); align-items: stretch; } }
+/* La carte jaune Ooble : même jaune et mêmes hachures dans les deux thèmes, texte encre. */
+.hz-y { position: relative; overflow: hidden; border-radius: 26px; background: #ffc94d; color: #14110f; padding: 26px 28px;
+  --a-t1: #14110f; --a-t2: rgba(20,17,15,.72); --a-t3: rgba(20,17,15,.5); --a-sun: #14110f; --a-coral: #a8321a; --a-sage: #0f5c45;
+  --a-accent: #14110f; --a-btnPrimaryText: #ffffff; --a-bd: rgba(20,17,15,.25); --a-bds: rgba(20,17,15,.14); }
+.hz.viz .hz-y { min-height: 200px; }
+.hz-y::after { content: ""; position: absolute; right: -60px; top: -70px; width: 300px; height: 300px; border-radius: 999px; pointer-events: none;
+  background-image: repeating-linear-gradient(135deg, rgba(20,17,15,.14) 0 1.5px, transparent 1.5px 9px); }
+.hz-y > * { position: relative; z-index: 1; }
+.hz-eye { margin: 0 0 12px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 500; color: #7a5a00; }
+.hz-title { margin: 0; font-size: clamp(30px, 3.4vw, 46px); line-height: 1.04; font-weight: 600; letter-spacing: -0.045em; color: var(--a-t1); text-wrap: balance; max-width: 760px; }
 .hz-title .mute { color: var(--a-t3); }
-.hz-sub { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: var(--a-t2); max-width: 560px; }
+.hz-sub { margin: 12px 0 0; font-size: 14px; line-height: 1.55; color: var(--a-t2); max-width: 600px; }
+.hz-v { background: var(--a-l1); border-radius: 22px; padding: 20px 22px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
 .hz-cap { margin-top: 8px; min-height: 36px; font-size: 12.5px; color: var(--a-t3); font-variant-numeric: tabular-nums; }
 `;
 
-function Hero({ title, sub, action, children }: { title: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode; children?: React.ReactNode }) {
+/** En-tête d'une page : la carte jaune (phrase du jour) et, à côté, la visualisation propre à la page. */
+export function Hero({ eyebrow, title, sub, action, children }: { eyebrow?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <section className="hz" style={{ fontFamily: FONT }}>
-      <div style={{ minWidth: 0 }}>
+    <section className={`hz${children ? " viz" : ""}`} style={{ fontFamily: FONT }}>
+      <div className="hz-y">
+        {eyebrow && <p className="hz-eye">{eyebrow}</p>}
         <h2 className="hz-title">{title}</h2>
         {sub && <p className="hz-sub">{sub}</p>}
         {action && <div style={{ marginTop: 18, display: "flex", gap: 8, flexWrap: "wrap" }}>{action}</div>}
       </div>
-      {children && <div style={{ minWidth: 0 }}>{children}</div>}
+      {children && <div className="hz-v">{children}</div>}
     </section>
   );
 }
@@ -222,14 +234,17 @@ function ProgramMatrix({ items }: { items: { label: string; done: boolean; categ
   );
 }
 
-export function ComplianceHero({ alerts, pendingDecl, nextDeadline, checklist, loaded }: {
+export function ComplianceHero({ alerts, pendingDecl, nextDeadline, checklist, loaded, side, action }: {
   alerts: number; pendingDecl: number; nextDeadline: string | null; checklist: { label: string; done: boolean; category: string }[]; loaded: boolean;
+  /** Remplace la visualisation du programme (l'accueil y met la liste « À faire »). */
+  side?: React.ReactNode; action?: React.ReactNode;
 }) {
   const done = checklist.filter((c) => c.done).length;
   const pct = checklist.length ? Math.round((done / checklist.length) * 100) : 0;
   const days = nextDeadline ? Math.ceil((new Date(`${nextDeadline}T23:59:59`).getTime() - Date.now()) / 86400000) : null;
+  const today = new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
   return (
-    <Hero
+    <Hero eyebrow={`Conformité · ${today}`} action={action}
       title={!loaded ? <span className="mute">…</span> : alerts ? (
         <><span style={{ color: C.coral }}>{alerts}</span> {plural(alerts, "alerte ouverte", "alertes ouvertes")}<span className="mute">{days !== null ? <>, prochaine échéance dans <span style={{ color: C.sun }}>{Math.max(0, days)} j</span>.</> : " à examiner."}</span></>
       ) : (
@@ -241,7 +256,7 @@ export function ComplianceHero({ alerts, pendingDecl, nextDeadline, checklist, l
         Seuil DOIMV : 10 000 $ reçus en monnaie virtuelle, à déclarer dans les 5 jours ouvrables.
       </>}
     >
-      {checklist.length > 0 && <ProgramMatrix items={checklist} />}
+      {side ?? (checklist.length > 0 ? <ProgramMatrix items={checklist} /> : null)}
     </Hero>
   );
 }
