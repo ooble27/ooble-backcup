@@ -15,6 +15,10 @@ export interface OtcRequest {
   marketRate: number | null; marginPct: number | null; rate: number | null; usdcAmount: number | null;
   sentAt: string | null; txHash: string | null; txFoundBy: "oli" | "staff" | null; completedAt: string | null;
   closedReason: string | null; orderId: string | null; createdAt: string;
+  /** Vente : le client envoie ses USDC, Ooble le paie par virement à son compte. */
+  side: "buy" | "sell"; usdcRequested: number | null; depositAddress: string | null;
+  payoutHolder: string | null; payoutInstitution: string | null; payoutTransit: string | null; payoutAccount: string | null;
+  hasProof: boolean; clientTxHash: string | null; usdcFound: number | null; payoutRef: string | null;
 }
 
 export interface BankDetails {
@@ -46,6 +50,10 @@ export function mapOtc(r: Raw): OtcRequest {
     rate: num(r.rate), usdcAmount: num(r.usdc_amount), sentAt: (r.sent_at as string) ?? null, txHash: (r.tx_hash as string) ?? null,
     txFoundBy: (r.tx_found_by as "oli" | "staff") ?? null, completedAt: (r.completed_at as string) ?? null,
     closedReason: (r.closed_reason as string) ?? null, orderId: (r.order_id as string) ?? null, createdAt: String(r.created_at),
+    side: r.side === "sell" ? "sell" : "buy", usdcRequested: num(r.usdc_requested), depositAddress: (r.deposit_address as string) ?? null,
+    payoutHolder: (r.payout_holder as string) ?? null, payoutInstitution: (r.payout_institution as string) ?? null,
+    payoutTransit: (r.payout_transit as string) ?? null, payoutAccount: (r.payout_account as string) ?? null,
+    hasProof: !!r.proof_path, clientTxHash: (r.client_tx_hash as string) ?? null, usdcFound: num(r.usdc_found), payoutRef: (r.payout_ref as string) ?? null,
   };
 }
 
@@ -81,6 +89,16 @@ export async function otcCall<T = Record<string, unknown>>(action: string, body:
   }
   if ((data as { error?: string })?.error) throw new Error((data as { error: string }).error);
   return data as T;
+}
+
+/** Fichier choisi → base64 (sans l'en-tête data:) pour l'envoyer à la fonction otc-desk. */
+export function fileToBase64(f: File): Promise<string> {
+  return new Promise((res, rej) => {
+    const rd = new FileReader();
+    rd.onload = () => res(String(rd.result).replace(/^data:[^,]*,/, ""));
+    rd.onerror = () => rej(new Error("Lecture du fichier impossible."));
+    rd.readAsDataURL(f);
+  });
 }
 
 export const fetchBank = (id: string) => otcCall<{ bank: BankDetails; company: CompanyIds | null }>("bank", { id });

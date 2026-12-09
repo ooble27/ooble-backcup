@@ -1,4 +1,9 @@
-// Fonction edge Ooble : desk OTC (achat d'USDC à partir de 10 000 $, payé par virement bancaire).
+// Fonction edge Ooble : desk OTC (achat et vente d'USDC à partir de 10 000 $, par virement bancaire).
+//
+// Vente : le client annonce ses USDC, l'adresse d'où il les enverra et le compte bancaire à son nom
+// (preuve jointe) ; l'équipe valide (adresse de dépôt d'Ooble donnée) ; le client envoie ; Oli retrouve
+// le dépôt (relevé par sell-watch dans chain_deposits) ; l'équipe confirme « USDC reçus » (taux = marché
+// − marge de vente OTC) puis fait le virement et clique « Virement envoyé » : la vente va au registre.
 //
 // Parcours (tout est fait à la main par l'équipe, sauf la recherche du hash) :
 //   1. le client envoie sa demande (montant en dollars, réseau, adresse, usage, origine des fonds) ;
@@ -13,7 +18,7 @@
 //
 // POST JSON avec le jeton de la personne connectée :
 //   client : submit, client_paid, cancel, bank
-//   équipe (admin, opérateur) : approve, refuse, received, sent, set_hash
+//   équipe (admin, opérateur) : approve, refuse, received, sent, set_hash, paid_out (vente), proof (vente, + conformité)
 //   planifié (x-ooble-cron) ou équipe : scan
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -46,7 +51,23 @@ type Row = {
   usage: string | null; funds_source: string | null; note: string | null;
   received_cad: number | null; rate: number | null; usdc_amount: number | null; sent_at: string | null; sent_by: string | null;
   received_at: string | null; scan_cursor: number | null; tx_hash: string | null; order_id: string | null;
+  side: "buy" | "sell"; usdc_requested: number | null; deposit_address: string | null; approved_at: string | null;
+  payout_holder: string | null; payout_institution: string | null; payout_transit: string | null; payout_account: string | null;
+  proof_path: string | null; client_tx_hash: string | null; usdc_found: number | null; payout_ref: string | null; tx_found_by: string | null;
 };
+
+/** Hash de transaction (ou lien d'explorateur) valide pour ce réseau, sinon null. */
+function cleanHash(net: Net, v: unknown): string | null {
+  const h = String(v ?? "").trim().replace(/^.*\/tx\//, "");
+  if (!h) return null;
+  return (net === "spl" ? /^[1-9A-HJ-NP-Za-km-z]{60,100}$/.test(h) : /^0x[0-9a-fA-F]{64}$/.test(h)) ? h : null;
+}
+const last4 = (a: string | null) => (a ? `•••${a.slice(-4)}` : "");
+
+async function marketUsdc(db: SupabaseClient): Promise<number> {
+  const { data: m } = await db.from("exchange_rates").select("market_rate").eq("asset", "usdc").not("market_rate", "is", null).order("fetched_at", { ascending: false }).limit(1).maybeSingle();
+  return Number((m as { market_rate?: number } | null)?.market_rate ?? 0);
+}
 
 const cad = (n: number) => new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" }).format(n);
 const usdc = (n: number) => `${new Intl.NumberFormat("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} USDC`;
@@ -137,6 +158,48 @@ async function complete(db: SupabaseClient, r: Row, hash: string, by: "oli" | "s
   });
 }
 
+/** Vente : le virement au client est fait. La vente devient une commande terminée (registre). */
+async function completeSell(db: SupabaseClient, r: Row, by: string, payoutRef: string | null) {
+  if (!r.received_cad || !r.rate || !r.usdc_amount) throw new Error("Confirmez d'abord les USDC reçus.");
+  const at = new Date().toISOString();
+  let orderId = r.order_id;
+  if (!orderId) {
+    const { data: o, error } = await db.from("orders").insert({
+      user_id: r.user_id, side: "sell", asset: "usdc", network: r.network, wallet_address: r.deposit_address ?? r.wallet_address,
+      cad_amount: r.received_cad, usdt_amount: r.usdc_amount, locked_rate: r.rate, fee_cad: 0,
+      status: "completed", rate_locked_until: r.received_at ?? at, interac_email: "Virement bancaire (desk OTC)",
+    }).select("id").single();
+    if (error) throw new Error(`Commande : ${error.message}`);
+    orderId = (o as { id: string }).id;
+  }
+  const { error: ue } = await db.from("otc_requests").update({
+    status: "completed", completed_at: at, order_id: orderId, sent_at: at, sent_by: by, payout_ref: payoutRef,
+  }).eq("id", r.id);
+  if (ue) throw new Error(ue.message);
+  await notifyClient(db, r, {
+    fr: ["Votre virement est envoyé", `${cad(r.received_cad)} envoyés au compte ${last4(r.payout_account)}.`,
+      `<p>Nous avons envoyé un virement de <b>${cad(r.received_cad)}</b> au compte ${last4(r.payout_account)} (${esc(r.payout_holder ?? "")}).</p><p>Selon votre banque, il apparaît sur votre compte d'ici 1 à 3 jours ouvrables.</p>`],
+    en: ["Your transfer has been sent", `${cad(r.received_cad)} sent to account ${last4(r.payout_account)}.`,
+      `<p>We sent a transfer of <b>${cad(r.received_cad)}</b> to account ${last4(r.payout_account)} (${esc(r.payout_holder ?? "")}).</p><p>Depending on your bank, it shows up within 1 to 3 business days.</p>`],
+  });
+}
+
+/** Vente : Oli cherche le dépôt du client parmi ceux relevés par sell-watch sur les adresses d'Ooble. */
+async function findSellDeposit(db: SupabaseClient, r: Row): Promise<{ hash: string; amount: number; id: string } | null> {
+  if (!r.deposit_address || !r.usdc_requested) return null;
+  const since = new Date(new Date(r.approved_at ?? Date.now()).getTime() - 10 * 60_000).toISOString();
+  const { data } = await db.from("chain_deposits").select("id, tx_hash, from_address, to_address, usdt_amount, status")
+    .eq("network", r.network).eq("asset", "usdc").gte("block_time", since).in("status", ["new", "unmatched", "review"]).limit(100);
+  const evm = r.network !== "spl";
+  const same = (a: string | null, b: string) => !!a && (evm ? a.toLowerCase() === b.toLowerCase() : a === b);
+  for (const d of (data ?? []) as { id: string; tx_hash: string; from_address: string | null; to_address: string | null; usdt_amount: number }[]) {
+    if (!same(d.to_address, r.deposit_address)) continue;
+    const fromOk = same(d.from_address, r.wallet_address) || (r.client_tx_hash != null && d.tx_hash === r.client_tx_hash);
+    if (fromOk && close(Number(d.usdt_amount), r.usdc_requested)) return { hash: d.tx_hash, amount: Number(d.usdt_amount), id: d.id };
+  }
+  return null;
+}
+
 // ───────────────────────── Oli : retrouver l'envoi sur la blockchain ─────────────────────────
 
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
@@ -205,7 +268,7 @@ async function findSolana(r: Row): Promise<string | null> {
 }
 
 async function scan(db: SupabaseClient) {
-  const { data } = await db.from("otc_requests").select("*").eq("status", "sending").limit(20);
+  const { data } = await db.from("otc_requests").select("*").eq("side", "buy").eq("status", "sending").limit(20);
   const found: string[] = [];
   for (const r of (data ?? []) as Row[]) {
     try {
@@ -213,7 +276,19 @@ async function scan(db: SupabaseClient) {
       if (hash) { await complete(db, r, hash, "oli"); found.push(r.ref); }
     } catch (e) { console.warn("otc-desk scan", r.ref, (e as Error).message); }
   }
-  return { checked: (data ?? []).length, found };
+  // Ventes : dépôt du client reçu sur l'adresse d'Ooble.
+  const { data: sells } = await db.from("otc_requests").select("*").eq("side", "sell").in("status", ["approved", "client_paid"]).is("tx_hash", null).limit(30);
+  for (const r of (sells ?? []) as Row[]) {
+    try {
+      const d = await findSellDeposit(db, r);
+      if (!d) continue;
+      await db.from("otc_requests").update({ tx_hash: d.hash, tx_found_by: "oli", usdc_found: d.amount }).eq("id", r.id);
+      await db.from("chain_deposits").update({ status: "ignored", reason: `Vente OTC ${r.ref}`, match_method: "known_wallet" }).eq("id", d.id);
+      await notifyStaff(db, `USDC reçus ${r.ref}`, `Oli a trouvé le dépôt de ${usdc(d.amount)} pour la vente ${r.ref}. Confirmez « USDC reçus » dans le desk OTC pour fixer le taux.`);
+      found.push(r.ref);
+    } catch (e) { console.warn("otc-desk scan vente", r.ref, (e as Error).message); }
+  }
+  return { checked: (data ?? []).length + (sells ?? []).length, found };
 }
 
 // ───────────────────────── Requêtes ─────────────────────────
@@ -251,11 +326,61 @@ Deno.serve(async (req) => {
     return (data as Row | null) ?? null;
   };
 
+  /** Vente : demande avec compte bancaire du client et preuve (spécimen de chèque ou relevé). */
+  const submitSell = async (sellMargin: number): Promise<Response> => {
+    const ALIAS: Record<string, Net> = { bnb: "bep20", matic: "polygon", sol: "spl", avax: "avalanche" };
+    const raw = String(body.network ?? "").toLowerCase();
+    const network = (ALIAS[raw] ?? raw) as Net;
+    const address = String(body.address ?? "").trim();
+    const amountUsdc = Math.round(Number(body.usdcAmount) * 100) / 100;
+    const holder = String(body.holder ?? "").trim().slice(0, 120);
+    const inst = String(body.institution ?? "").replace(/\D/g, "");
+    const transit = String(body.transit ?? "").replace(/\D/g, "");
+    const account = String(body.account ?? "").replace(/\D/g, "");
+    if (!(network in NET_NAME)) return json({ error: "Réseau non disponible." }, 400);
+    if (!validAddress(network, address)) return json({ error: "Adresse d'envoi invalide pour ce réseau." }, 400);
+    if (!(amountUsdc > 0)) return json({ error: "Montant invalide." }, 400);
+    if (holder.length < 3) return json({ error: "Indiquez le titulaire du compte." }, 400);
+    if (!/^\d{3}$/.test(inst) || !/^\d{5}$/.test(transit) || !/^\d{5,12}$/.test(account)) return json({ error: "Numéros du compte invalides (institution 3 chiffres, transit 5, compte 5 à 12)." }, 400);
+    const market = await marketUsdc(db);
+    if (!(market > 0)) return json({ error: "Cours du marché indisponible pour le moment : réessayez dans une minute." }, 503);
+    const estimate = Math.round(amountUsdc * market * (1 - sellMargin / 100) * 100) / 100;
+    if (!(estimate >= MIN_CAD)) return json({ error: "Le desk OTC commence à 10 000 $." }, 400);
+    const { count } = await db.from("otc_requests").select("id", { count: "exact", head: true }).eq("user_id", me.id).in("status", ["submitted", "approved", "client_paid", "received", "sending"]);
+    if ((count ?? 0) >= 3) return json({ error: "Vous avez déjà trois demandes en cours. Attendez qu'elles soient terminées." }, 409);
+    // Preuve : PDF ou image, 4 Mo au plus.
+    const proof = body.proof as { type?: string; data?: string } | undefined;
+    const EXT: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
+    const ext = proof?.type ? EXT[proof.type] : undefined;
+    if (!ext || typeof proof?.data !== "string") return json({ error: "Joignez un spécimen de chèque ou un relevé bancaire (PDF ou photo)." }, 400);
+    let bytes: Uint8Array;
+    try { bytes = Uint8Array.from(atob(proof.data.replace(/^data:[^,]*,/, "")), (c) => c.charCodeAt(0)); } catch { return json({ error: "Document illisible." }, 400); }
+    if (bytes.length < 1000 || bytes.length > 4 * 1024 * 1024) return json({ error: "Le document doit faire au plus 4 Mo." }, 400);
+    const path = `${me.id}/${crypto.randomUUID()}.${ext}`;
+    const { error: upErr } = await db.storage.from("otc").upload(path, bytes, { contentType: proof.type, upsert: false });
+    if (upErr) throw new Error(`Document : ${upErr.message}`);
+    const clip = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
+    let row: Row | null = null;
+    for (let i = 0; i < 3 && !row; i++) {
+      const { data, error } = await db.from("otc_requests").insert({
+        ref: newRef(), user_id: me.id, side: "sell", network, wallet_address: address, cad_amount: estimate, usdc_requested: amountUsdc,
+        payout_holder: holder, payout_institution: inst, payout_transit: transit, payout_account: account, proof_path: path,
+        usage: clip(body.usage, 120), funds_source: clip(body.source, 120), note: clip(body.note, 2000),
+      }).select("*").single();
+      if (!error) row = data as Row; else if (!/duplicate|unique/i.test(error.message)) throw new Error(error.message);
+    }
+    if (!row) throw new Error("Référence indisponible, réessayez.");
+    await notifyStaff(db, `nouvelle vente ${row.ref}`, `Nouvelle demande de vente ${row.ref} : ${usdc(amountUsdc)} sur ${NET_NAME[network]} (≈ ${cad(estimate)}), par ${me.email}. Compte à payer : ${holder}, ${inst}-${transit}-${last4(account)}. À valider dans le desk OTC.`);
+    return json({ ok: true, id: row.id, ref: row.ref });
+  };
+
   try {
     // ── Client ──
     if (action === "submit") {
-      const { data: s } = await db.from("app_settings").select("otc_enabled").eq("id", 1).maybeSingle();
-      if (!(s as { otc_enabled?: boolean } | null)?.otc_enabled && !roles.length) return json({ error: "Le desk OTC n'est pas encore ouvert." }, 403);
+      const { data: s } = await db.from("app_settings").select("otc_enabled, otc_sell_margin_pct").eq("id", 1).maybeSingle();
+      const st = s as { otc_enabled?: boolean; otc_sell_margin_pct?: number } | null;
+      if (!st?.otc_enabled && !roles.length) return json({ error: "Le desk OTC n'est pas encore ouvert." }, 403);
+      if (body.side === "sell") return await submitSell(Number(st?.otc_sell_margin_pct ?? 1.2));
       // Accepte aussi les noms internes de l'app (bnb, matic, sol, avax).
       const ALIAS: Record<string, Net> = { bnb: "bep20", matic: "polygon", sol: "spl", avax: "avalanche" };
       const raw = String(body.network ?? "").toLowerCase();
@@ -284,9 +409,20 @@ Deno.serve(async (req) => {
     const r = await load();
     if (!r) return json({ error: "Demande introuvable." }, 404);
     const mine = r.user_id === me.id;
+    const sell = r.side === "sell";
+
+    if (action === "proof") {
+      if (!desk && !roles.includes("compliance")) return json({ error: "Réservé au desk OTC." }, 403);
+      if (!r.proof_path) return json({ error: "Aucune preuve jointe." }, 404);
+      const { data: u, error } = await db.storage.from("otc").createSignedUrl(r.proof_path, 300);
+      if (error || !u) return json({ error: "Document introuvable." }, 404);
+      await audit("otc.proof_view", r);
+      return json({ ok: true, url: u.signedUrl });
+    }
 
     if (action === "bank") {
       if (!mine && !desk) return json({ error: "Demande introuvable." }, 404);
+      if (sell) return json({ error: "Pas de coordonnées bancaires pour une vente." }, 409);
       if (["submitted", "refused", "cancelled"].includes(r.status)) return json({ error: "Les coordonnées s'affichent une fois la demande validée." }, 409);
       const { data: b } = await db.from("bank_accounts").select("beneficiary, beneficiary_address, bank_name, bank_address, bank_phone, institution, transit, account").eq("id", 1).maybeSingle();
       const { data: c } = await db.from("company_profile").select("legal_name, trade_name, neq, fintrac_number").eq("id", 1).maybeSingle();
@@ -296,6 +432,13 @@ Deno.serve(async (req) => {
     if (action === "client_paid") {
       if (!mine) return json({ error: "Demande introuvable." }, 404);
       if (r.status !== "approved") return json({ ok: true });
+      if (sell) {
+        const h = cleanHash(r.network, body.hash);
+        if (body.hash && !h) return json({ error: "Hash de transaction invalide pour ce réseau." }, 400);
+        await db.from("otc_requests").update({ status: "client_paid", client_paid_at: new Date().toISOString(), client_tx_hash: h }).eq("id", r.id);
+        await notifyStaff(db, `USDC annoncés ${r.ref}`, `Le client annonce avoir envoyé ${usdc(r.usdc_requested ?? 0)} pour la vente ${r.ref}${h ? ` (hash ${h})` : ""}. Oli cherche le dépôt toutes les 2 minutes.`);
+        return json({ ok: true });
+      }
       await db.from("otc_requests").update({ status: "client_paid", client_paid_at: new Date().toISOString() }).eq("id", r.id);
       await notifyStaff(db, `virement annoncé ${r.ref}`, `Le client annonce avoir fait le virement de ${cad(r.cad_amount)} pour ${r.ref}. Vérifiez le compte Desjardins à sa réception.`);
       return json({ ok: true });
@@ -315,8 +458,26 @@ Deno.serve(async (req) => {
       if (r.status !== "submitted") return json({ error: "Demande déjà traitée." }, 409);
       const { data: p } = await db.from("profiles").select("kyc_status, account_type, business_status").eq("id", r.user_id).maybeSingle();
       const prof = p as { kyc_status?: string; account_type?: string; business_status?: string } | null;
-      const ok = prof?.account_type === "business" ? prof.business_status === "approved" : prof?.kyc_status === "approved";
+      // Un membre de l'équipe qui fait une demande (essai, opération d'Ooble) n'a pas à vérifier son identité.
+      const { count: staffRoles } = await db.from("user_roles").select("role", { count: "exact", head: true }).eq("user_id", r.user_id);
+      const ok = (staffRoles ?? 0) > 0 || (prof?.account_type === "business" ? prof.business_status === "approved" : prof?.kyc_status === "approved");
       if (!ok) return json({ error: "L'identité du client (ou de son entreprise) doit être vérifiée avant de valider." }, 409);
+      if (sell) {
+        const family = r.network === "spl" ? "solana" : "evm";
+        const { data: d } = await db.from("deposit_addresses").select("address").eq("family", family).eq("active", true).maybeSingle();
+        const dep = (d as { address?: string } | null)?.address;
+        if (!dep) return json({ error: "Aucune adresse de dépôt active pour ce réseau (Réglages › Adresses de dépôt)." }, 409);
+        await db.from("otc_requests").update({ status: "approved", approved_at: new Date().toISOString(), approved_by: me.id, deposit_address: dep }).eq("id", r.id);
+        await audit("otc.approve", r, { deposit: dep });
+        const amt = usdc(r.usdc_requested ?? 0);
+        await notifyClient(db, r, {
+          fr: ["Votre vente OTC est validée", `Envoyez ${amt} sur ${NET_NAME[r.network]} à l'adresse indiquée dans l'app.`,
+            `<p>Votre vente de <b>${amt}</b> est validée.</p><p>Envoyez-les sur <b>${NET_NAME[r.network]}</b>, depuis l'adresse ${esc(r.wallet_address)}, à l'adresse d'Ooble :</p><p style="font-family:monospace;word-break:break-all">${esc(dep)}</p><p>Le taux est celui du marché au moment où vos USDC arrivent ; nous vous écrivons alors avec le montant exact en dollars, puis nous faisons le virement à votre compte ${last4(r.payout_account)}.</p>`],
+          en: ["Your OTC sale is approved", `Send ${amt} on ${NET_NAME[r.network]} to the address shown in the app.`,
+            `<p>Your sale of <b>${amt}</b> is approved.</p><p>Send it on <b>${NET_NAME[r.network]}</b>, from ${esc(r.wallet_address)}, to Ooble's address:</p><p style="font-family:monospace;word-break:break-all">${esc(dep)}</p><p>The rate is the market rate when your USDC arrives; we will then write to you with the exact dollar amount and send the transfer to your account ${last4(r.payout_account)}.</p>`],
+        });
+        return json({ ok: true });
+      }
       await db.from("otc_requests").update({ status: "approved", approved_at: new Date().toISOString(), approved_by: me.id }).eq("id", r.id);
       await audit("otc.approve", r);
       await notifyClient(db, r, {
@@ -337,6 +498,45 @@ Deno.serve(async (req) => {
         fr: ["Votre demande OTC n'a pas été retenue", reason ?? "Écrivez à otc@ooble.ca pour en savoir plus.", `<p>Votre demande ${r.ref} n'a pas été retenue.</p>${reason ? `<p>${esc(reason)}</p>` : ""}<p>Pour toute question, répondez à ce courriel.</p>`],
         en: ["Your OTC request was not accepted", reason ?? "Write to otc@ooble.ca to learn more.", `<p>Your request ${r.ref} was not accepted.</p>${reason ? `<p>${esc(reason)}</p>` : ""}<p>Any question? Just reply to this email.</p>`],
       });
+      return json({ ok: true });
+    }
+
+    if (action === "received" && sell) {
+      if (!["approved", "client_paid"].includes(r.status)) return json({ error: "La vente doit être validée avant de confirmer les USDC reçus." }, 409);
+      const hash = cleanHash(r.network, body.hash) ?? r.tx_hash ?? r.client_tx_hash;
+      if (!hash) return json({ error: "Collez le hash du dépôt (ou attendez qu'Oli le trouve)." }, 400);
+      const amountUsdc = Math.round(Number(body.usdc ?? r.usdc_found ?? r.usdc_requested) * 100) / 100;
+      if (!(amountUsdc > 0)) return json({ error: "Montant d'USDC reçu invalide." }, 400);
+      const market = await marketUsdc(db);
+      if (!(market > 0)) return json({ error: "Cours du marché indisponible pour le moment : réessayez dans une minute." }, 503);
+      const { data: s } = await db.from("app_settings").select("otc_sell_margin_pct").eq("id", 1).maybeSingle();
+      const margin = Number((s as { otc_sell_margin_pct?: number } | null)?.otc_sell_margin_pct ?? 1.2);
+      const manual = Number(body.rate);
+      const rate = manual > 0 ? Math.round(manual * 10000) / 10000 : Math.round(market * (1 - margin / 100) * 10000) / 10000;
+      const due = Math.floor(amountUsdc * rate * 100) / 100;
+      const at = new Date().toISOString();
+      const patch = {
+        status: "received", received_at: at, received_by: me.id, usdc_amount: amountUsdc, received_cad: due, market_rate: market, margin_pct: margin, rate,
+        tx_hash: hash, tx_found_by: r.tx_hash === hash ? (r.tx_found_by ?? "oli") : "staff",
+      };
+      await db.from("otc_requests").update(patch).eq("id", r.id);
+      await audit("otc.sell_received", r, { usdc: amountUsdc, market, margin, rate, cad: due, hash, manualRate: manual > 0 });
+      const next = { ...r, ...patch } as Row;
+      await notifyClient(db, next, {
+        fr: ["USDC reçus", `${usdc(amountUsdc)} reçus : ${cad(due)} au taux de ${rate.toFixed(4)} $.`,
+          `<p>Nous avons reçu vos <b>${usdc(amountUsdc)}</b>.</p><p>Taux du moment : <b>1 USDC = ${rate.toFixed(4)} $</b>, soit <b>${cad(due)}</b> que nous virons à votre compte ${last4(r.payout_account)}. Vous recevrez un message dès l'envoi du virement.</p>`],
+        en: ["USDC received", `${usdc(amountUsdc)} received: ${cad(due)} at ${rate.toFixed(4)} $.`,
+          `<p>We received your <b>${usdc(amountUsdc)}</b>.</p><p>Current rate: <b>1 USDC = ${rate.toFixed(4)} $</b>, so <b>${cad(due)}</b> will be transferred to your account ${last4(r.payout_account)}. You will get a message as soon as the transfer is sent.</p>`],
+      });
+      return json({ ok: true, rate, cad: due, market, margin });
+    }
+
+    if (action === "paid_out") {
+      if (!sell) return json({ error: "Réservé aux ventes." }, 400);
+      if (r.status !== "received") return json({ error: "Confirmez d'abord les USDC reçus." }, 409);
+      const ref = typeof body.ref === "string" && body.ref.trim() ? body.ref.trim().slice(0, 80) : null;
+      await completeSell(db, r, me.id, ref);
+      await audit("otc.sell_paid_out", r, { ref, cad: r.received_cad });
       return json({ ok: true });
     }
 
@@ -367,6 +567,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "sent") {
+      if (sell) return json({ error: "Pour une vente, utilisez « Virement envoyé »." }, 400);
       if (r.status !== "received") return json({ error: "Saisissez d'abord le virement reçu." }, 409);
       await db.from("otc_requests").update({ status: "sending", sent_at: new Date().toISOString(), sent_by: me.id, scan_cursor: null }).eq("id", r.id);
       await audit("otc.sent", r);
@@ -374,6 +575,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "set_hash") {
+      if (sell) return json({ error: "Pour une vente, collez le hash dans « USDC reçus »." }, 400);
       if (!["received", "sending"].includes(r.status)) return json({ error: "Rien à confirmer pour cette demande." }, 409);
       const hash = String(body.hash ?? "").trim().replace(/^.*\/tx\//, "");
       const okHash = r.network === "spl" ? /^[1-9A-HJ-NP-Za-km-z]{60,100}$/.test(hash) : /^0x[0-9a-fA-F]{64}$/.test(hash);

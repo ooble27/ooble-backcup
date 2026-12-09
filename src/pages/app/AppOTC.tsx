@@ -1,30 +1,28 @@
 import { useMemo, useState } from "react";
 import { useAppSettings } from "@/lib/settings";
-import { Check } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "@/components/app/AppShell";
-import CopyRow from "@/components/app/CopyRow";
 import RecipientBook from "@/components/app/RecipientBook";
 import { NET_DB, NETWORKS, openNetworks, type NetId } from "@/components/app/networks";
 import { Action, Actions, AmountField, ClosedPage, Facts, NetworkPick, StepHeader } from "@/components/app/Flat";
 import { useUsdtRate } from "@/hooks/useUsdtRate";
 import { useAuth } from "@/lib/auth";
-import { getMyProfile } from "@/lib/profile";
 import { T, useLang, useT } from "@/lib/i18n";
-import { parseAmount, toCad, toUsdt, type Unit } from "@/lib/tradeAmounts";
-import { supabase } from "@/integrations/supabase/client";
+import { parseAmount, type Unit } from "@/lib/tradeAmounts";
 import { t as tr, type TKey } from "@/lib/translations";
-import { otcCall } from "@/lib/otcDesk";
+import { fileToBase64, otcCall } from "@/lib/otcDesk";
 
 /* Desk OTC : achat ou vente de 10 000 $ et plus.
    Même parcours qu'Acheter / Vendre : montant → réseau → origine des fonds → récapitulatif.
    Achat : une vraie demande suivie (fonction otc-desk) ; payée par virement bancaire, au taux du
    moment où le virement est reçu (marge OTC des Réglages). Le suivi est sur /app/otc/:id.
-   Vente : la demande arrive encore dans la boîte otc@ooble.ca (Admin → Messagerie, pastille « OTC »).
+   Vente : une demande suivie aussi ; le client donne l'adresse d'envoi et son compte bancaire (preuve jointe),
+   Ooble le paie par virement au taux du moment où ses USDC arrivent (marge de vente OTC).
    Réservé à l'équipe Ooble tant que le bureau OTC n'est pas ouvert dans Réglages. */
 
 type Side = "buy" | "sell";
-type Step = "amount" | "network" | "funds" | "recap" | "done";
+type Step = "amount" | "network" | "bank" | "funds" | "recap";
 
 /** En dessous, l'application suffit (limite de 9 999 $ sur 24 heures). */
 const OTC_MIN_CAD = 10_000;
@@ -34,9 +32,7 @@ const SOURCE_KEYS: TKey[] = ["otcApp.source1", "otcApp.source2", "otcApp.source3
 
 const nfCad = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 const nfUsdt = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 2 });
-const nfInt = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 0 });
 const short = (a: string) => (a.length > 16 ? `${a.slice(0, 8)}…${a.slice(-6)}` : a);
-const newRef = () => `OTC-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
 
 /** Choix en mots soulignés (usage, provenance des fonds). */
 const Pills = ({ options, value, onChange }: { options: TKey[]; value: TKey | null; onChange: (k: TKey) => void }) => {
@@ -66,125 +62,99 @@ function OtcFlow() {
   const navigate = useNavigate();
   // Ouvert depuis Mon compte, Acheter ou Vendre : on revient d'où l'on vient (sinon, à l'accueil).
   const goBack = () => (window.history.length > 1 ? navigate(-1) : navigate("/app"));
-  const { networks, otcEmail, otcMarginPct } = useAppSettings();
+  const { networks, otcMarginPct, otcSellMarginPct } = useAppSettings();
   const [lang] = useLang();
+  const en = lang === "en";
   const { user } = useAuth();
   const rate = useUsdtRate({ asset: "usdc" });
 
   const [step, setStep] = useState<Step>("amount");
   const [side, setSide] = useState<Side>("buy");
-  const [unit, setUnit] = useState<Unit>("CAD");
   const [amount, setAmount] = useState("");
   const [net, setNet] = useState<NetId | null>(null);
   const [address, setAddress] = useState("");
+  const [holder, setHolder] = useState(user?.name ?? "");
+  const [inst, setInst] = useState("");
+  const [transit, setTransit] = useState("");
+  const [account, setAccount] = useState("");
+  const [proof, setProof] = useState<File | null>(null);
   const [usage, setUsage] = useState<TKey | null>(null);
   const [source, setSource] = useState<TKey | null>(null);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [ref, setRef] = useState(newRef);
 
-  // Taux indicatif : le desk envoie ensuite un prix ferme.
-  const r = side === "buy" ? rate.buy : rate.sell;
   const value = parseAmount(amount);
-  const usdt = toUsdt(value, unit, r);
-  const cad = toCad(usdt, "USDT", r);
+  // Achat : montant en dollars. Vente : montant en USDC, estimé en dollars au cours du marché moins la marge de vente OTC.
+  const sellRate = rate.base * (1 - otcSellMarginPct / 100);
+  const cad = side === "buy" ? value : value * sellRate;
+  const usdc = side === "sell" ? value : 0;
   const belowMin = value > 0 && cad < OTC_MIN_CAD;
   const network = NETWORKS.find((n) => n.id === net) ?? null;
   const sideLabel = side === "buy" ? t("otcApp.buyOf") : t("otcApp.sellOf");
+  const bankOk = holder.trim().length >= 3 && /^\d{3}$/.test(inst) && /^\d{5}$/.test(transit) && /^\d{5,12}$/.test(account) && !!proof && proof.size <= 4 * 1024 * 1024;
 
   const recap: { label: string; value: string; mono?: boolean; usdt?: boolean }[] = useMemo(
-    () => [
-      { label: t("otcApp.sideLabel"), value: sideLabel },
-      { label: lang === "en" ? "Amount" : "Montant", value: `${nfCad.format(cad)} CAD` },
-      ...(side === "buy"
-        ? [{ label: lang === "en" ? "Payment" : "Paiement", value: lang === "en" ? "Bank transfer" : "Virement bancaire" }]
-        : [{ label: lang === "en" ? "Equivalent" : "Équivalent", value: `≈ ${nfUsdt.format(usdt)} USDC` }]),
-      { label: t("buy.network"), value: network ? `${network.name} · ${network.tag}` : "N/D" },
-      ...(side === "buy" ? [{ label: t("buy.address"), value: short(address), mono: true }] : []),
-      { label: t("otcApp.usage"), value: usage ? t(usage) : "N/D" },
-      { label: t("otcApp.source"), value: source ? t(source) : "N/D" },
-    ],
-    [t, lang, sideLabel, cad, usdt, network, side, address, usage, source],
+    () => side === "buy"
+      ? [
+        { label: t("otcApp.sideLabel"), value: sideLabel },
+        { label: en ? "Amount" : "Montant", value: `${nfCad.format(cad)} CAD` },
+        { label: en ? "Payment" : "Paiement", value: en ? "Bank transfer" : "Virement bancaire" },
+        { label: t("buy.network"), value: network ? `${network.name} · ${network.tag}` : "N/D" },
+        { label: t("buy.address"), value: short(address), mono: true },
+        { label: t("otcApp.usage"), value: usage ? t(usage) : "N/D" },
+        { label: t("otcApp.source"), value: source ? t(source) : "N/D" },
+      ]
+      : [
+        { label: t("otcApp.sideLabel"), value: sideLabel },
+        { label: en ? "You send" : "Vous envoyez", value: `${nfUsdt.format(usdc)} USDC` },
+        { label: en ? "Estimate" : "Estimation", value: `≈ ${nfCad.format(cad)} CAD` },
+        { label: t("buy.network"), value: network ? `${network.name} · ${network.tag}` : "N/D" },
+        { label: en ? "Sent from" : "Envoyés depuis", value: short(address), mono: true },
+        { label: en ? "Paid to" : "Payé au compte", value: `${holder.trim()} · ${inst}-${transit}-•••${account.slice(-4)}` },
+        { label: t("otcApp.source"), value: source ? t(source) : "N/D" },
+      ],
+    [t, en, side, sideLabel, cad, usdc, network, address, holder, inst, transit, account, usage, source],
   );
 
   const submit = async () => {
-    if (sending || !usage || !source) return;
+    if (sending || !usage || !source || !net) return;
     setSending(true);
     setErr(null);
-    // Achat : demande suivie, payée par virement bancaire.
-    if (side === "buy") {
-      try {
-        const res = await otcCall<{ id: string; ref: string }>("submit", {
-          network: net ? NET_DB[net] : null, address, cadAmount: cad, usage: tr(usage, "fr"), source: tr(source, "fr"), note: note.trim() || null,
+    try {
+      const common = { network: NET_DB[net], address, usage: tr(usage, "fr"), source: tr(source, "fr"), note: note.trim() || null };
+      const res = side === "buy"
+        ? await otcCall<{ id: string; ref: string }>("submit", { ...common, cadAmount: cad })
+        : await otcCall<{ id: string; ref: string }>("submit", {
+          ...common, side: "sell", usdcAmount: usdc, holder: holder.trim(), institution: inst, transit, account,
+          proof: { type: proof!.type || "application/pdf", data: await fileToBase64(proof!) },
         });
-        navigate(`/app/otc/${res.id}`, { replace: true });
-      } catch (e) {
-        setErr((e as Error).message);
-        setSending(false);
-      }
-      return;
+      navigate(`/app/otc/${res.id}`, { replace: true });
+    } catch (e) {
+      setErr((e as Error).message);
+      setSending(false);
     }
-    const p = await getMyProfile();
-    const company = p?.accountType === "business" ? p.businessName : null;
-    const lines = [
-      `Demande OTC ${ref}`,
-      "Sens : vente de USDC",
-      `Montant : ${nfInt.format(cad)} $ CAD (≈ ${nfUsdt.format(usdt)} USDC au taux indicatif de ${nfCad.format(r)})`,
-      `Réseau : ${network ? `${network.name} · ${network.tag}` : "N/D"}`,
-      "Adresse de dépôt : à fournir par le desk",
-      `Usage : ${tr(usage, "fr")}`,
-      `Origine des fonds : ${tr(source, "fr")}`,
-      ...(note.trim() ? ["", "Précisions du client :", note.trim()] : []),
-      "",
-      `Compte : ${user?.name ?? "N/D"} <${user?.email ?? "N/D"}>`,
-      company
-        ? `Entreprise : ${company} (vérification : ${{ not_started: "non commencée", pending: "en attente", approved: "vérifiée", rejected: "refusée" }[p!.businessStatus]})`
-        : "Compte individuel",
-    ];
-    const { error } = await supabase.functions.invoke("send-email", {
-      body: {
-        contact: {
-          desk: "otc",
-          name: company || user?.name || user?.email || "Client",
-          email: user?.email ?? "",
-          subject: `Vente ${nfInt.format(cad)} $ · ${ref}`,
-          message: lines.join("\n"),
-        },
-      },
-    });
-    setSending(false);
-    if (error) {
-      const status = (error as { context?: Response }).context?.status;
-      setErr(t(status === 429 ? "cont.tooMany" : "cont.error"));
-      return;
-    }
-    setStep("done");
-  };
-
-  const reset = () => {
-    setStep("amount"); setAmount(""); setNet(null); setAddress(""); setUsage(null); setSource(null);
-    setNote(""); setErr(null); setRef(newRef());
   };
 
   const next = (go: () => void, disabled: boolean) => (
     <Actions><Action disabled={disabled} onClick={go}>{t("buy.continue")}</Action></Actions>
   );
+  const digits = (v: string, n: number) => v.replace(/\D/g, "").slice(0, n);
 
   if (step === "amount") {
     return (
       <AppShell center>
-        <StepHeader title={t("otcApp.title")} sub={lang === "en" ? "A firm price from $10,000" : "Un prix ferme à partir de 10 000 $"} onBack={goBack} />
+        <StepHeader title={t("otcApp.title")} sub={en ? "From $10,000, by bank transfer" : "À partir de 10 000 $, par virement bancaire"} onBack={goBack} />
 
         <div className="ac-opts mb-8" role="group" aria-label={t("otcApp.sideLabel")} style={{ gap: 24 }}>
           {(["buy", "sell"] as Side[]).map((sd) => (
-            <button key={sd} type="button" aria-pressed={side === sd} onClick={() => { setSide(sd); setNet(null); setAddress(""); if (sd === "buy") setUnit("CAD"); }} style={{ fontSize: 18, fontWeight: 600 }}>
+            <button key={sd} type="button" aria-pressed={side === sd} onClick={() => { if (sd !== side) { setSide(sd); setNet(null); setAddress(""); setAmount(""); } }} style={{ fontSize: 18, fontWeight: 600 }}>
               {sd === "buy" ? t("otcApp.buyLabel") : t("otcApp.sellLabel")}
             </button>
           ))}
         </div>
 
-        <AmountField label={t("buy.amount")} units={(side === "buy" ? ["CAD"] : ["CAD", "USDT"]) as Unit[]} unit={side === "buy" ? "CAD" : unit} coin="USDC" onUnit={(u) => { setUnit(u); setAmount(""); }}
+        <AmountField label={t("buy.amount")} units={(side === "buy" ? ["CAD"] : ["USDT"]) as Unit[]} unit={side === "buy" ? "CAD" : "USDT"} coin="USDC" onUnit={() => undefined}
           value={amount} onChange={(v) => setAmount(v.replace(/[^\d.,]/g, ""))}>
           {belowMin && (
             <p className="ac-note">
@@ -196,20 +166,17 @@ function OtcFlow() {
         <div className="mt-6">
           {side === "buy" ? (
             <p className="ac-help">
-              {lang === "en"
+              {en
                 ? `Paid by bank transfer. The rate is the market rate at the moment your transfer reaches Ooble (1 to 3 business days), ${nfCad.format(otcMarginPct)} % margin included. We then send you the exact USDC amount.`
                 : `Payé par virement bancaire. Le taux est celui du marché au moment où votre virement arrive chez Ooble (1 à 3 jours ouvrables), marge de ${nfCad.format(otcMarginPct)} % comprise. Nous vous envoyons alors le montant exact d'USDC.`}
             </p>
           ) : (
             <>
-              <Facts rows={[
-                { label: lang === "en" ? "Equivalent" : "Équivalent", value: `≈ ${unit === "CAD" ? `${nfUsdt.format(usdt)} USDC` : `${nfCad.format(cad)} CAD`}`, coin: "USDC", usdt: unit === "CAD" },
-                { label: lang === "en" ? "Indicative rate" : "Taux indicatif", value: `1 USDC = ${nfCad.format(r)} CAD` },
-              ]} />
+              {value > 0 && <Facts rows={[{ label: en ? "Estimate today" : "Estimation aujourd'hui", value: `≈ ${nfCad.format(cad)} CAD` }]} />}
               <p className="ac-help">
-                <T en="The desk replies with a firm price. Nothing is committed until you accept it.">
-                  Le desk vous répond avec un prix ferme. Rien n'est engagé tant que vous ne l'avez pas accepté.
-                </T>
+                {en
+                  ? `Paid by bank transfer to an account in your name. The rate is the market rate when your USDC reaches Ooble, ${nfCad.format(otcSellMarginPct)} % margin included. We then send you the exact amount.`
+                  : `Payé par virement bancaire à un compte à votre nom. Le taux est celui du marché quand vos USDC arrivent chez Ooble, marge de ${nfCad.format(otcSellMarginPct)} % comprise. Nous vous envoyons alors le montant exact.`}
               </p>
             </>
           )}
@@ -221,39 +188,90 @@ function OtcFlow() {
   }
 
   if (step === "network") {
+    const label = side === "buy" ? t("otcApp.usdtAddress") : (en ? "Address you'll send from" : "Adresse d'où vous enverrez les USDC");
     return (
       <AppShell center>
         <StepHeader
           title={t("buy.network")}
           sub={side === "buy"
-            ? (lang === "en" ? "Where to receive your USDC" : "Où recevoir vos USDC")
-            : (lang === "en" ? "The network you'll send the USDC from" : "Le réseau depuis lequel vous enverrez les USDC")}
+            ? (en ? "Where to receive your USDC" : "Où recevoir vos USDC")
+            : (en ? "The network and the address you'll send the USDC from" : "Le réseau et l'adresse d'où vous enverrez les USDC")}
           onBack={() => setStep("amount")}
         />
         <NetworkPick list={openNetworks(networks, undefined, "usdc")} value={net} onPick={(id) => { if (id !== net) setAddress(""); setNet(id); }} />
 
-        {side === "buy" && network && (
+        {network && (
           <div className="mt-10">
             <div className="flex items-center gap-2.5">
               <img src={`/coins/${network.id}.svg`} alt="" className="h-6 w-6 rounded-full" draggable={false} />
-              <span className="ac-k">{t("otcApp.usdtAddress")}</span>
+              <span className="ac-k">{label}</span>
               <span className="ml-auto text-[12px] text-muted-foreground">{network.tag}</span>
             </div>
             <input
               type="text"
               spellCheck={false}
               autoCapitalize="none"
-              aria-label={t("otcApp.usdtAddress")}
+              aria-label={label}
               placeholder={`${t("buy.yourAddr")} ${network.tag}`}
               value={address}
               onChange={(e) => setAddress(e.target.value.trim())}
               className="ac-in mono mt-2"
             />
-            <RecipientBook kind="wallet" network={net} value={address} onPick={setAddress} />
+            <RecipientBook kind={side === "buy" ? "wallet" : "sender"} network={net} value={address} onPick={setAddress} />
+            {side === "sell" && (
+              <p className="ac-help">{en ? "Send only from this address: it's how we recognise your USDC." : "Envoyez seulement depuis cette adresse : c'est elle qui nous permet de reconnaître vos USDC."}</p>
+            )}
           </div>
         )}
 
-        {next(() => setStep("funds"), !net || (side === "buy" && address.length < 12))}
+        {next(() => setStep(side === "sell" ? "bank" : "funds"), !net || address.length < 12)}
+      </AppShell>
+    );
+  }
+
+  if (step === "bank") {
+    return (
+      <AppShell center>
+        <StepHeader
+          title={en ? "Your bank account" : "Votre compte bancaire"}
+          sub={en ? "Where we send the transfer. It must be in your name." : "Où nous envoyons le virement. Il doit être à votre nom."}
+          onBack={() => setStep("network")}
+        />
+        <div className="grid gap-6">
+          <label className="block">
+            <span className="ac-k">{en ? "Account holder" : "Titulaire du compte"}</span>
+            <input className="ac-in mt-1" value={holder} onChange={(e) => setHolder(e.target.value)} autoComplete="name" />
+          </label>
+          <div className="grid grid-cols-[1fr_1.4fr] gap-4">
+            <label className="block">
+              <span className="ac-k">Institution</span>
+              <input className="ac-in mono mt-1" inputMode="numeric" placeholder="815" value={inst} onChange={(e) => setInst(digits(e.target.value, 3))} />
+            </label>
+            <label className="block">
+              <span className="ac-k">Transit</span>
+              <input className="ac-in mono mt-1" inputMode="numeric" placeholder="12345" value={transit} onChange={(e) => setTransit(digits(e.target.value, 5))} />
+            </label>
+          </div>
+          <label className="block">
+            <span className="ac-k">{en ? "Account number" : "Numéro de compte"}</span>
+            <input className="ac-in mono mt-1" inputMode="numeric" value={account} onChange={(e) => setAccount(digits(e.target.value, 12))} />
+          </label>
+          <div>
+            <span className="ac-k">{en ? "Proof of account" : "Preuve du compte"}</span>
+            <p className="ac-help" style={{ marginTop: 4 }}>{en ? "A void cheque or a bank statement showing your name and these numbers (PDF or photo, 4 MB max)." : "Un spécimen de chèque ou un relevé bancaire où figurent votre nom et ces numéros (PDF ou photo, 4 Mo au plus)."}</p>
+            <label className="ac-row mt-1" style={{ cursor: "pointer" }}>
+              <Paperclip className="ac-ico" strokeWidth={1.8} />
+              <span className="ac-txt">
+                <span className="ac-n">{proof ? proof.name : (en ? "Choose a file" : "Choisir un fichier")}</span>
+                {proof && <span className="ac-d">{(proof.size / 1024 / 1024).toLocaleString(en ? "en-CA" : "fr-CA", { maximumFractionDigits: 1 })} Mo</span>}
+              </span>
+              <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" className="sr-only"
+                onChange={(e) => setProof(e.target.files?.[0] ?? null)} />
+            </label>
+            {proof && proof.size > 4 * 1024 * 1024 && <p className="ac-note">{en ? "This file is larger than 4 MB." : "Ce fichier dépasse 4 Mo."}</p>}
+          </div>
+        </div>
+        {next(() => setStep("funds"), !bankOk)}
       </AppShell>
     );
   }
@@ -263,8 +281,8 @@ function OtcFlow() {
       <AppShell center>
         <StepHeader
           title={t("otcApp.source")}
-          sub={lang === "en" ? "Required by law for large amounts" : "Exigé par la loi pour les gros montants"}
-          onBack={() => setStep("network")}
+          sub={en ? "Required by law for large amounts" : "Exigé par la loi pour les gros montants"}
+          onBack={() => setStep(side === "sell" ? "bank" : "network")}
         />
         <div className="grid gap-9">
           <div>
@@ -282,8 +300,8 @@ function OtcFlow() {
               maxLength={1000}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              aria-label={lang === "en" ? "Details" : "Précisions"}
-              placeholder={lang === "en" ? "Timing, recurring trades, questions for the desk…" : "Délai souhaité, opérations régulières, questions pour le desk…"}
+              aria-label={en ? "Details" : "Précisions"}
+              placeholder={en ? "Timing, recurring trades, questions for the desk…" : "Délai souhaité, opérations régulières, questions pour le desk…"}
               className="ac-in mt-1 resize-none leading-relaxed"
             />
           </div>
@@ -294,48 +312,24 @@ function OtcFlow() {
     );
   }
 
-  if (step === "recap") {
-    return (
-      <AppShell center>
-        <StepHeader
-          title={t("buy.recap")}
-          sub={lang === "en" ? "Check your request before sending it" : "Vérifiez votre demande avant de l'envoyer"}
-          onBack={() => setStep("funds")}
-        />
-        <Facts rows={recap} />
-        <p className="ac-help">
-          {side === "buy"
-            ? (lang === "en" ? "Once the desk approves your request, you will get Ooble's banking details in the app and by email." : "Dès que le desk valide votre demande, vous recevez les coordonnées bancaires d'Ooble dans l'app et par courriel.")
-            : <><T en="The desk will reply to">Le desk vous répondra à</T> <span className="font-medium text-foreground">{user?.email}</span>.</>}
-        </p>
-
-        {err && <p className="ac-note">{err}</p>}
-
-        <Actions>
-          <Action disabled={sending} onClick={submit}><T en="Send request">Envoyer la demande</T></Action>
-        </Actions>
-      </AppShell>
-    );
-  }
-
   return (
-    <AppShell header={<StepHeader title={t("otcApp.sentTitle")} sub={t("otcApp.sentSub")} />}>
-      <p className="mb-6 flex items-start gap-2.5 text-[14px] leading-relaxed text-muted-foreground">
-        <Check className="mt-0.5 h-4 w-4 shrink-0 text-foreground" strokeWidth={2.4} />
-        <span>{t("otcApp.contactAt")} <span className="font-semibold text-foreground">{user?.email}</span> {t("otcApp.contactAt2")}</span>
+    <AppShell center>
+      <StepHeader
+        title={t("buy.recap")}
+        sub={en ? "Check your request before sending it" : "Vérifiez votre demande avant de l'envoyer"}
+        onBack={() => setStep("funds")}
+      />
+      <Facts rows={recap} />
+      <p className="ac-help">
+        {side === "buy"
+          ? (en ? "Once the desk approves your request, you will get Ooble's banking details in the app and by email." : "Dès que le desk valide votre demande, vous recevez les coordonnées bancaires d'Ooble dans l'app et par courriel.")
+          : (en ? "Once the desk approves your request, you will get Ooble's deposit address in the app and by email. Don't send anything before." : "Dès que le desk valide votre demande, vous recevez l'adresse de dépôt d'Ooble dans l'app et par courriel. N'envoyez rien avant.")}
       </p>
 
-      <Facts rows={recap.slice(0, 4)} />
-
-      <p className="ac-k mt-10">{t("otcApp.yourRef")}</p>
-      <div className="ac-lines mt-1">
-        <CopyRow label={t("otcApp.requestRef")} value={ref} mono />
-        <CopyRow label={lang === "en" ? "OTC desk" : "Desk OTC"} value={otcEmail} mono />
-      </div>
+      {err && <p className="ac-note">{err}</p>}
 
       <Actions>
-        <Action to="/app">{t("otcApp.done")}</Action>
-        <Action quiet onClick={reset}><T en="New request">Nouvelle demande</T></Action>
+        <Action disabled={sending} onClick={submit}><T en="Send request">Envoyer la demande</T></Action>
       </Actions>
     </AppShell>
   );

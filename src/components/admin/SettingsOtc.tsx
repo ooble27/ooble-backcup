@@ -32,27 +32,29 @@ export default function SettingsOtc() {
   const can = useCan();
   const admin = can("settlement.configure");
   const [margin, setMargin] = useState(s.otcMarginPct);
+  const [sellMargin, setSellMargin] = useState(s.otcSellMarginPct);
   const [bank, setBank] = useState<BankDetails | null>(null);
   const [draft, setDraft] = useState<BankDetails | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  useEffect(() => { setMargin(s.otcMarginPct); }, [s.otcMarginPct]);
+  useEffect(() => { setMargin(s.otcMarginPct); setSellMargin(s.otcSellMarginPct); }, [s.otcMarginPct, s.otcSellMarginPct]);
   useEffect(() => {
     bankTable().select("beneficiary, beneficiary_address, bank_name, bank_address, bank_phone, institution, transit, account").eq("id", 1).maybeSingle()
       .then(({ data }: { data: BankDetails | null }) => { if (data) { setBank(data); setDraft(data); } });
   }, []);
 
   const bankDirty = !!bank && !!draft && FIELDS.some(({ k }) => (bank[k] ?? "") !== (draft[k] ?? ""));
-  const dirty = margin !== s.otcMarginPct || bankDirty;
+  const marginDirty = margin !== s.otcMarginPct || sellMargin !== s.otcSellMarginPct;
+  const dirty = marginDirty || bankDirty;
   const digitsOk = !draft || (/^\d{3}$/.test(draft.institution ?? "") && /^\d{5}$/.test(draft.transit ?? "") && /^[\d-]{5,14}$/.test(draft.account ?? ""));
 
   const save = async () => {
     setBusy(true); setMsg(null);
-    if (margin !== s.otcMarginPct) {
-      const res = await saveAppSettings({ otcMarginPct: margin });
+    if (marginDirty) {
+      const res = await saveAppSettings({ otcMarginPct: margin, otcSellMarginPct: sellMargin });
       if (res.error) { setBusy(false); setMsg({ ok: false, text: res.error.includes("check") ? "La marge OTC doit rester entre 0 et 20 %." : res.error }); return; }
-      void logAdminAction({ action: "settings.update", entityKind: "app_settings", metadata: { otcMarginPct: margin, what: "Marge OTC" } });
+      void logAdminAction({ action: "settings.update", entityKind: "app_settings", metadata: { otcMarginPct: margin, otcSellMarginPct: sellMargin, what: "Marges OTC" } });
     }
     if (bankDirty && draft) {
       const clean = Object.fromEntries(FIELDS.map(({ k }) => [k, (draft[k] ?? "").trim()])) as unknown as BankDetails;
@@ -67,13 +69,22 @@ export default function SettingsOtc() {
 
   return (
     <section>
-      <h3 className="st-h3">Desk OTC (achats par virement bancaire)</h3>
-      <p className="st-hint">Ajoutée au cours du marché au moment où le virement est reçu. Le taux fixé est envoyé au client avec le montant d'USDC.</p>
+      <h3 className="st-h3">Desk OTC : achat</h3>
+      <p className="st-hint">Ajoutée au cours du marché au moment où le virement du client est reçu. Le taux fixé est envoyé au client avec le montant d'USDC.</p>
       <div style={{ marginTop: 18 }}>
         <Stepper value={margin} onChange={setMargin} step={0.1} min={0} max={10} unit="%" label="la marge OTC" format={(n) => pct.format(n)} />
       </div>
       <p className="st-desc" style={{ marginTop: 16 }}>
         Pour un virement de 50&nbsp;000&nbsp;$, Ooble garde environ <span style={{ color: C.sage }}>{(50000 - 50000 / (1 + margin / 100)).toLocaleString("fr-CA", { maximumFractionDigits: 0 })}&nbsp;$</span>.
+      </p>
+
+      <h3 className="st-h3" style={{ marginTop: 34 }}>Desk OTC : vente</h3>
+      <p className="st-hint">Retirée du cours du marché au moment où les USDC du client sont reçus. Ooble lui vire ensuite le montant en dollars.</p>
+      <div style={{ marginTop: 18 }}>
+        <Stepper value={sellMargin} onChange={setSellMargin} step={0.1} min={0} max={10} unit="%" label="la marge de vente OTC" format={(n) => pct.format(n)} />
+      </div>
+      <p className="st-desc" style={{ marginTop: 16 }}>
+        Pour 50&nbsp;000 USDC vendus, Ooble garde environ <span style={{ color: C.sage }}>{(50000 * sellMargin / 100).toLocaleString("fr-CA", { maximumFractionDigits: 0 })}&nbsp;USDC</span> de marge.
       </p>
 
       <h3 className="st-h3" style={{ marginTop: 34 }}>Compte où les clients envoient leur virement</h3>
@@ -91,8 +102,8 @@ export default function SettingsOtc() {
 
       {(dirty || msg) && (
         <div style={{ display: "grid", gap: 12, marginTop: 22 }}>
-          <SaveBar show={dirty} ok={digitsOk} busy={busy} onSave={save} onCancel={() => { setMargin(s.otcMarginPct); setDraft(bank); }}
-            note={!digitsOk ? "Institution : 3 chiffres · transit : 5 chiffres · compte : chiffres seulement" : margin !== s.otcMarginPct ? `marge OTC ${pct.format(s.otcMarginPct)} % → ${pct.format(margin)} %` : "compte bancaire modifié"} />
+          <SaveBar show={dirty} ok={digitsOk} busy={busy} onSave={save} onCancel={() => { setMargin(s.otcMarginPct); setSellMargin(s.otcSellMarginPct); setDraft(bank); }}
+            note={!digitsOk ? "Institution : 3 chiffres · transit : 5 chiffres · compte : chiffres seulement" : [margin !== s.otcMarginPct && `achat ${pct.format(s.otcMarginPct)} % → ${pct.format(margin)} %`, sellMargin !== s.otcSellMarginPct && `vente ${pct.format(s.otcSellMarginPct)} % → ${pct.format(sellMargin)} %`, bankDirty && "compte bancaire modifié"].filter(Boolean).join(" · ")} />
           {msg && <p style={{ margin: 0, fontSize: 13.5, color: msg.ok ? C.sage : C.coral }}>{msg.text}</p>}
         </div>
       )}

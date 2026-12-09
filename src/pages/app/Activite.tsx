@@ -11,7 +11,16 @@ import type { TKey } from "@/lib/translations";
 
 type TabFilter = "all" | "buy" | "sell";
 
-const otcLabel = (s: OtcRequest["status"], en: boolean) => ({
+const otcLabel = (s: OtcRequest["status"], en: boolean, sell = false) => (sell ? {
+  submitted: en ? "Sale · waiting for approval" : "Vente · en attente de validation",
+  approved: en ? "Sale · send your USDC" : "Vente · USDC à envoyer",
+  client_paid: en ? "Sale · USDC announced" : "Vente · USDC annoncés",
+  received: en ? "Sale · USDC received, transfer coming" : "Vente · USDC reçus, virement à venir",
+  sending: en ? "Sale · USDC received, transfer coming" : "Vente · USDC reçus, virement à venir",
+  completed: en ? "Sale · transfer sent" : "Vente · virement envoyé",
+  refused: en ? "Sale · not accepted" : "Vente · non retenue",
+  cancelled: en ? "Sale · cancelled" : "Vente · annulée",
+} : {
   submitted: en ? "Waiting for approval" : "En attente de validation",
   approved: en ? "Send your bank transfer" : "Virement à faire",
   client_paid: en ? "Transfer announced" : "Virement annoncé",
@@ -20,7 +29,7 @@ const otcLabel = (s: OtcRequest["status"], en: boolean) => ({
   completed: en ? "USDC sent" : "USDC envoyés",
   refused: en ? "Not accepted" : "Non retenue",
   cancelled: en ? "Cancelled" : "Annulée",
-}[s]);
+})[s];
 
 const Activite = () => {
   const navigate = useNavigate();
@@ -60,17 +69,17 @@ const Activite = () => {
         ))}
       </div>
 
-      {tab !== "sell" && otc.length > 0 && (
+      {otc.some((r) => tab === "all" || r.side === tab) && (
         <section className="mb-8" aria-label={en ? "OTC requests" : "Demandes OTC"}>
           <p className="ac-k mb-1">{en ? "OTC requests" : "Demandes OTC"}</p>
           <div className="ac-lines">
-            {otc.map((r) => (
+            {otc.filter((r) => tab === "all" || r.side === tab).map((r) => (
               <button key={r.id} type="button" onClick={() => navigate(`/app/otc/${r.id}`)} className="ac-kv w-full text-left">
                 <span className="min-w-0">
                   <span className="block text-[15px] text-foreground">{r.ref} · {OTC_NET_NAME[r.network]}</span>
-                  <span className="block text-[13px] text-muted-foreground">{otcLabel(r.status, en)}</span>
+                  <span className="block text-[13px] text-muted-foreground">{otcLabel(r.status, en, r.side === "sell")}</span>
                 </span>
-                <span className="text-[15px] tabular-nums text-foreground">{new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 }).format(r.cadAmount)}</span>
+                <span className="text-[15px] tabular-nums text-foreground">{r.side === "sell" && r.receivedCad == null ? "≈ " : ""}{new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 }).format(r.receivedCad ?? r.cadAmount)}</span>
               </button>
             ))}
           </div>

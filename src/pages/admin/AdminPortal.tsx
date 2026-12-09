@@ -82,7 +82,7 @@ const GROUPS: NavGroup[] = [
     { id: "queue", label: "File d'attente", desc: "Prenez une commande en charge avant de la traiter : elle se verrouille pour le reste de l'équipe.", icon: NI.queue },
     { id: "orders", label: "Commandes", desc: "Toutes les commandes et leur historique.", icon: NI.orders },
     { id: "settlement", label: "Règlement auto", desc: "Soldes du portefeuille, virements Interac lus automatiquement, envoi de la cryptomonnaie et réglages.", icon: NI.settle },
-    { id: "otc", label: "Desk OTC", desc: "Achats de 10 000 $ et plus payés par virement bancaire : valider, saisir le virement reçu, envoyer les USDC.", icon: NI.vault },
+    { id: "otc", label: "Desk OTC", desc: "Achats et ventes de 10 000 $ et plus par virement bancaire : valider, confirmer les fonds reçus, envoyer les USDC ou le virement.", icon: NI.vault },
   ] },
   { label: "Clients", menu: { label: "Clients", icon: NI.clients }, items: [
     { id: "clients", label: "Clients", desc: "Tous les inscrits : vérification, lieu, source, commandes et dernière connexion.", icon: NI.contacts },
