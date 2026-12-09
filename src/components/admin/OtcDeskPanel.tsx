@@ -141,7 +141,7 @@ const CSS = `
 
 /* Fiche au centre : un reçu prédécoupé */
 .od-veil { position: fixed; inset: 0; z-index: 2147482400; background: ${C.overlay}; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: od-fade .18s ease; }
-.od-pop { position: fixed; z-index: 2147482401; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 32px);
+.od-pop { position: fixed; z-index: 2147482401; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 32px);
   display: flex; flex-direction: column; filter: drop-shadow(0 40px 60px rgba(0,0,0,.35)); animation: od-pop .28s cubic-bezier(.22,1,.36,1); font-family: ${FONT}; color: ${C.t1}; }
 .od-pt { flex-shrink: 0; background: ${C.l1}; border-radius: 26px 26px 0 0; padding: 24px 28px 18px;
   -webkit-mask: radial-gradient(circle 13px at 0 100%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 13px at 100% 100%, transparent 98%, #000) right / 51% 100% no-repeat;
@@ -155,7 +155,16 @@ const CSS = `
 .od-act { min-width: 0; }
 .od-act { margin-top: 6px; padding-top: 4px; }
 .od-act:empty { display: none; }
-@media (min-width: 820px) { .od-pt { padding: 28px 34px 20px; } .od-pb { padding: 22px 34px 30px; } }
+/* Ordinateur : grande fiche presque carrée, détail à gauche, action à droite (bouton calé en bas). */
+@media (min-width: 900px) {
+  .od-pop { height: min(840px, calc(100dvh - 32px)); }
+  .od-pt { padding: 30px 36px 22px; }
+  .od-pb { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: stretch; gap: 0 30px; padding: 24px 36px 32px; }
+  .od-act { margin-top: 0; padding: 0 0 0 30px; border-left: 1px solid ${C.bds}; display: flex; flex-direction: column; }
+  .od-act > :first-child { margin-top: 0 !important; }
+  .od-act > .od-end { margin-top: auto !important; padding-top: 20px; }
+  .od-pb:has(.od-act:empty) { grid-template-columns: minmax(0, 1fr); }
+}
 .od-sum { position: relative; overflow: hidden; margin-top: 18px; border-radius: 20px; background: ${SUN}; color: ${INK}; padding: 16px 18px; }
 .od-sum::before { content: ""; position: absolute; inset: 0; background-image: ${HATCH(0.08)}; }
 .od-row { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; font-size: 13.5px; }
@@ -574,6 +583,7 @@ function Ticket({ r, client, onClose, onChanged }: { r: OtcRequest; client?: Cli
 
           {err && <p style={{ margin: "14px 0 0", fontSize: 13.5, color: C.coral }}>{err}</p>}
 
+          <div className="od-end">
           {(primary || r.hasProof) && (
             <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
               {primary && (
@@ -593,6 +603,7 @@ function Ticket({ r, client, onClose, onChanged }: { r: OtcRequest; client?: Cli
               <button type="button" className="od-link" onClick={() => setRefusing(!refusing)}>{refusing ? "Retour" : "Refuser la demande"}</button>
             </div>
           )}
+          </div>
           </div>
         </div>
       </div>
