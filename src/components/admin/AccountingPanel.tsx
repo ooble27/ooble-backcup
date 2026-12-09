@@ -9,7 +9,7 @@ import { DataTable, Section, Tabs, type Column } from "./layout";
 import { ExpensesView, ProfitStatement, PurchasesView } from "./LedgerViews";
 import { JournalView, StatementsView } from "./JournalViews";
 import { BankReconView } from "./BankReconView";
-import { AccountingTodo } from "./AccountingTodo";
+import { AccountingTodoList, useAccountingTodo } from "./AccountingTodo";
 import { Hero } from "./heroes";
 import AccountingMonth from "./AccountingMonth";
 import { replayRise } from "@/lib/pageMotion";
@@ -27,13 +27,28 @@ const money = (n: number) => `${nfCad.format(n)} $`;
 const pct = (m: number, v: number) => (v > 0 ? `${((m / v) * 100).toLocaleString("fr-CA", { maximumFractionDigits: 2, minimumFractionDigits: 2 })} %` : "–");
 
 const CSS = `
-.ac-per { all: unset; cursor: pointer; font-family: ${FONT}; font-size: 14px; color: var(--a-t3); padding: 4px 0; transition: color .15s; }
-.ac-per:hover { color: var(--a-t1); }
-.ac-per:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 3px; border-radius: 4px; }
-.ac-per span { background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-position: 0 100%; background-size: 0 1.5px; padding-bottom: 3px; transition: background-size .35s cubic-bezier(.22,1,.36,1); }
-.ac-per[aria-pressed="true"] { color: var(--a-t1); font-weight: 500; }
-.ac-per[aria-pressed="true"] span, .ac-per:hover span { background-size: 100% 1.5px; }
-.ac-bar { transition: height .5s cubic-bezier(.22,1,.36,1); }
+.ac-root .hz-y { display: flex; flex-direction: column; }
+.ac-root .hz-y > div:last-child { margin-top: auto !important; padding-top: 22px; }
+.ac-per { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(20,17,15,.08); flex-wrap: wrap; }
+.ac-per button { height: 30px; padding: 0 12px; border: none; border-radius: 9px; background: none; font: inherit; font-family: ${FONT}; font-size: 13px; color: rgba(20,17,15,.72); cursor: pointer; }
+.ac-per button[aria-pressed="true"] { background: #14110f; color: #fff; }
+.ac-per button:focus-visible { outline: 2px solid #14110f; outline-offset: 2px; }
+.ac-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 6px; }
+.ac-seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 13px; background: var(--a-l2); flex-wrap: wrap; }
+.ac-seg button { height: 32px; padding: 0 14px; border-radius: 10px; border: none; background: none; font: inherit; font-family: ${FONT}; font-size: 13px; color: var(--a-t2); cursor: pointer; }
+.ac-seg button[aria-pressed="true"] { background: var(--a-l1); color: var(--a-t1); box-shadow: var(--a-shadowSoft); }
+.ac-seg button:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 2px; }
+.ac-h { margin: 40px 0 16px; }
+.ac-h b { display: block; font-size: 16px; font-weight: 600; color: var(--a-t1); letter-spacing: -0.01em; }
+.ac-h small { display: block; margin-top: 4px; font-size: 13px; color: var(--a-t3); line-height: 1.5; max-width: 760px; }
+.ac-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 22px 0; margin-top: 30px; }
+.ac-kpi { padding: 2px 24px; min-width: 0; }
+.ac-kpi:first-child { padding-left: 0; }
+.ac-kpi + .ac-kpi { border-left: 1px solid var(--a-bds); }
+@media (max-width: 860px) { .ac-kpi + .ac-kpi { border-left: none; } .ac-kpi { padding-left: 0; } }
+.ac-k { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 500; color: var(--a-t3); }
+.ac-v { margin: 10px 0 0; font-size: 28px; font-weight: 600; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--a-t1); }
+.ac-n { margin: 4px 0 0; font-size: 12.5px; color: var(--a-t3); }
 `;
 
 const AccountingPanel = ({ onOpenOrder }: { onOpenOrder?: (id: string) => void }) => {
@@ -62,6 +77,8 @@ const AccountingPanel = ({ onOpenOrder }: { onOpenOrder?: (id: string) => void }
     return () => { on = false; };
   }, [from, to, tick]);
   const openMonth = (key: string, check = false) => setMonth({ key, check });
+  const todo = useAccountingTodo({ tick, toCheck: data?.totals.to_check ?? 0, onGo: setView, onOpenMonth: (m) => openMonth(m),
+    onCheck: () => { const first = data?.months.find((m) => m.to_check > 0); if (first) openMonth(first.month, true); } });
 
   const t = data?.totals;
   const periodLabel = PERIODS.find((p) => p.id === period)!.label;
@@ -106,103 +123,75 @@ const AccountingPanel = ({ onOpenOrder }: { onOpenOrder?: (id: string) => void }
     { key: "mg", header: "Marge réelle", align: "right", render: (r) => <span style={{ color: C.successText }}>{money(r.margin)}</span> },
   ];
 
+  const nTodo = todo.items.length;
   return (
-    <div style={{ fontFamily: FONT }}>
+    <div className="ac-root" style={{ fontFamily: FONT }}>
       <style>{CSS}</style>
-      <Hero eyebrow={`Comptabilité · ${new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })}`}
-        title={(t?.to_check ?? 0) > 0
-          ? <>{t!.to_check} commande{t!.to_check > 1 ? "s" : ""} à vérifier. <span className="mute">{money(t!.margin)} de marge réelle sur {money(t!.volume)} échangés.</span></>
-          : <>{money(t?.margin ?? 0)} de marge réelle <span className="mute">sur {money(t?.volume ?? 0)} échangés.</span></>}
-        sub={t ? <>Soit <b style={{ color: C.t1, fontWeight: 600 }}>{pct(t.margin, t.volume)}</b> du volume, sur {t.n} commande{t.n > 1 ? "s" : ""} terminée{t.n > 1 ? "s" : ""}{t.n ? `, panier moyen ${money(t.volume / t.n)}` : ""}.</> : "Calcul en cours."} />
+      {/* La bande jaune : ce qui demande une action ; à côté, la liste « À faire ». */}
+      <Hero boxed eyebrow={`Comptabilité · ${periodLabel} · ${new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })}`}
+        title={!todo.t ? <span className="mute">…</span> : nTodo > 0
+          ? <>{nTodo} chose{nTodo > 1 ? "s" : ""} à faire. <span className="mute">Bénéfice net {pnl ? money(pnl.net) : "…"} sur la période.</span></>
+          : <>Comptes en ordre. <span className="mute">Bénéfice net {pnl ? money(pnl.net) : "…"} sur la période.</span></>}
+        action={<>
+          <div className="ac-per" role="group" aria-label="Période">
+            {PERIODS.map((p) => <button key={p.id} type="button" aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
+          </div>
+          <Button size="sm" onClick={() => exportAll()} disabled={exporting}
+            icon={exporting ? <Loader2 style={{ width: 14, height: 14, animation: "spin 1s linear infinite" }} /> : <Download style={{ width: 14, height: 14 }} />}>
+            {exporting ? "Préparation…" : "Excel pour le comptable"}
+          </Button>
+        </>}
+        sub={t ? <>{money(t.margin)} de marge réelle sur {money(t.volume)} échangés ({pct(t.margin, t.volume)}), {t.n} commande{t.n > 1 ? "s" : ""} terminée{t.n > 1 ? "s" : ""}.</> : "Calcul en cours."}>
+        <AccountingTodoList t={todo.t} items={todo.items} />
+      </Hero>
 
-      {/* Période : du texte, souligné quand il est choisi (pas de pilules). */}
-      <nav aria-label="Période" data-still style={{ display: "flex", gap: 22, flexWrap: "wrap", alignItems: "center" }}>
-        {PERIODS.map((p) => (
-          <button key={p.id} type="button" className="ac-per" aria-pressed={period === p.id}
-            onClick={(e) => { const el = e.currentTarget; setPeriod(p.id); if (p.id !== period) requestAnimationFrame(() => replayRise(el)); }}><span>{p.label}</span></button>
-        ))}
-        <span style={{ flex: 1 }} />
-        <Button size="sm" onClick={() => exportAll()} disabled={exporting}
-          icon={exporting ? <Loader2 style={{ width: 14, height: 14, animation: "spin 1s linear infinite" }} /> : <Download style={{ width: 14, height: 14 }} />}>
-          {exporting ? "Préparation…" : "Exporter pour le comptable (Excel)"}
-        </Button>
-      </nav>
+      {/* Les onglets dans l'ordre du travail : le suivi, les saisies, puis les rapports. */}
+      <Tabs<View> style={{ marginTop: 6 }} value={view} onChange={setView}
+        items={[{ id: "overview", label: "Vue d'ensemble" }, { id: "bank", label: "Rapprochement bancaire" }, { id: "purchases", label: "Recharges" }, { id: "expenses", label: "Dépenses" }, { id: "journal", label: "Journal" }, { id: "statements", label: "États financiers" }]} />
 
-      <Tabs<View> style={{ marginTop: 22 }} value={view} onChange={setView}
-        items={[{ id: "overview", label: "Vue d'ensemble" }, { id: "journal", label: "Journal" }, { id: "statements", label: "États financiers" }, { id: "bank", label: "Rapprochement" }, { id: "purchases", label: "Recharges" }, { id: "expenses", label: "Dépenses" }]} />
-
+      {err && <div style={{ marginTop: 16 }}><Notice tone="err">{err}</Notice></div>}
       {view === "journal" && <div style={{ marginTop: 24 }}><JournalView from={from} to={to} onChanged={() => setTick((n) => n + 1)} /></div>}
       {view === "statements" && <div style={{ marginTop: 24 }}><StatementsView key={tick} from={from} to={to} toLabel={new Date(new Date(to).getTime() - 1).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })} /></div>}
-
       {view === "bank" && <div style={{ marginTop: 24 }}><BankReconView from={from} to={to} onChanged={() => setTick((n) => n + 1)} /></div>}
       {view === "purchases" && <div style={{ marginTop: 24 }}><PurchasesView from={from} to={to} onChanged={() => setTick((n) => n + 1)} /></div>}
       {view === "expenses" && <div style={{ marginTop: 24 }}><ExpensesView from={from} to={to} onChanged={() => setTick((n) => n + 1)} /></div>}
+
       {view === "overview" && <>
-
-      <AccountingTodo tick={tick} toCheck={t?.to_check ?? 0} onGo={setView} onOpenMonth={(m) => openMonth(m)}
-        onCheck={() => { const first = data?.months.find((m) => m.to_check > 0); if (first) openMonth(first.month, true); }} />
-
-      {err && <div style={{ marginTop: 16 }}><Notice tone="err">{err}</Notice></div>}
-
-      <Section title="Bénéfice net" description="Au coût moyen pondéré : chaque unité vendue sort au coût moyen du stock (recharges et USDC rachetés aux clients), puis les dépenses sont déduites.">
-        <ProfitStatement pnl={pnl} />
-      </Section>
-
-      {/* Les chiffres de la période, côte à côte, sans cartes. */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 24, marginTop: 28 }}>
-        {[
-          ["Achats", money(t?.vol_buy ?? 0), `${t?.n_buy ?? 0} commande${(t?.n_buy ?? 0) > 1 ? "s" : ""}`, C.sage],
-          ["Ventes", money(t?.vol_sell ?? 0), `${t?.n_sell ?? 0} commande${(t?.n_sell ?? 0) > 1 ? "s" : ""}`, C.coral],
-          [`${coinNow()} échangés`, nfUsdt.format(t?.usdt ?? 0), "achats et ventes", C.t1],
-        ].map(([label, value, note, color]) => (
-          <div key={label}>
-            <p style={{ margin: 0, fontSize: 12.5, color: C.t3 }}>{label}</p>
-            <p style={{ margin: "4px 0 0", fontSize: 26, fontWeight: 600, letterSpacing: "-0.03em", color, fontVariantNumeric: "tabular-nums" }}>{value}</p>
-            <p style={{ margin: "2px 0 0", fontSize: 12.5, color: C.t3 }}>{note}</p>
+        {/* 1. Les chiffres clés de la période. */}
+        <div className="ac-kpis">
+          <div className="ac-kpi">
+            <span className="ac-k">Volume échangé</span>
+            <p className="ac-v">{money(t?.volume ?? 0)}</p>
+            <p className="ac-n">{t?.n_buy ?? 0} achat{(t?.n_buy ?? 0) > 1 ? "s" : ""} · {t?.n_sell ?? 0} vente{(t?.n_sell ?? 0) > 1 ? "s" : ""} · {nfUsdt.format(t?.usdt ?? 0)} {coinNow()}</p>
           </div>
-        ))}
-        {/* À vérifier : commandes dont l'argent reçu ou envoyé ne correspond pas, ou terminées sans preuve. */}
-        {(() => {
-          const n = t?.to_check ?? 0;
-          const first = data?.months.find((m) => m.to_check > 0);
-          return (
-            <div>
-              <p style={{ margin: 0, fontSize: 12.5, color: C.t3 }}>À vérifier</p>
-              <p style={{ margin: "4px 0 0", fontSize: 26, fontWeight: 600, letterSpacing: "-0.03em", color: n ? C.coral : C.t1, fontVariantNumeric: "tabular-nums" }}>{n}</p>
-              {first ? (
-                <button type="button" onClick={() => openMonth(first.month, true)}
-                  style={{ all: "unset", cursor: "pointer", marginTop: 2, fontSize: 12.5, color: C.t2, textDecoration: "underline", textUnderlineOffset: 3 }}>
-                  Voir {n > 1 ? "les commandes" : "la commande"}
-                </button>
-              ) : <p style={{ margin: "2px 0 0", fontSize: 12.5, color: C.t3 }}>tout est rapproché</p>}
-            </div>
-          );
-        })()}
-      </div>
-
-      {/* Volume par mois : une barre par mois ; un clic ouvre le mois. */}
-      {(data?.months.length ?? 0) > 1 && (
-        <div style={{ marginTop: 34 }}>
-          <div style={{ display: "flex", alignItems: "flex-end", gap: 10, height: 64, maxWidth: 12 * 46 }}>
-            {[...(data?.months ?? [])].reverse().slice(-12).map((m) => {
-              const v = m.vol_buy + m.vol_sell;
-              return (
-                <button key={m.month} type="button" onClick={() => openMonth(m.month)} title={`${monthLabel(m.month)} : ${money(v)}, marge ${money(m.margin)}`}
-                  style={{ all: "unset", cursor: "pointer", width: 36, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "stretch" }}>
-                  <span className="ac-bar" style={{ height: `${Math.max(4, (v / maxVol) * 100)}%`, borderRadius: 6, background: C.sage, opacity: 0.88 }} />
-                </button>
-              );
-            })}
+          <div className="ac-kpi">
+            <span className="ac-k">Marge réelle</span>
+            <p className="ac-v" style={{ color: C.sage }}>{money(t?.margin ?? 0)}</p>
+            <p className="ac-n">{pct(t?.margin ?? 0, t?.volume ?? 0)} du volume{t?.n ? ` · panier moyen ${money(t.volume / t.n)}` : ""}</p>
           </div>
-          <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
-            {[...(data?.months ?? [])].reverse().slice(-12).map((m) => (
-              <span key={m.month} style={{ width: 36, textAlign: "center", fontSize: 11, color: C.t3, overflow: "hidden", whiteSpace: "nowrap" }}>{monthLabel(m.month).slice(0, 4)}</span>
-            ))}
+          <div className="ac-kpi">
+            <span className="ac-k">Bénéfice net</span>
+            <p className="ac-v" style={{ color: (pnl?.net ?? 0) >= 0 ? C.t1 : C.coral }}>{pnl ? money(pnl.net) : "…"}</p>
+            <p className="ac-n">après le coût des {coinNow()} et les dépenses</p>
+          </div>
+          <div className="ac-kpi">
+            <span className="ac-k">À vérifier</span>
+            <p className="ac-v" style={{ color: (t?.to_check ?? 0) ? C.coral : C.t1 }}>{t?.to_check ?? 0}</p>
+            {(() => {
+              const first = data?.months.find((m) => m.to_check > 0);
+              return first
+                ? <button type="button" onClick={() => openMonth(first.month, true)} style={{ all: "unset", cursor: "pointer", marginTop: 4, fontSize: 12.5, color: C.t2, textDecoration: "underline", textUnderlineOffset: 3 }}>Voir {(t?.to_check ?? 0) > 1 ? "les commandes" : "la commande"}</button>
+                : <p className="ac-n">tout est rapproché</p>;
+            })()}
           </div>
         </div>
-      )}
 
-      <Section title="Par mois" description="Commandes terminées. Ouvrez un mois pour voir chaque commande, son taux et sa marge.">
+        {/* 2. Le compte de résultat. */}
+        <div className="ac-h"><b>Compte de résultat</b><small>Au coût moyen pondéré : chaque unité vendue sort au coût moyen du stock (recharges et {coinNow()} rachetés aux clients), puis les dépenses sont déduites.</small></div>
+        <ProfitStatement pnl={pnl} />
+
+        {/* 3. Mois par mois. */}
+        <div className="ac-h"><b>Mois par mois</b><small>Commandes terminées. Ouvrez un mois pour voir chaque commande, son taux, sa marge, et le clôturer.</small></div>
         <DataTable rows={data?.months ?? []} columns={monthCols} rowKey={(r) => r.month} onRowClick={(r) => openMonth(r.month)}
           empty={<p style={{ margin: 0, padding: "24px 0", fontSize: 13, color: C.t3, textAlign: "center" }}>Aucune commande terminée sur cette période.</p>}
           mobile={(r) => (
@@ -214,20 +203,23 @@ const AccountingPanel = ({ onOpenOrder }: { onOpenOrder?: (id: string) => void }
               <span style={{ fontSize: 14, color: C.successText, fontVariantNumeric: "tabular-nums" }}>{money(r.margin)}</span>
             </div>
           )} />
-      </Section>
 
-      <Section title="Par réseau">
+        {/* 4. Réseau par réseau. */}
+        <div className="ac-h"><b>Réseau par réseau</b><small>Volume et marge de chaque réseau sur la période.</small></div>
         <DataTable rows={data?.networks ?? []} columns={netCols} rowKey={(r) => r.network}
           empty={<p style={{ margin: 0, padding: "24px 0", fontSize: 13, color: C.t3, textAlign: "center" }}>Rien sur cette période.</p>} />
-      </Section>
 
-      <p style={{ margin: "26px 0 0", fontSize: 12.5, lineHeight: 1.6, color: C.t3, maxWidth: 760 }}>
-        Marge réelle : pour un achat, le montant payé par le client moins la valeur de la cryptomonnaie au taux du marché du moment ; pour une vente, l'inverse.
-        Le gaz de réseau (TRX, BNB, SOL… achetés pour les envois) se saisit comme une dépense, catégorie « Gaz de réseau ».
-        {t?.unpriced ? ` ${t.unpriced} commande${t.unpriced > 1 ? "s" : ""} sans taux du marché connu ne compte${t.unpriced > 1 ? "nt" : ""} pas dans la marge.` : ""}
-        {" "}<button type="button" onClick={() => exportAll("orders")} disabled={exporting} style={{ all: "unset", cursor: "pointer", color: C.t2, textDecoration: "underline", textUnderlineOffset: 3 }}>Exporter les commandes en CSV</button>
-        {" · "}<button type="button" onClick={() => exportAll("journal")} disabled={exporting} style={{ all: "unset", cursor: "pointer", color: C.t2, textDecoration: "underline", textUnderlineOffset: 3 }}>Journal général en CSV (QuickBooks, Sage)</button>
-      </p>
+        {/* 5. Définitions et exports. */}
+        <div className="ac-h"><b>Définitions et exports</b></div>
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.65, color: C.t3, maxWidth: 760 }}>
+          Marge réelle : pour un achat, le montant payé par le client moins la valeur de la cryptomonnaie au taux du marché du moment ; pour une vente, l'inverse.
+          Le gaz de réseau (BNB, SOL, POL… acheté pour les envois) se saisit comme une dépense, catégorie « Gaz de réseau ».
+          {t?.unpriced ? ` ${t.unpriced} commande${t.unpriced > 1 ? "s" : ""} sans taux du marché connu ne compte${t.unpriced > 1 ? "nt" : ""} pas dans la marge.` : ""}
+        </p>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
+          <Button size="sm" variant="ghost" onClick={() => exportAll("orders")} disabled={exporting} icon={<Download style={{ width: 14, height: 14 }} />}>Commandes en CSV</Button>
+          <Button size="sm" variant="ghost" onClick={() => exportAll("journal")} disabled={exporting} icon={<Download style={{ width: 14, height: 14 }} />}>Journal général en CSV (QuickBooks, Sage)</Button>
+        </div>
       </>}
 
       {month && <AccountingMonth key={`${month.key}:${month.check}`} month={month.key} initialCheck={month.check} summary={data?.months.find((m) => m.month === month.key) ?? null}
