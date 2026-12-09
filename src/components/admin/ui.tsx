@@ -30,7 +30,7 @@ export const UI_CSS = `
   /* Le contenu défile jusqu'en bas de l'écran (sous la barre d'accueil) : aucune bande ne le cache en bas. */
   .ws-card::after, .ws-flat::after, .ws-scroll::after { content: ""; display: block; flex-shrink: 0; height: env(safe-area-inset-bottom, 0px); }
   .ws-card { border-radius: 0 !important; box-shadow: none !important; }
-  .ui-side { background: var(--a-bg) !important; box-shadow: none !important; }
+  .ui-side { background: var(--a-bg) !important; box-shadow: none !important; inset: 0 !important; transform: none !important; width: 100vw !important; max-height: none !important; border-radius: 0 !important; animation: ui-fade .2s ease !important; }
 
   /* Aucun voile sombre : iOS n'assombrit pas la zone de l'heure, le haut paraîtrait coupé en deux. */
   .a-veil { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
@@ -59,6 +59,7 @@ export const UI_CSS = `
 .admin-scope :where([style*="text-align: center"]) > svg { display: inline-block; vertical-align: middle; }
 @keyframes ui-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 @keyframes ui-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes ui-pop { from { opacity: 0; transform: translate(-50%, -46%) scale(.98) } to { opacity: 1; transform: translate(-50%, -50%) } }
 @keyframes ui-slide { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
 @keyframes spin { to { transform: rotate(360deg) } }
 .ui-in { animation: ui-in .32s ${UI_EASE} }
@@ -345,17 +346,19 @@ export function SidePanel({ title, subtitle, onClose, width = 480, footer, child
       {/* Le voile couvre tout l'écran, barre d'état comprise : pas de bande plus claire en haut. */}
       <div onClick={onClose} className="a-veil" style={{ position: "absolute", inset: 0, background: C.overlay, animation: "ui-fade .18s ease", pointerEvents: "auto" }} />
       <aside role="dialog" aria-modal="true" className="ui-side" style={{
-        position: "absolute", top: 0, right: 0, bottom: 0, width: `min(${width}px, 100vw)`, background: C.l1, boxShadow: C.panelShadow,
-        display: "flex", flexDirection: "column", animation: `ui-slide .28s ${UI_EASE}`, pointerEvents: "auto",
+        // Fiche au centre de l'écran (style Nuit) ; plein écran sur téléphone (voir .ui-side).
+        position: "absolute", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: `min(${Math.max(width, 520) + 60}px, calc(100vw - 32px))`,
+        maxHeight: "calc(100dvh - 48px)", borderRadius: 26, overflow: "hidden", background: C.l1, boxShadow: "0 40px 100px -30px rgba(0,0,0,.45)",
+        display: "flex", flexDirection: "column", animation: `ui-pop .26s ${UI_EASE}`, pointerEvents: "auto",
       }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "calc(14px + var(--a-top, env(safe-area-inset-top, 0px))) 16px 14px 20px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "calc(20px + var(--a-top, env(safe-area-inset-top, 0px))) 18px 12px 28px" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15, color: C.t1 }}>{title}</div>
+            <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-0.02em", color: C.t1 }}>{title}</div>
             {subtitle && <div style={{ fontSize: 12.5, color: C.t3, marginTop: 2 }}>{subtitle}</div>}
           </div>
           <Button variant="ghost" aria-label="Fermer" onClick={onClose} icon={<X style={{ width: 17, height: 17 }} />} />
         </div>
-        <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "20px 20px calc(20px + env(safe-area-inset-bottom, 0px))", minWidth: 0 }}>
+        <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "14px 28px calc(28px + env(safe-area-inset-bottom, 0px))", minWidth: 0 }}>
           {children}
           {/* Les boutons viennent à la fin du formulaire, dans le même défilement. */}
           {footer && <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap", marginTop: 28 }}>{footer}</div>}

@@ -23,7 +23,7 @@ import {
 } from "@/lib/rqRegisters";
 import { C, FONT } from "./adminTheme";
 import { Button, Field, SidePanel, TextArea, TextInput, fieldInput } from "./ui";
-import { DataTable, FilterChips, type Column } from "./layout";
+import { DataTable, type Column } from "./layout";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 const dayFr = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" }) : "—");
@@ -50,7 +50,7 @@ const v: React.CSSProperties = { fontSize: 14, color: C.t1, lineHeight: 1.5 };
 /** En-tête d'une section : titre, à quoi elle sert, action principale. */
 function Head({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap", margin: "26px 0 6px" }}>
+    <div style={{ display: "flex", alignItems: "flex-end", gap: 16, flexWrap: "wrap", margin: "24px 0 14px" }}>
       <div style={{ flex: "1 1 360px", minWidth: 0 }}>
         <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600, letterSpacing: "-0.02em", color: C.t1 }}>{title}</h2>
         <p style={{ margin: "6px 0 0", fontSize: 13.5, lineHeight: 1.6, color: C.t2, maxWidth: 820 }}>{text}</p>
@@ -69,20 +69,60 @@ function Line({ label, children, onClick }: { label: string; children: React.Rea
       {onClick && <ChevronRight style={{ width: 16, height: 16, color: C.t3, flex: "none" }} />}
     </>
   );
-  const st: React.CSSProperties = { display: "flex", alignItems: "baseline", gap: 16, padding: "13px 4px", borderBottom: `1px solid ${C.bds}`, width: "100%", boxSizing: "border-box" };
+  const st: React.CSSProperties = { display: "flex", alignItems: "baseline", gap: 16, padding: "13px 0", width: "100%", boxSizing: "border-box" };
   return onClick
-    ? <button type="button" onClick={onClick} style={{ all: "unset", cursor: "pointer", ...st }}>{inner}</button>
-    : <div style={st}>{inner}</div>;
+    ? <button type="button" className="rq-line" onClick={onClick} style={{ all: "unset", cursor: "pointer", ...st }}>{inner}</button>
+    : <div className="rq-line" style={st}>{inner}</div>;
 }
 
-const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section style={{ marginTop: 22 }}>
-    <p style={{ margin: "0 0 4px", fontSize: 11.5, letterSpacing: ".1em", textTransform: "uppercase", color: C.t3 }}>{title}</p>
-    <div style={{ borderTop: `1px solid ${C.bds}` }}>{children}</div>
+const Group = ({ title, children, style }: { title: string; children: React.ReactNode; style?: React.CSSProperties }) => (
+  <section className="cc-card" style={style}>
+    <span className="ch-k">{title}</span>
+    <div style={{ marginTop: 6 }}>{children}</div>
   </section>
 );
 
-const Empty = ({ text }: { text: string }) => <p style={{ margin: 0, padding: "16px 4px", fontSize: 13.5, color: C.t3, borderTop: `1px solid ${C.bds}` }}>{text}</p>;
+const Empty = ({ text }: { text: string }) => <p style={{ margin: 0, padding: "12px 0", fontSize: 13.5, color: C.t3 }}>{text}</p>;
+
+const RQ_CSS = `
+.rq-line + .rq-line { border-top: 1px solid ${C.bds} !important; }
+.rq-line:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 2px; border-radius: 8px; }
+.rq-tile { border: none; text-align: left; font: inherit; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-height: 128px; font-family: ${FONT}; color: ${C.t1};
+  transition: transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s; }
+.rq-tile:hover { transform: translateY(-3px); box-shadow: ${C.shadowHeavy}; }
+.rq-tile:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 3px; }
+.dark .rq-hot { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, ${C.coral} 45%, transparent); }
+.rq-meter { height: 6px; border-radius: 99px; background: ${C.l3}; overflow: hidden; margin-top: auto; }
+.rq-meter i { display: block; height: 100%; border-radius: 99px; background: ${C.sage}; }
+.cc-card .cc-tag { white-space: nowrap; flex-shrink: 0; }
+.rq-table > * { margin-top: 0 !important; border-top: none !important; }
+@media (prefers-reduced-motion: reduce) { .rq-tile { transition: none; } }
+`;
+
+function RqSeg({ value, onChange, options }: { value: Sec; onChange: (v: Sec) => void; options: { id: Sec; label: string; count?: number; alert?: boolean }[] }) {
+  return (
+    <div className="cc-seg" role="group" aria-label="Sections Revenu Québec">
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}>
+          {o.label}
+          {o.count ? <span style={{ marginLeft: 6, fontVariantNumeric: "tabular-nums", ...(o.alert ? { color: C.coral, fontWeight: 600 } : { opacity: 0.55 }) }}>{o.count}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Tuile de la vue d'ensemble : un chiffre, une phrase, mène à la section. */
+function Tile({ k: label, big, note, onClick, hot, meter }: { k: string; big: React.ReactNode; note: React.ReactNode; onClick: () => void; hot?: boolean; meter?: number }) {
+  return (
+    <button type="button" className={`cc-card rq-tile${hot ? " rq-hot" : ""}`} onClick={onClick}>
+      <span className="ch-k">{label}</span>
+      <span className="ch-big" style={{ fontSize: 28 }}>{big}</span>
+      <span style={{ fontSize: 13, color: C.t2, lineHeight: 1.5 }}>{note}</span>
+      {meter != null && <span className="rq-meter"><i style={{ width: `${Math.round(Math.max(0, Math.min(1, meter)) * 100)}%` }} /></span>}
+    </button>
+  );
+}
 
 export default function RevenuQuebecView() {
   const [data, setData] = useState<{ people: RqPerson[]; cps: RqCounterparty[]; docs: RqDocument[]; changes: RqChange[] } | null>(null);
@@ -162,14 +202,26 @@ export default function RevenuQuebecView() {
   ];
 
   return (
-    <div style={{ fontFamily: FONT, marginTop: 18 }}>
-      <FilterChips value={sec} onChange={go} options={nav} />
+    <div style={{ fontFamily: FONT, marginTop: 22 }}>
+      <style>{RQ_CSS}</style>
+      <RqSeg value={sec} onChange={go} options={nav} />
       {err && <p style={{ margin: "12px 0 0", fontSize: 13, color: C.t2 }}>{err}</p>}
       {loading && <p style={{ margin: "24px 0", fontSize: 13, color: C.t3 }}>…</p>}
 
       {!loading && sec === "apercu" && (
         <>
-          <Head title="Vue d'ensemble" text="Où en est Ooble face à Revenu Québec et au CANAFE. Chaque ligne mène à la section concernée." />
+          <Head title="Vue d'ensemble" text="Où en est Ooble face à Revenu Québec et au CANAFE. Chaque carte mène à la section concernée." />
+          <div className="cc-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+            <Tile k="Permis ESM" big={pf?.rq_permit_number ? "Délivré" : "En attente"} onClick={() => go("entreprise")}
+              note={pf?.rq_permit_number ? `N° ${pf.rq_permit_number}` : pf?.rq_application_date ? `Demande du ${dayFr(pf.rq_application_date)}` : "Demande à suivre"} />
+            <Tile k="Pièces" big={`${filled} / ${expected}`} onClick={() => go("pieces")} hot={filled < expected} meter={expected ? filled / expected : 0}
+              note={filled < expected ? `${expected - filled} à déposer` : "Dossier complet"} />
+            <Tile k="À déclarer" big={open.length} onClick={() => go("declarer")} hot={open.length > 0}
+              note={open.length ? `La prochaine avant le ${dayFr(open[0].due_on)}` : "Rien en attente"} />
+            <Tile k="Cocontractants" big={(data?.cps ?? []).filter((c) => !c.relation_ended_on).length} onClick={() => go("cocontractants")} hot={toVerify > 0}
+              note={toVerify ? `${toVerify} identité${toVerify > 1 ? "s" : ""} à vérifier` : "Identités vérifiées"} />
+          </div>
+          <div className="cc-cols">
           <Group title="Autorisations">
             <Line label="Permis ESM (Revenu Québec)" onClick={() => go("entreprise")}>
               {pf?.rq_permit_number
@@ -187,10 +239,11 @@ export default function RevenuQuebecView() {
             <Line label="Personnel et dirigeants" onClick={() => go("personnel")}>{(data?.people ?? []).filter((p) => !p.ended_on).length} personne{(data?.people ?? []).filter((p) => !p.ended_on).length > 1 ? "s" : ""}</Line>
             <Line label="Documents transmis" onClick={() => go("documents")}>{(data?.docs ?? []).length} document{(data?.docs ?? []).length > 1 ? "s" : ""}{(data?.docs ?? []).some((d) => !d.file_path) ? " · fichiers à joindre" : ""}</Line>
           </Group>
-          <Group title="Prochaines échéances">
+          </div>
+          <Group title="Prochaines échéances" style={{ marginTop: 14 }}>
             {deadlines.length === 0 ? <Empty text="Aucune échéance." /> : deadlines.map((d) => {
               const left = daysTo(d.when);
-              return <Line key={d.label} label={dayFr(d.when)} onClick={() => go(d.to)}>{d.label}<span style={{ display: "block", ...k }}>{d.note}{left < 0 ? ` · dépassée de ${-left} jours` : left <= 30 ? ` · dans ${left} jours` : ""}</span></Line>;
+              return <Line key={d.label} label={dayFr(d.when)} onClick={() => go(d.to)}>{d.label}<span style={{ display: "block", ...k }}>{d.note}{left < 0 ? <span style={{ color: C.coral }}>{` · dépassée de ${-left} jours`}</span> : left <= 30 ? ` · dans ${left} jours` : ""}</span></Line>;
             })}
           </Group>
         </>
@@ -200,6 +253,7 @@ export default function RevenuQuebecView() {
         <>
           <Head title="L'entreprise" text="La fiche d'Ooble Technologies inc., reprise de ses documents officiels. C'est ce qu'un inspecteur vérifie en premier."
             action={<Button size="sm" onClick={() => setPanel({ kind: "profile" })}>Modifier la fiche</Button>} />
+          <div className="cc-cols" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))", marginTop: 0 }}>
           <Group title="Identité">
             <Line label="Dénomination sociale">{pf?.legal_name ?? "—"}</Line>
             <Line label="Nom commercial">{pf?.trade_name ?? "—"}</Line>
@@ -227,6 +281,7 @@ export default function RevenuQuebecView() {
             <Line label="Agent de conformité (CANAFE)">{pf?.compliance_officer ?? "—"}</Line>
             <Line label="Fournisseur de liquidité">{pf?.liquidity_provider ?? "—"}</Line>
           </Group>
+          </div>
           {pf?.updated_at && <p style={{ ...k, margin: "12px 0 0" }}>Fiche mise à jour le {new Date(pf.updated_at).toLocaleString("fr-CA", { dateStyle: "long", timeStyle: "short" })}.</p>}
         </>
       )}
@@ -234,16 +289,18 @@ export default function RevenuQuebecView() {
       {!loading && sec === "pieces" && (
         <>
           <Head title="Pièces de l'entreprise" text={`Les documents officiels d'Ooble : ${filled} sur ${expected} déposés. Déposer une nouvelle version garde l'ancienne au dossier.`} />
-          <div style={{ borderTop: `1px solid ${C.bds}`, marginTop: 14 }}>
+          <div className="cc-grid">
             {COMPANY_SLOTS.map((s) => {
               const list = latest.get(s.key) ?? [];
               const cur = list[0];
+              const missing = !cur && s.key !== "autre";
               return (
-                <div key={s.key} style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", padding: "14px 4px", borderBottom: `1px solid ${C.bds}` }}>
-                  <div style={{ flex: "1 1 360px", minWidth: 0 }}>
-                    <p style={{ margin: 0, fontSize: 14, color: C.t1 }}>
-                      {s.title} <span style={{ ...k, marginLeft: 6, color: cur ? C.t3 : s.key === "autre" ? C.t3 : C.coral }}>{cur ? "Déposé" : s.key === "autre" ? "" : "À déposer"}</span>
-                    </p>
+                <div key={s.key} className={`cc-card${missing ? " rq-hot" : ""}`} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+                      <p style={{ margin: 0, fontSize: 14.5, fontWeight: 600, color: C.t1, lineHeight: 1.35 }}>{s.title}</p>
+                      {s.key !== "autre" && <span className={`cc-tag${missing ? " crit" : ""}`}>{cur ? "Déposé" : "À déposer"}</span>}
+                    </div>
                     <p style={{ margin: "3px 0 0", fontSize: 12.5, color: C.t3, lineHeight: 1.5 }}>
                       {cur ? `${cur.title}${cur.doc_date ? ` · ${dayFr(cur.doc_date)}` : ""} · déposé le ${dayFr(cur.created_at)}${cur.created_by_name ? ` par ${cur.created_by_name}` : ""}${list.length > 1 ? ` · ${list.length} versions` : ""}` : s.why}
                     </p>
@@ -255,7 +312,7 @@ export default function RevenuQuebecView() {
                       </p>
                     )}
                   </div>
-                  <span style={{ display: "flex", gap: 16 }}>
+                  <span className="cc-foot" style={{ gap: 16, marginTop: 4 }}>
                     {cur && <button type="button" style={link} onClick={() => void openRqFile(cur.file_path).catch((x) => setErr(x.message))}>Voir</button>}
                     <button type="button" style={cur ? quiet : link} onClick={() => setPanel({ kind: "piece", slot: s.key })}>{cur ? "Nouvelle version" : "Déposer"}</button>
                   </span>
@@ -271,8 +328,10 @@ export default function RevenuQuebecView() {
           <Head title="Personnel et dirigeants" text="Nom, adresse du domicile, téléphone et fonctions de chaque dirigeant, administrateur, actionnaire, associé et employé. Une arrivée, un départ ou un changement crée une modification à déclarer."
             action={<Button size="sm" onClick={() => setPanel({ kind: "person", row: { role: "employe", started_on: today() } })} icon={<Plus style={{ width: 14, height: 14 }} />}>Ajouter une personne</Button>} />
           <ShowEnded value={showEnded} onChange={setShowEnded} label="Afficher aussi les personnes parties" />
-          <DataTable rows={people} columns={personCols} rowKey={(p) => p.id} onRowClick={(p) => setPanel({ kind: "person", row: p })}
+          <div className="cc-card rq-table">
+            <DataTable rows={people} columns={personCols} rowKey={(p) => p.id} onRowClick={(p) => setPanel({ kind: "person", row: p })}
             empty={<Empty text="Aucune personne. Ajoutez le répondant, les dirigeants et chaque employé." />} />
+          </div>
         </>
       )}
 
@@ -281,8 +340,10 @@ export default function RevenuQuebecView() {
           <Head title="Cocontractants et sources de liquidités" text="Toute personne ou entreprise avec qui Ooble fait affaire, quel que soit le montant : fournisseur de liquidité, institution financière, prêteurs, prestataires. Leur identité se vérifie comme celle d'un client."
             action={<Button size="sm" onClick={() => setPanel({ kind: "cp", row: { category: "fournisseur_liquidites", kind: "entreprise", liquidity_source: true, relation_started_on: today() } })} icon={<Plus style={{ width: 14, height: 14 }} />}>Ajouter un cocontractant</Button>} />
           <ShowEnded value={showEnded} onChange={setShowEnded} label="Afficher aussi les relations terminées" />
-          <DataTable rows={cps} columns={cpCols} rowKey={(c) => c.id} onRowClick={(c) => setPanel({ kind: "cp", row: c })}
+          <div className="cc-card rq-table">
+            <DataTable rows={cps} columns={cpCols} rowKey={(c) => c.id} onRowClick={(c) => setPanel({ kind: "cp", row: c })}
             empty={<Empty text="Aucun cocontractant." />} />
+          </div>
         </>
       )}
 
@@ -290,7 +351,9 @@ export default function RevenuQuebecView() {
         <>
           <Head title="Documents transmis" text="L'original de chaque document envoyé à Revenu Québec ou au CANAFE : demande de permis, avis de modification, réponses, paiement des droits. Un document sans fichier attend sa copie."
             action={<Button size="sm" onClick={() => setPanel({ kind: "doc" })} icon={<Upload style={{ width: 14, height: 14 }} />}>Ajouter un document</Button>} />
-          <DataTable rows={data?.docs ?? []} columns={docCols} rowKey={(d) => d.id} empty={<Empty text="Aucun document transmis." />} />
+          <div className="cc-card rq-table">
+            <DataTable rows={data?.docs ?? []} columns={docCols} rowKey={(d) => d.id} empty={<Empty text="Aucun document transmis." />} />
+          </div>
         </>
       )}
 
@@ -298,20 +361,23 @@ export default function RevenuQuebecView() {
         <>
           <Head title="Modifications à déclarer" text="Avis écrit à Revenu Québec au plus tard le 15 du mois suivant le changement ; sans délai si le changement peut toucher le permis (accusation, faillite, révocation par un autre organisme)."
             action={<Button size="sm" onClick={() => setPanel({ kind: "change" })} icon={<Plus style={{ width: 14, height: 14 }} />}>Ajouter un changement</Button>} />
-          {open.length === 0 ? <Empty text="Rien à déclarer pour le moment." /> : (
-            <div style={{ borderTop: `1px solid ${C.bds}`, marginTop: 14 }}>
+          {open.length === 0 ? <div className="cc-card"><Empty text="Rien à déclarer pour le moment." /></div> : (
+            <div className="cc-grid cc-wide">
               {open.map((c) => {
                 const left = daysTo(c.due_on);
                 return (
-                  <div key={c.id} style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", padding: "14px 4px", borderBottom: `1px solid ${C.bds}` }}>
-                    <div style={{ flex: "1 1 360px", minWidth: 0 }}>
-                      <p style={{ margin: 0, fontSize: 14, color: C.t1 }}>{c.subject}</p>
+                  <div key={c.id} className="cc-card rq-hot" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+                        <p style={{ margin: 0, fontSize: 14.5, fontWeight: 600, color: C.t1, lineHeight: 1.35 }}>{c.subject}</p>
+                        <span className={`cc-tag${c.affects_validity || left < 0 ? " crit" : ""}`}>{c.affects_validity ? "Sans délai" : left < 0 ? "En retard" : `J−${left}`}</span>
+                      </div>
                       <p style={{ margin: "3px 0 0", fontSize: 12.5, color: C.t3 }}>
                         {c.detail ? `${c.detail} · ` : ""}survenu le {dayFr(c.happened_on)} · {c.affects_validity ? "à déclarer sans délai" : `avant le ${dayFr(c.due_on)}`}
                         {left < 0 ? <span style={{ color: C.coral }}>{` · en retard de ${-left} jour${-left > 1 ? "s" : ""}`}</span> : left <= 5 ? ` · dans ${left} jour${left > 1 ? "s" : ""}` : ""}
                       </p>
                     </div>
-                    <span style={{ display: "flex", gap: 16 }}>
+                    <span className="cc-foot" style={{ gap: 16, marginTop: 4 }}>
                       <button type="button" style={link} onClick={() => setPanel({ kind: "doc", changeId: c.id })}>Marquer déclarée</button>
                       <button type="button" style={quiet} onClick={() => setPanel({ kind: "close", change: c })}>Sans objet</button>
                     </span>
@@ -321,7 +387,7 @@ export default function RevenuQuebecView() {
             </div>
           )}
           {history.length > 0 && (
-            <Group title="Déjà traitées">
+            <Group title="Déjà traitées" style={{ marginTop: 14 }}>
               {history.map((c) => (
                 <Line key={c.id} label={dayFr(c.happened_on)}>
                   {c.subject}

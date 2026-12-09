@@ -12,7 +12,7 @@ import {
   addBusinessDays, daysUntil, declarationDeadlineText,
   DOT_INDICATORS, ID_TYPES, PROVINCES,
   initialDeclarationForm,
-  type ComplianceAlert, type AlertType, type AlertStatus,
+  type ComplianceAlert, type AlertType,
   type ComplianceDeclaration, type DeclarationType, type DeclarationStatus,
   type ChecklistItem, type DeclarationFormData, type RecordCategoryId,
 } from "@/lib/compliance";
@@ -26,13 +26,13 @@ import { logAdminAction } from "@/lib/audit";
 import { fetchKycIdentity } from "@/lib/adminKyc";
 import { C, FONT } from "./adminTheme";
 import { Button, Field, Group, Notice, SidePanel, TextArea, TextInput, Workspace, fieldInput } from "./ui";
-import { ComplianceHero } from "./heroes";
+import { ComplianceHero, Hero, ProgramMatrix } from "./heroes";
 import ComplianceAlertView from "./ComplianceAlertView";
 import RevenuQuebecView from "./RevenuQuebecView";
 import ExcelFeeds from "./ExcelFeeds";
 import {
-  DataTable, EmptyState, FilterChips, KeyValues, Pill, Section, Tabs, Toolbar, TwoLine,
-  type Column, type Tone,
+  FilterChips, KeyValues, Pill, Section, Tabs,
+  type Tone,
 } from "./layout";
 import { coinNow, openAssets } from "@/lib/assets";
 import { getAppSettingsNow } from "@/lib/settings";
@@ -49,7 +49,6 @@ const chipAssets = (cur?: string) => [...new Set([...openAssets(getAppSettingsNo
 
 // ──────────────── Libellés et tons ────────────────
 
-const ALERT_TONE: Record<AlertStatus, Tone> = { nouveau: "warn", en_cours: "info", declare: "neutral", classe: "neutral" };
 const DECL_TONE: Record<DeclarationStatus, Tone> = { brouillon: "warn", soumise: "info", acceptee: "ok", rejetee: "danger" };
 
 /** Type d'alerte ou de déclaration, en texte : corail quand il signale un soupçon. */
@@ -549,57 +548,80 @@ function SignalerPanel({ orders, onSubmit, onClose, busy }: {
 
 // ──────────────── Onglet Alertes ────────────────
 
-function AlertesView({ alerts, onOpen, onScan, onSignaler, busy, selectedId }: {
-  alerts: ComplianceAlert[]; onOpen: (a: ComplianceAlert) => void; onScan: () => void; onSignaler: () => void; busy?: boolean; selectedId?: string | null;
+/** Initiales sur fond teinté (même rendu que le Desk OTC). */
+const hueOf = (n: string) => [...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+function Initials({ name, size = 36 }: { name: string; size?: number }) {
+  const t = name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
+  return <span className="cc-av" style={{ width: size, height: size, fontSize: size * 0.36, ["--h" as string]: hueOf(name) }}>{t}</span>;
+}
+
+/** Choix segmenté (Actives / Les miennes / Traitées…). */
+function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { id: T; label: string; count?: number }[] }) {
+  return (
+    <div className="cc-seg" role="group">
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}>
+          {o.label}{o.count ? <span style={{ marginLeft: 6, opacity: 0.55, fontVariantNumeric: "tabular-nums" }}>{o.count}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function AlertesView({ alerts, onOpen, selectedId }: {
+  alerts: ComplianceAlert[]; onOpen: (a: ComplianceAlert) => void; selectedId?: string | null;
 }) {
   const [filter, setFilter] = useState<"actives" | "miennes" | "traitees">("actives");
   const actives = alerts.filter(isOpen);
   const miennes = actives.filter((a) => a.mine);
   const traitees = alerts.filter((a) => !isOpen(a));
-  const list = filter === "actives" ? actives : filter === "miennes" ? miennes : traitees;
-
-  const columns: Column<ComplianceAlert>[] = [
-    { key: "client", header: "Client", sort: (a) => a.clientName, render: (a) => <TwoLine primary={a.clientName} secondary={`${a.ref}${a.source === "manuel" ? " · signalée par l'équipe" : ""}`} /> },
-    { key: "type", header: "Type", render: (a) => <TypePill type={a.type} /> },
-    { key: "reason", header: "Motif", hideBelow: 1180, render: (a) => <span style={{ color: C.t3, display: "block", maxWidth: 380, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.reason}</span> },
-    { key: "amount", header: "Montant", align: "right", sort: (a) => a.amount, render: (a) => `${nfCad.format(a.amount)} $` },
-    { key: "due", header: "Échéance", hideBelow: 900, sort: (a) => a.dueDate ?? "9999", render: (a) => {
-      const d = isOpen(a) ? alertDue(a) : null;
-      return d ? <span style={{ color: d.urgent ? C.dangerText : C.t2, whiteSpace: "nowrap" }}>{d.text}</span> : <span style={{ color: C.t3 }}>{a.closedAt ? `close le ${a.closedAt}` : ""}</span>;
-    } },
-    { key: "status", header: "Suivi", render: (a) => (isOpen(a) && a.assignedTo
-      ? <span style={{ fontSize: 13, color: C.t2, whiteSpace: "nowrap" }}>{a.mine ? "Vous" : a.assignedTo.split(/[\s@]/)[0]}</span>
-      : <Pill tone={ALERT_TONE[a.status]}>{ALERT_STATUS_META[a.status].label}</Pill>) },
-  ];
+  const list = (filter === "actives" ? actives : filter === "miennes" ? miennes : traitees)
+    .slice().sort((x, y) => (x.dueDate ?? "9999").localeCompare(y.dueDate ?? "9999"));
 
   return (
     <>
-      <Toolbar right={<>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onScan} icon={<RefreshCw style={{ width: 14, height: 14, animation: busy ? "spin 1s linear infinite" : undefined }} />}>Analyser maintenant</Button>
-        <Button size="sm" onClick={onSignaler} icon={<Flag style={{ width: 14, height: 14 }} />}>Signaler un client</Button>
-      </>}>
-        <FilterChips value={filter} onChange={setFilter} options={[
-          { id: "actives", label: "Actives", count: actives.length, alert: true },
+      <div className="cc-bar">
+        <Seg value={filter} onChange={setFilter} options={[
+          { id: "actives", label: "Actives", count: actives.length },
           { id: "miennes", label: "Les miennes", count: miennes.length },
           { id: "traitees", label: "Traitées", count: traitees.length },
         ]} />
-      </Toolbar>
-      <DataTable
-        rows={list}
-        columns={columns}
-        rowKey={(a) => a.id}
-        onRowClick={onOpen}
-        selectedKey={selectedId}
-        initialSort={{ key: "due", dir: "asc" }}
-        empty={<EmptyState icon={Shield} title={filter === "actives" ? "Aucune alerte active" : "Aucune alerte traitée"}
-          text={filter === "actives" ? "Les opérations sont analysées toutes les 10 minutes : seuil DOIMV, règle des 24 heures, montants juste sous le seuil, fractionnement et paiements de tiers." : undefined} />}
-        mobile={(a) => (
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ flex: 1, minWidth: 0 }}><TwoLine primary={a.clientName} secondary={`${ALERT_TYPE_META[a.type].label} · ${nfCad.format(a.amount)} $`} /></div>
-            <Pill tone={ALERT_TONE[a.status]}>{ALERT_STATUS_META[a.status].label}</Pill>
-          </div>
-        )}
-      />
+        <span style={{ marginLeft: "auto", fontSize: 12.5, color: C.t3 }}>Triées par échéance</span>
+      </div>
+      {list.length === 0 ? (
+        <div className="cc-card" style={{ padding: "36px 24px", textAlign: "center" }}>
+          <Shield style={{ width: 22, height: 22, color: C.t3 }} />
+          <p style={{ margin: "10px 0 0", fontSize: 15, fontWeight: 500 }}>{filter === "traitees" ? "Aucune alerte traitée" : "Aucune alerte active"}</p>
+          {filter !== "traitees" && <p style={{ margin: "4px auto 0", fontSize: 13, color: C.t3, maxWidth: 520 }}>Les opérations sont analysées toutes les 10 minutes : seuil DOIMV, règle des 24 heures, montants juste sous le seuil, fractionnement et paiements de tiers.</p>}
+        </div>
+      ) : (
+        <div className="cc-grid">
+          {list.map((a) => {
+            const meta = ALERT_TYPE_META[a.type];
+            const due = isOpen(a) ? alertDue(a) : null;
+            const hot = isOpen(a) && (!!due?.urgent || a.status === "nouveau");
+            return (
+              <button key={a.id} type="button" className={`ch-tile cc-item${hot ? " hot" : ""}${selectedId === a.id ? " on" : ""}`} onClick={() => onOpen(a)}>
+                <span style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
+                  <Initials name={a.clientName} />
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.clientName}</span>
+                    <span style={{ display: "block", fontSize: 12, color: C.t3 }}>{a.ref}{a.source === "manuel" ? " · signalée par l'équipe" : ""}</span>
+                  </span>
+                  <span style={{ fontSize: 16, fontWeight: 600, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{nfCad.format(a.amount)} $</span>
+                </span>
+                <span className={`cc-tag${meta.critical ? " crit" : ""}`} style={{ marginTop: 16 }}>{meta.label}</span>
+                <span className="cc-clamp" style={{ marginTop: 10, fontSize: 13.5, lineHeight: 1.5, color: C.t2 }}>{a.reason}</span>
+                <span className="cc-foot">
+                  <span style={{ width: 7, height: 7, borderRadius: 9, marginRight: 8, background: hot ? C.coral : isOpen(a) ? C.t3 : C.brand }} />
+                  <span style={{ color: hot ? C.coral : C.t2 }}>{isOpen(a) ? (due ? `Échéance ${due.text}` : ALERT_STATUS_META[a.status].label) : `${ALERT_STATUS_META[a.status].label}${a.closedAt ? ` · ${a.closedAt}` : ""}`}</span>
+                  <span style={{ marginLeft: "auto", fontSize: 12, color: C.t3 }}>{isOpen(a) && a.assignedTo ? (a.mine ? "Vous" : a.assignedTo.split(/[\s@]/)[0]) : ""}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }
@@ -612,44 +634,59 @@ function DeclarationsView({ declarations, onOpen, selectedId }: { declarations: 
   const terminees = declarations.filter((d) => d.status === "acceptee" || d.status === "rejetee");
   const list = filter === "en_cours" ? enCours : terminees;
 
-  const columns: Column<ComplianceDeclaration>[] = [
-    { key: "ref", header: "Déclaration", sort: (d) => d.ref, render: (d) => <TwoLine primary={d.ref} secondary={d.clientName} /> },
-    { key: "type", header: "Type", render: (d) => <TypePill type={d.type} /> },
-    { key: "amount", header: "Montant", align: "right", sort: (d) => d.amount, render: (d) => `${nfCad.format(d.amount)} $` },
-    { key: "due", header: "Échéance", hideBelow: 900, render: (d) => {
-      const days = d.dueDate ? daysUntil(d.dueDate) : null;
-      const urgent = d.status === "brouillon" && (d.type !== "doimv" || (days !== null && days <= 2));
-      return <span style={{ color: urgent ? C.dangerText : C.t2 }}>{d.status === "brouillon" ? dueText(d.type, d.dueDate) : d.submittedAt ? `Soumise le ${d.submittedAt}` : "N/D"}</span>;
-    } },
-    { key: "canafe", header: "Réf. CANAFE", hideBelow: 1100, render: (d) => <span style={{ color: C.t3, fontFamily: "ui-monospace, Menlo, monospace", fontSize: 12.5 }}>{d.canafRef ?? ""}</span> },
-    { key: "status", header: "Statut", render: (d) => <Pill tone={DECL_TONE[d.status]}>{DECL_STATUS_META[d.status].label}</Pill> },
-  ];
-
   return (
     <>
-      <Toolbar>
-        <FilterChips value={filter} onChange={setFilter} options={[
+      <div className="cc-bar">
+        <Seg value={filter} onChange={setFilter} options={[
           { id: "en_cours", label: "En cours", count: enCours.length },
           { id: "terminees", label: "Terminées", count: terminees.length },
         ]} />
-      </Toolbar>
-      <DataTable
-        rows={list}
-        columns={columns}
-        rowKey={(d) => d.id}
-        onRowClick={(d) => onOpen(d.id)}
-        selectedKey={selectedId}
-        empty={<EmptyState icon={FileText} title="Aucune déclaration ici" />}
-        mobile={(d) => (
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ flex: 1, minWidth: 0 }}><TwoLine primary={`${d.ref} · ${DECL_TYPE_META[d.type].label}`} secondary={`${d.clientName} · ${nfCad.format(d.amount)} $`} /></div>
-            <Pill tone={DECL_TONE[d.status]}>{DECL_STATUS_META[d.status].label}</Pill>
-          </div>
-        )}
-      />
-      <p style={{ margin: "14px 0 0", fontSize: 12.5, color: C.t3 }}>
-        DOIMV : {DOIMV_DEADLINE_BUSINESS_DAYS} jours ouvrables après la réception · DOT : dès que possible · DBT : immédiatement · Conservation : {RECORD_RETENTION_YEARS} ans.
-      </p>
+        <span style={{ marginLeft: "auto", fontSize: 12.5, color: C.t3 }}>DOIMV : {DOIMV_DEADLINE_BUSINESS_DAYS} jours ouvrables · DOT : dès que possible · DBT : immédiatement</span>
+      </div>
+      {list.length === 0 ? (
+        <div className="cc-card" style={{ padding: "36px 24px", textAlign: "center" }}>
+          <FileText style={{ width: 22, height: 22, color: C.t3 }} />
+          <p style={{ margin: "10px 0 0", fontSize: 15, fontWeight: 500 }}>Aucune déclaration ici</p>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: C.t3 }}>Une déclaration se prépare depuis une alerte (« Déclarer au CANAFE »).</p>
+        </div>
+      ) : (
+        <div className="cc-grid">
+          {list.map((d) => {
+            const days = d.dueDate ? daysUntil(d.dueDate) : null;
+            const draft = d.status === "brouillon";
+            const urgent = draft && (d.type !== "doimv" || (days !== null && days <= 2));
+            // DOIMV : 5 jours ouvrables, soit environ 7 jours de calendrier.
+            const left = draft && d.type === "doimv" && days !== null ? Math.max(0, Math.min(1, days / 7)) : null;
+            return (
+              <button key={d.id} type="button" className={`ch-tile cc-item${urgent ? " hot" : ""}${selectedId === d.id ? " on" : ""}`} onClick={() => onOpen(d.id)}>
+                <span style={{ display: "flex", alignItems: "center", gap: 12, width: "100%" }}>
+                  <span className="cc-badge">{DECL_TYPE_META[d.type].label}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 14.5, fontWeight: 500 }}>{d.ref}</span>
+                    <span style={{ display: "block", fontSize: 12, color: C.t3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.clientName}</span>
+                  </span>
+                  <span style={{ fontSize: 16, fontWeight: 600, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{nfCad.format(d.amount)} $</span>
+                </span>
+                {left !== null && (
+                  <span style={{ display: "block", width: "100%", marginTop: 18 }}>
+                    <span style={{ display: "block", height: 6, borderRadius: 9, background: C.l3, overflow: "hidden" }}>
+                      <span style={{ display: "block", width: `${(1 - left) * 100}%`, height: "100%", borderRadius: 9, background: urgent ? C.coral : "#ffc94d" }} />
+                    </span>
+                    <span style={{ display: "block", marginTop: 6, fontSize: 12, color: urgent ? C.coral : C.t3 }}>{days! < 0 ? "Délai dépassé" : days === 0 ? "À soumettre aujourd'hui" : `Encore ${days} j pour la soumettre`}</span>
+                  </span>
+                )}
+                {d.canafRef && <span style={{ marginTop: 14, fontSize: 12, color: C.t3 }}>Réf. CANAFE <span style={{ fontFamily: "ui-monospace, Menlo, monospace", color: C.t2 }}>{d.canafRef}</span></span>}
+                <span className="cc-foot">
+                  <span style={{ width: 7, height: 7, borderRadius: 9, marginRight: 8, background: d.status === "acceptee" ? C.brand : d.status === "rejetee" || urgent ? C.coral : C.t3 }} />
+                  <span style={{ color: urgent ? C.coral : C.t2 }}>{DECL_STATUS_META[d.status].label}</span>
+                  <span style={{ marginLeft: "auto", fontSize: 12, color: C.t3 }}>{draft ? dueText(d.type, d.dueDate) : d.submittedAt ? `Soumise le ${d.submittedAt}` : ""}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <p style={{ margin: "16px 0 0", fontSize: 12.5, color: C.t3 }}>Conservation : {RECORD_RETENTION_YEARS} ans. Une déclaration soumise ne se supprime pas.</p>
     </>
   );
 }
@@ -722,17 +759,9 @@ function RegistreView({ stats, onExport, busyKind }: {
 
   return (
     <>
-      {/* Le registre en une phrase : chiffres en couleur, pas de cases. */}
-      <p style={{ margin: "22px 0 0", fontSize: "clamp(18px, 1.8vw, 22px)", lineHeight: 1.4, letterSpacing: "-0.02em", color: C.t2, maxWidth: 860 }}>
-        <b style={{ color: C.coral, fontWeight: 600 }}>{stats?.operations ?? "…"}</b> opérations payées au registre et{" "}
-        <b style={{ color: C.sun, fontWeight: 600 }}>{stats?.journal ?? "…"}</b> actions de l'équipe au journal, conservées{" "}
-        <b style={{ color: C.t1, fontWeight: 600 }}>{RECORD_RETENTION_YEARS} ans</b> (Revenu Québec ; CANAFE : 5 ans).{" "}
-        <span style={{ color: C.t3 }}>{oldest ? `La plus ancienne date de ${monthFr(oldest)}${purge ? `, conservée jusqu'en ${monthFr(purge)}` : ""}.` : ""}</span>
-      </p>
-
-      <Toolbar style={{ marginTop: 24 }}>
-        <span style={{ fontSize: 12.5, color: C.t3, marginRight: 4 }}>Période exportée</span>
-        <FilterChips value={period} onChange={setPeriod} options={PERIODS} />
+      <div className="cc-bar">
+        <span style={{ fontSize: 12.5, color: C.t3 }}>Période exportée</span>
+        <Seg value={period} onChange={setPeriod} options={PERIODS} />
         {period === "dates" && (
           <span style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 12.5, color: C.t3 }}>
             <input type="date" aria-label="Du" value={from} onChange={(e) => setFrom(e.target.value)} className="ui-input" style={dateInput} />
@@ -740,49 +769,49 @@ function RegistreView({ stats, onExport, busyKind }: {
             <input type="date" aria-label="Au" value={to} onChange={(e) => setTo(e.target.value)} className="ui-input" style={dateInput} />
           </span>
         )}
-      </Toolbar>
+      </div>
 
       {/* Le dossier de contrôle : ce qu'on remet en premier à un vérificateur. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", padding: "18px 4px", borderTop: `1px solid ${C.bds}` }}>
+      <div className="cc-card" style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
+        <span className="cc-badge" style={{ width: 52, height: 52 }}><Download style={{ width: 20, height: 20 }} /></span>
         <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-          <p style={{ margin: 0, fontSize: 14.5, color: C.t1, fontWeight: 600 }}>Dossier de contrôle (Excel)</p>
-          <p style={{ margin: "3px 0 0", fontSize: 12.5, lineHeight: 1.55, color: C.t3 }}>
+          <p style={{ margin: 0, fontSize: 16, fontWeight: 600, letterSpacing: "-0.01em" }}>Dossier de contrôle (Excel)</p>
+          <p style={{ margin: "4px 0 0", fontSize: 12.5, lineHeight: 1.55, color: C.t3, maxWidth: 760 }}>
             Un seul classeur pour la période choisie : opérations, clients, entreprises, Interac, envois, opérations de 10 000 $ et plus,
-            alertes, déclarations, journal de l'équipe et comptabilité. Le premier onglet explique chaque onglet. À remettre à Revenu Québec,
-            au CANAFE ou au comptable. Contient des renseignements personnels : à transmettre par un canal sûr.
+            alertes, déclarations, journal de l'équipe et comptabilité. À remettre à Revenu Québec, au CANAFE ou au comptable, par un canal sûr.
           </p>
           {ctlMsg && <p style={{ margin: "6px 0 0", fontSize: 12.5, color: C.t2 }}>{ctlMsg}</p>}
         </div>
-        <Button size="sm" variant="primary" disabled={ctlBusy} onClick={() => void exportControl()} icon={<Download style={{ width: 14, height: 14 }} />}>
+        <Button variant="primary" disabled={ctlBusy} onClick={() => void exportControl()} icon={<Download style={{ width: 14, height: 14 }} />}>
           {ctlBusy ? "Préparation…" : "Télécharger le classeur"}
         </Button>
       </div>
 
-      <ExcelFeeds />
+      <div className="cc-card cc-ex" style={{ marginTop: 14 }}><ExcelFeeds /></div>
 
-      <p style={{ margin: "34px 0 0", fontSize: 14.5, color: C.t1, fontWeight: 600 }}>Chaque registre séparément</p>
-      <div style={{ borderTop: `1px solid ${C.bds}`, marginTop: 12 }}>
+      <div style={{ display: "flex", alignItems: "baseline", margin: "28px 0 12px" }}>
+        <span style={{ fontSize: 18, fontWeight: 600, letterSpacing: "-0.02em" }}>Chaque registre séparément</span>
+        <span style={{ marginLeft: 12, fontSize: 12.5, color: C.t3 }}>{oldest ? `Plus ancienne entrée : ${monthFr(oldest)}${purge ? ` · gardée jusqu'en ${monthFr(purge)}` : ""}` : ""}</span>
+      </div>
+      <div className="cc-grid">
         {RECORD_CATEGORIES.map((cat) => (
-          <div key={cat.id} style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", padding: "14px 4px", borderBottom: `1px solid ${C.bds}` }}>
-            <div style={{ flex: "1 1 280px", minWidth: 0 }}>
-              <p style={{ margin: 0, fontSize: 13.5, color: C.t1 }}>
-                {cat.label} <span style={{ marginLeft: 6, color: C.t3, fontVariantNumeric: "tabular-nums" }}>{count(cat.id)}</span>
-              </p>
-              <p style={{ margin: "3px 0 0", fontSize: 12.5, lineHeight: 1.5, color: C.t3 }}>{cat.description}{detail(cat.id) ? ` · ${detail(cat.id)}` : ""}</p>
-            </div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <div key={cat.id} className="cc-card" style={{ display: "flex", flexDirection: "column" }}>
+            <span className="ch-k">{cat.label}</span>
+            <span className="ch-big" style={{ marginTop: 10 }}>{count(cat.id)}</span>
+            <span style={{ fontSize: 12.5, lineHeight: 1.5, color: C.t3, marginTop: 4 }}>{cat.description}{detail(cat.id) ? ` · ${detail(cat.id)}` : ""}</span>
+            <span style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: "auto", paddingTop: 16 }}>
               <Button size="sm" disabled={busyKind !== null} onClick={() => { const [f, t] = range(); onExport(cat.id, f, t, "pdf"); }}
                 icon={<Download style={{ width: 14, height: 14 }} />}>{busyKind === cat.id ? "Export…" : "Registre PDF"}</Button>
               <Button size="sm" variant="ghost" disabled={busyKind !== null} title="Une fiche complète par entrée, document à part"
-                onClick={() => { const [f, t] = range(); onExport(cat.id, f, t, "detail"); }}>Détail des entrées</Button>
+                onClick={() => { const [f, t] = range(); onExport(cat.id, f, t, "detail"); }}>Détail</Button>
               <Button size="sm" variant="ghost" disabled={busyKind !== null} onClick={() => { const [f, t] = range(); onExport(cat.id, f, t, "csv"); }}>CSV</Button>
-            </div>
+            </span>
           </div>
         ))}
       </div>
-      <p style={{ margin: "14px 0 0", fontSize: 12.5, lineHeight: 1.6, color: C.t3, maxWidth: 760 }}>
-        Les données restent en base {RECORD_RETENTION_YEARS} ans au minimum : une commande payée, une alerte ou une déclaration ne peut pas être supprimée.
-        Les photos des pièces d'identité et les documents des entreprises sont gardés dans la plateforme, avec la fiche du client.
+      <p style={{ margin: "16px 0 0", fontSize: 12.5, lineHeight: 1.6, color: C.t3, maxWidth: 760 }}>
+        Les données restent en base {RECORD_RETENTION_YEARS} ans au minimum (Revenu Québec ; CANAFE : 5 ans) : une commande payée, une alerte ou une déclaration ne peut pas être supprimée.
+        Les photos des pièces d'identité et les documents des entreprises sont gardés avec la fiche du client.
       </p>
     </>
   );
@@ -801,61 +830,70 @@ function ProgrammeView({ checklist, onToggle, onEvidence, busy }: {
 
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: 16, margin: "20px 0 4px" }}>
-        <span style={{ fontSize: 13.5, color: C.t1, fontVariantNumeric: "tabular-nums" }}>{pct} %</span>
-        <div style={{ flex: 1, height: 4, borderRadius: 99, background: C.hover3, overflow: "hidden", maxWidth: 520 }}>
-          <div style={{ width: `${pct}%`, height: "100%", background: C.t1, transition: "width .3s" }} />
+      <div className="cc-card" style={{ display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap", marginTop: 22 }}>
+        <span className="ch-big" style={{ fontSize: 40 }}>{pct} %</span>
+        <div style={{ flex: "1 1 280px" }}>
+          <div style={{ height: 10, borderRadius: 99, background: C.l3, overflow: "hidden" }}>
+            <div style={{ width: `${pct}%`, height: "100%", borderRadius: 99, background: C.brand, transition: "width .3s" }} />
+          </div>
+          <div style={{ marginTop: 8, fontSize: 12.5, color: C.t3 }}>{done} points prouvés sur {total} · examen indépendant au moins tous les deux ans (LRPCFAT / RRPCFAT)</div>
         </div>
-        <span style={{ fontSize: 12.5, color: C.t3 }}>{done} sur {total} points</span>
       </div>
 
-      {CHECKLIST_CATEGORIES.map((category) => {
-        const items = checklist.filter((c) => c.category === category);
-        if (!items.length) return null;
-        return (
-          <Section key={category} title={category} actions={<span style={{ fontSize: 12.5, color: C.t3 }}>{items.filter((i) => i.done).length} / {items.length}</span>} style={{ marginTop: 28 }}>
-            <div style={{ borderTop: `1px solid ${C.bds}` }}>
-              {items.map((item) => (
-                <div key={item.id} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "14px 4px", borderBottom: `1px solid ${C.bds}` }}>
-                  <button type="button" role="checkbox" aria-checked={item.done} aria-label={item.done ? "Décocher" : "Cocher"} disabled={busy} onClick={() => onToggle(item.id)} className="ui-btn"
-                    style={{
-                      width: 18, height: 18, marginTop: 1, borderRadius: 5, flexShrink: 0, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0,
-                      background: item.done ? C.t1 : "transparent", border: item.done ? "none" : `1.5px solid ${C.bd}`, color: C.bg,
-                    }}>{item.done && <Check style={{ width: 12, height: 12 }} strokeWidth={3} />}</button>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ margin: 0, fontSize: 13.5, color: item.done ? C.t3 : C.t1 }}>{item.label}</p>
-                    <p style={{ margin: "3px 0 0", fontSize: 12.5, lineHeight: 1.55, color: C.t3 }}>{item.description}</p>
-                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, marginTop: 6, fontSize: 12, color: C.t3 }}>
-                      {item.frequency && <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Clock style={{ width: 12, height: 12 }} /> {item.frequency}</span>}
-                      {item.dueDate && <span style={{ color: !item.done && daysUntil(item.dueDate) <= 60 ? C.warnText : C.t3 }}>Échéance : {item.dueDate}</span>}
-                      {item.done && item.doneAt && <span>Fait le {item.doneAt}</span>}
-                      {editing !== item.id && (
-                        <button type="button" onClick={() => { setEditing(item.id); setDraft(item.evidence ?? ""); }}
-                          style={{ all: "unset", cursor: "pointer", color: C.t2, textDecoration: "underline", textUnderlineOffset: 3 }}>
-                          {item.evidence ? "Modifier la preuve" : "Ajouter une preuve"}
-                        </button>
+      <div className="cc-grid cc-wide" style={{ marginTop: 14 }}>
+        {CHECKLIST_CATEGORIES.map((category) => {
+          const items = checklist.filter((c) => c.category === category);
+          if (!items.length) return null;
+          const d = items.filter((i) => i.done).length;
+          return (
+            <section key={category} className="cc-card">
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <HomeRing value={d / items.length} color={C.brand} size={40} />
+                <span style={{ flex: 1, fontSize: 15.5, fontWeight: 600, letterSpacing: "-0.01em" }}>{category}</span>
+                <span style={{ fontSize: 13, color: d === items.length ? C.brand : C.t3, fontVariantNumeric: "tabular-nums" }}>{d} / {items.length}</span>
+              </div>
+              <div style={{ marginTop: 10 }}>
+                {items.map((item) => (
+                  <div key={item.id} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "12px 0", borderTop: `1px solid ${C.bds}` }}>
+                    <button type="button" role="checkbox" aria-checked={item.done} aria-label={item.done ? "Décocher" : "Cocher"} disabled={busy} onClick={() => onToggle(item.id)} className="ui-btn"
+                      style={{
+                        width: 20, height: 20, marginTop: 1, borderRadius: 6, flexShrink: 0, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0,
+                        background: item.done ? C.brand : "transparent", border: item.done ? "none" : `1.5px solid ${C.bd}`, color: "#fff",
+                      }}>{item.done && <Check style={{ width: 12, height: 12 }} strokeWidth={3} />}</button>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ margin: 0, fontSize: 13.5, color: item.done ? C.t3 : C.t1, fontWeight: 500 }}>{item.label}</p>
+                      <p style={{ margin: "3px 0 0", fontSize: 12.5, lineHeight: 1.55, color: C.t3 }}>{item.description}</p>
+                      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, marginTop: 6, fontSize: 12, color: C.t3 }}>
+                        {item.frequency && <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Clock style={{ width: 12, height: 12 }} /> {item.frequency}</span>}
+                        {item.dueDate && <span style={{ color: !item.done && daysUntil(item.dueDate) <= 60 ? C.coral : C.t3 }}>Échéance : {item.dueDate}</span>}
+                        {item.done && item.doneAt && <span>Fait le {item.doneAt}</span>}
+                        {editing !== item.id && (
+                          <button type="button" onClick={() => { setEditing(item.id); setDraft(item.evidence ?? ""); }}
+                            style={{ all: "unset", cursor: "pointer", color: C.t2, textDecoration: "underline", textUnderlineOffset: 3 }}>
+                            {item.evidence ? "Modifier la preuve" : "Ajouter une preuve"}
+                          </button>
+                        )}
+                      </div>
+                      {item.evidence && editing !== item.id && (
+                        <p style={{ margin: "8px 0 0", padding: "8px 12px", borderRadius: 10, background: C.l2, fontSize: 12.5, lineHeight: 1.55, color: C.t2, whiteSpace: "pre-wrap" }}>{item.evidence}</p>
+                      )}
+                      {editing === item.id && (
+                        <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+                          <TextArea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} placeholder="Document, date, lien vers le fichier…" autoFocus />
+                          <div style={{ display: "flex", gap: 6 }}>
+                            <Button size="sm" variant="primary" disabled={busy} onClick={() => { onEvidence(item.id, draft); setEditing(null); }}>Enregistrer</Button>
+                            <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Annuler</Button>
+                          </div>
+                        </div>
                       )}
                     </div>
-                    {item.evidence && editing !== item.id && (
-                      <p style={{ margin: "8px 0 0", padding: "8px 10px", borderRadius: 8, background: C.hover2, fontSize: 12.5, lineHeight: 1.55, color: C.t2, whiteSpace: "pre-wrap" }}>{item.evidence}</p>
-                    )}
-                    {editing === item.id && (
-                      <div style={{ display: "grid", gap: 8, marginTop: 10, maxWidth: 620 }}>
-                        <TextArea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} placeholder="Document, date, lien vers le fichier…" autoFocus />
-                        <div style={{ display: "flex", gap: 6 }}>
-                          <Button size="sm" variant="primary" disabled={busy} onClick={() => { onEvidence(item.id, draft); setEditing(null); }}>Enregistrer</Button>
-                          <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>Annuler</Button>
-                        </div>
-                      </div>
-                    )}
                   </div>
-                </div>
-              ))}
-            </div>
-          </Section>
-        );
-      })}
-      <p style={{ margin: "18px 0 0", fontSize: 12.5, color: C.t3 }}>Examen indépendant requis au moins tous les deux ans (LRPCFAT / RRPCFAT).</p>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
     </>
   );
 }
@@ -909,47 +947,100 @@ function Watch({ lists }: { lists: SanctionListStatus[] | null }) {
   );
 }
 
+/** Les 4 prochains mois : une frise avec un point par échéance (la plus proche en corail). */
+function TodoTimeline({ todos }: { todos: Todo[] }) {
+  const span = 120;
+  const items = todos.filter((t) => t.date && daysUntil(t.date) <= span).slice(0, 8);
+  const now = new Date();
+  const months = Array.from({ length: 5 }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1));
+  const pos = (d: number) => Math.max(0, Math.min(1, d / span));
+  const monthPos = (m: Date) => pos((m.getTime() - now.getTime()) / 86400000);
+  return (
+    <div className="cc-card">
+      <div style={{ display: "flex", alignItems: "center" }}>
+        <span className="ch-k">Les 4 prochains mois</span>
+        <span style={{ marginLeft: "auto", fontSize: 12, color: C.t3 }}>{items.length} échéance{items.length > 1 ? "s" : ""}</span>
+      </div>
+      <div style={{ position: "relative", height: 132, marginTop: 10 }}>
+        <div style={{ position: "absolute", left: 0, right: 0, top: 64, height: 2, background: C.l3 }} />
+        {months.map((m, i) => {
+          const x = monthPos(m);
+          if (i > 0 && x >= 1) return null;
+          return (
+            <span key={i} style={{ position: "absolute", left: `${i === 0 ? 0 : x * 100}%`, top: 76, fontSize: 11.5, color: C.t3, textTransform: "capitalize" }}>
+              {i === 0 ? "Aujourd'hui" : m.toLocaleDateString("fr-CA", { month: "short" }).replace(".", "")}
+            </span>
+          );
+        })}
+        {items.map((t, i) => {
+          const d = daysUntil(t.date!);
+          const x = pos(Math.max(0, d));
+          const right = x > 0.7;
+          const up = i % 2 === 0;
+          const col = d < 0 ? C.coral : d <= 7 ? "#ffc94d" : C.t3;
+          return (
+            <button key={t.key} type="button" onClick={t.onClick} title={t.title}
+              style={{ all: "unset", cursor: "pointer", position: "absolute", left: `${x * 100}%`, top: 0, height: "100%" }}>
+              <span style={{ position: "absolute", left: -7, top: 58, width: 14, height: 14, borderRadius: 99, background: col, boxShadow: `0 0 0 4px ${C.l1}` }} />
+              <span style={{ position: "absolute", top: up ? 6 : 96, ...(right ? { right: -10 } : { left: -10 }), whiteSpace: "nowrap", padding: "6px 10px", borderRadius: 10,
+                background: d < 0 ? C.coral : C.l2, color: d < 0 ? "#fff" : C.t1, fontSize: 12, fontFamily: FONT, maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis" }}>
+                <b style={{ fontWeight: 600 }}>{t.title.split(" · ")[0]}</b> · {d < 0 ? `${-d} j de retard` : d === 0 ? "aujourd'hui" : `dans ${d} j`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function TodoView({ todos }: { todos: Todo[] }) {
   const groups: { id: string; label: string; color: string; items: Todo[] }[] = [
     { id: "late", label: "En retard", color: C.coral, items: todos.filter((t) => t.date && daysUntil(t.date) < 0) },
-    { id: "week", label: "Cette semaine", color: C.sun, items: todos.filter((t) => t.date && daysUntil(t.date) >= 0 && daysUntil(t.date) <= 7) },
+    { id: "week", label: "Cette semaine", color: "#ffc94d", items: todos.filter((t) => t.date && daysUntil(t.date) >= 0 && daysUntil(t.date) <= 7) },
     { id: "later", label: "Plus tard", color: C.t3, items: todos.filter((t) => t.date && daysUntil(t.date) > 7) },
     { id: "none", label: "Sans échéance légale", color: C.t3, items: todos.filter((t) => !t.date) },
   ];
   if (!todos.length) {
-    return <div style={{ marginTop: 24 }}><EmptyState icon={Shield} title="Rien à faire" text="Aucune alerte ouverte, aucun brouillon, aucune échéance du programme dans les quatre prochains mois." /></div>;
+    return (
+      <div className="cc-card" style={{ padding: "36px 24px", textAlign: "center", marginTop: 4 }}>
+        <Shield style={{ width: 22, height: 22, color: C.t3 }} />
+        <p style={{ margin: "10px 0 0", fontSize: 15, fontWeight: 500 }}>Rien à faire</p>
+        <p style={{ margin: "4px 0 0", fontSize: 13, color: C.t3 }}>Aucune alerte ouverte, aucun brouillon, aucune échéance du programme dans les quatre prochains mois.</p>
+      </div>
+    );
   }
   return (
-    <div style={{ display: "grid", gap: 30, marginTop: 24, maxWidth: 880 }}>
-      {groups.filter((g) => g.items.length).map((g, i) => (
-        <section key={g.id} style={{ animation: `ui-in .5s cubic-bezier(.22,1,.36,1) ${i * 0.06}s both` }}>
-          <p style={{ margin: "0 0 4px", fontSize: 12.5, color: g.color }}>{g.label} · {g.items.length}</p>
-          {g.items.map((t) => {
-            const d = t.date ? daysUntil(t.date) : null;
-            return (
-              <button key={t.key} type="button" className="ui-row" onClick={t.onClick}
-                style={{ all: "unset", boxSizing: "border-box", width: "100%", cursor: "pointer", display: "flex", alignItems: "center", gap: 18, padding: "12px 0", fontFamily: FONT }}>
-                <span style={{ width: 52, flexShrink: 0, textAlign: "center" }}>
-                  {t.date ? (
-                    <>
-                      <span style={{ display: "block", fontSize: 26, fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1, fontVariantNumeric: "tabular-nums", color: g.id === "late" ? C.coral : g.id === "week" ? C.t1 : C.t2 }}>{Number(t.date.slice(8, 10))}</span>
-                      <span style={{ display: "block", marginTop: 3, fontSize: 11.5, color: C.t3 }}>{monthShort(t.date)}</span>
-                    </>
-                  ) : null}
-                </span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", fontSize: 14.5, color: C.t1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.title}</span>
-                  <span style={{ display: "block", marginTop: 2, fontSize: 12.5, color: C.t3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {t.sub}{d !== null && <span style={{ color: g.color }}> · {d < 0 ? `${-d} j de retard` : d === 0 ? "aujourd'hui" : `dans ${d} j`}</span>}
-                  </span>
-                </span>
-                {t.who && <span style={{ fontSize: 12.5, color: C.t3, flexShrink: 0 }}>{t.who}</span>}
-              </button>
-            );
-          })}
-        </section>
-      ))}
-    </div>
+    <>
+      <TodoTimeline todos={todos} />
+      <div className="cc-cols">
+        {groups.filter((g) => g.items.length).map((g) => (
+          <section key={g.id}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 10px", fontSize: 14, fontWeight: 500 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 9, background: g.color }} />{g.label}
+              <span style={{ color: C.t3, fontWeight: 400, fontVariantNumeric: "tabular-nums" }}>{g.items.length}</span>
+            </div>
+            <div style={{ display: "grid", gap: 10 }}>
+              {g.items.map((t) => {
+                const d = t.date ? daysUntil(t.date) : null;
+                return (
+                  <button key={t.key} type="button" className="ch-tile" onClick={t.onClick} style={{ minHeight: 0, padding: "14px 16px" }}>
+                    <span style={{ display: "flex", gap: 12, alignItems: "baseline", width: "100%" }}>
+                      <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.title}</span>
+                      {t.date && <span style={{ fontSize: 12, color: g.id === "late" ? C.coral : C.t3, whiteSpace: "nowrap" }}>{Number(t.date.slice(8, 10))} {monthShort(t.date)}</span>}
+                    </span>
+                    <span style={{ display: "block", marginTop: 4, fontSize: 12.5, color: C.t3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", width: "100%" }}>
+                      {t.sub}{d !== null && <span style={{ color: g.id === "late" ? C.coral : C.t3 }}> · {d < 0 ? `${-d} j de retard` : d === 0 ? "aujourd'hui" : `dans ${d} j`}</span>}
+                    </span>
+                    {t.who && <span style={{ marginTop: 8, fontSize: 12, color: C.t2 }}>Suivi : {t.who}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -971,7 +1062,41 @@ const HOME_CSS = `
 .ch-row { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 14px; padding: 11px 0; font-family: ${FONT}; }
 .ch-row + .ch-row { border-top: 1px solid ${C.bds}; }
 @media (prefers-reduced-motion: reduce) { .ch-tile { transition: none; } }
+.cc-card { background: ${C.l1}; border-radius: 22px; padding: 18px 20px; min-width: 0; }
+.cc-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 22px 0 14px; }
+.cc-seg { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: ${C.l2}; flex-wrap: wrap; }
+.cc-seg button { height: 32px; padding: 0 14px; border-radius: 10px; border: none; background: none; font: inherit; font-family: ${FONT}; font-size: 13px; color: ${C.t2}; cursor: pointer; }
+.cc-seg button[aria-pressed="true"] { background: ${C.l1}; color: ${C.t1}; box-shadow: ${C.shadowSoft}; }
+.cc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.cc-grid.cc-wide { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+@media (max-width: 520px) { .cc-grid.cc-wide { grid-template-columns: minmax(0, 1fr); } }
+.cc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; align-items: start; }
+.cc-item { min-height: 0; align-items: flex-start; }
+.cc-ex > *, .cc-ex > * > :first-child { margin-top: 0 !important; padding-top: 0 !important; border-top: none !important; }
+.cc-item.on { box-shadow: inset 0 0 0 1.5px ${C.accent}; }
+.cc-av { border-radius: 99px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; background: hsl(var(--h) 55% 92%); color: hsl(var(--h) 45% 30%); }
+.dark .cc-av { background: hsl(var(--h) 30% 24%); color: hsl(var(--h) 45% 80%); }
+.cc-tag { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; background: ${C.l2}; color: ${C.t2}; }
+.cc-tag.crit { background: color-mix(in srgb, ${C.coral} 16%, transparent); color: ${C.coral}; }
+.cc-badge { width: 48px; height: 48px; border-radius: 15px; flex-shrink: 0; background: #ffc94d; color: #14110f; display: inline-flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.cc-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cc-foot { display: flex; align-items: center; width: 100%; margin-top: 16px; padding-top: 13px; border-top: 1px solid ${C.bds}; font-size: 13px; }
+.hz-stat { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; }
+.hz-stat b { font-size: 24px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; text-align: right; }
+.hz-stat span { font-size: 13px; color: ${C.t2}; }
 `;
+
+/** Chiffres empilés dans la carte à côté du bandeau jaune. */
+function HeroStats({ title, rows }: { title: string; rows: [string, React.ReactNode, string?][] }) {
+  return (
+    <div>
+      <span className="ch-k">{title}</span>
+      <div className="hz-stat" style={{ marginTop: 12 }}>
+        {rows.map(([k, v, col]) => <span key={k} style={{ display: "contents" }}><span>{k}</span><b style={{ color: col ?? C.t1 }}>{v}</b></span>)}
+      </div>
+    </div>
+  );
+}
 
 /** Anneau de progression (programme, score). */
 function HomeRing({ value, color, size = 52, label }: { value: number; color: string; size?: number; label?: string }) {
@@ -1327,6 +1452,69 @@ const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminO
     programme: () => setTab("programme"),
   });
   const selectedAlert = selectedAlertId ? alerts.find((a) => a.id === selectedAlertId) : null;
+
+  // Bandeau jaune propre à chaque sous-page : sa phrase du jour et ses chiffres.
+  const day = new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
+  const late = todos.filter((t) => t.date && daysUntil(t.date) < 0).length;
+  const week = todos.filter((t) => t.date && daysUntil(t.date) >= 0 && daysUntil(t.date) <= 7).length;
+  const openList = alerts.filter(isOpen);
+  const mineN = openList.filter((a) => a.mine).length;
+  const drafts = declarations.filter((d) => d.status === "brouillon");
+  const nextDays = nextDeadline ? daysUntil(nextDeadline) : null;
+  const doneN = checklist.filter((c) => c.done).length;
+  const pctN = checklist.length ? Math.round((doneN / checklist.length) * 100) : 0;
+  const entries = stats ? [stats.operations, stats.identites, stats.declarations, stats.alertes].reduce((t, v) => t + (Number(v) || 0), 0) : null;
+  const pl = (n: number, one: string, many = `${one}s`) => (n > 1 ? many : one);
+  const byType = Object.entries(openList.reduce<Record<string, number>>((m, a) => ({ ...m, [ALERT_TYPE_META[a.type].label]: (m[ALERT_TYPE_META[a.type].label] ?? 0) + 1 }), {}));
+  const tabHero = tab === "afaire" ? (
+    <Hero eyebrow={`Conformité · À faire · ${day}`}
+      title={todos.length ? <>{todos.length} {pl(todos.length, "chose")} à faire{late ? <>, <span style={{ color: C.coral }}>{late} en retard</span></> : null}<span className="mute">.</span></> : <>Rien à faire<span className="mute"> pour l'instant.</span></>}
+      sub="Alertes à examiner, brouillons à soumettre au CANAFE et points du programme qui tombent dans les quatre prochains mois.">
+      <HeroStats title="Échéances" rows={[["En retard", late, late ? C.coral : undefined], ["Cette semaine", week], ["Plus tard", todos.length - late - week]]} />
+    </Hero>
+  ) : tab === "alertes" ? (
+    <Hero eyebrow={`Conformité · Alertes · ${day}`}
+      title={openList.length ? <>{openList.length} {pl(openList.length, "alerte ouverte", "alertes ouvertes")}<span className="mute">, {mineN} {pl(mineN, "prise")} en charge par vous.</span></> : <>Aucune alerte ouverte<span className="mute">.</span></>}
+      sub="Ooble analyse les opérations toutes les 10 minutes. Une alerte se prend en charge, puis se classe sans suite ou se déclare au CANAFE."
+      action={<>
+        <Button size="sm" variant="primary" onClick={() => setOverlay("signaler")} icon={<Flag style={{ width: 14, height: 14 }} />}>Signaler un client</Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={scan} icon={<RefreshCw style={{ width: 14, height: 14, animation: busy ? "spin 1s linear infinite" : undefined }} />}>Analyser maintenant</Button>
+      </>}>
+      {byType.length ? <HeroStats title="Par type" rows={byType.map(([k, v]) => [k, v])} /> : <HeroStats title="Analyse automatique" rows={[["Seuils CANAFE", "✓"], ["Fractionnement", "✓"], ["Listes de sanctions", "✓"]]} />}
+    </Hero>
+  ) : tab === "declarations" ? (
+    <Hero eyebrow={`Conformité · Déclarations · ${day}`}
+      title={drafts.length ? <>{drafts.length} {pl(drafts.length, "déclaration")} à envoyer{nextDays !== null ? <span className="mute">, la prochaine {nextDays < 0 ? "est en retard" : nextDays === 0 ? "aujourd'hui" : `dans ${nextDays} j`}.</span> : <span className="mute">.</span>}</> : <>Aucune déclaration à envoyer<span className="mute">.</span></>}
+      sub="DOIMV : 10 000 $ reçus en monnaie virtuelle, à déclarer dans les 5 jours ouvrables. DOT : dès que possible. DBT : immédiatement.">
+      <HeroStats title="Toutes les déclarations" rows={[
+        ["Brouillons", drafts.length, drafts.length ? C.coral : undefined],
+        ["Soumises", declarations.filter((d) => d.status === "soumise").length],
+        ["Acceptées", declarations.filter((d) => d.status === "acceptee").length, C.brand],
+        ["Rejetées", declarations.filter((d) => d.status === "rejetee").length],
+      ]} />
+    </Hero>
+  ) : tab === "dossiers" ? (
+    <Hero eyebrow={`Conformité · Registre · ${day}`}
+      title={<>{entries === null ? "…" : nf0.format(entries)} entrées au registre<span className="mute">, conservées {RECORD_RETENTION_YEARS} ans.</span></>}
+      sub="Tout ce qu'un vérificateur peut demander, prêt à exporter : un classeur complet ou chaque registre séparément.">
+      <HeroStats title="Ce que contient le registre" rows={[
+        ["Opérations", stats ? nf0.format(Number(stats.operations) || 0) : "…"],
+        ["Identités", stats ? nf0.format(Number(stats.identites) || 0) : "…"],
+        ["Déclarations", stats ? nf0.format(Number(stats.declarations) || 0) : "…"],
+        ["Journal de l'équipe", stats ? nf0.format(Number(stats.journal) || 0) : "…"],
+      ]} />
+    </Hero>
+  ) : tab === "rq" ? (
+    <Hero eyebrow={`Conformité · Revenu Québec · ${day}`}
+      title={<>Revenu Québec<span className="mute"> : les registres de l'entreprise de services monétaires.</span></>}
+      sub="Personnel et dirigeants, cocontractants et sources de liquidités, documents transmis, changements à déclarer et fiche de l'entreprise." />
+  ) : (
+    <Hero eyebrow={`Conformité · Programme · ${day}`}
+      title={<>Programme à {pctN} %<span className="mute">, {checklist.length - doneN} {pl(checklist.length - doneN, "point")} à prouver.</span></>}
+      sub="Chaque point coché garde sa preuve (document, date, lien). Examen indépendant au moins tous les deux ans.">
+      {checklist.length > 0 ? <ProgramMatrix items={checklist.map((c) => ({ label: c.label, done: c.done, category: c.category }))} /> : null}
+    </Hero>
+  );
   const selectedDecl = selectedDeclId ? declarations.find((d) => d.id === selectedDeclId) : null;
   const editingDecl = editingDeclId ? declarations.find((d) => d.id === editingDeclId) : null;
 
@@ -1340,9 +1528,11 @@ const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminO
       )}
 
       <style>{HOME_CSS}</style>
-      <ComplianceHero loaded={loaded} alerts={activeAlerts} pendingDecl={pendingDecl} nextDeadline={nextDeadline}
-        checklist={checklist.map((c) => ({ label: c.label, done: c.done, category: c.category }))}
-        side={tab === "accueil" ? <HomeTodo todos={todos} onAll={() => setTab("afaire")} /> : undefined} />
+      {tab === "accueil" ? (
+        <ComplianceHero loaded={loaded} alerts={activeAlerts} pendingDecl={pendingDecl} nextDeadline={nextDeadline}
+          checklist={checklist.map((c) => ({ label: c.label, done: c.done, category: c.category }))}
+          side={<HomeTodo todos={todos} onAll={() => setTab("afaire")} />} />
+      ) : tabHero}
 
       <Tabs value={tab} onChange={setTab} items={[
         { id: "accueil", label: "Accueil" },
@@ -1355,11 +1545,10 @@ const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminO
       ]} />
 
       {tab === "accueil" && <><div style={{ height: 18 }} /><HomeTiles todos={todos} alerts={alerts} declarations={declarations} checklist={checklist} stats={stats} onTab={setTab} /><Watch lists={sanctionLists} /></>}
-      {tab === "afaire" && <><Watch lists={sanctionLists} /><TodoView todos={todos} /></>}
+      {tab === "afaire" && <><div style={{ height: 18 }} /><TodoView todos={todos} /><Watch lists={sanctionLists} /></>}
       {tab === "alertes" && (
-        <AlertesView alerts={alerts} busy={busy} selectedId={overlay === "alert" ? selectedAlertId : null}
-          onOpen={(a) => { setSelectedAlertId(a.id); setOverlay("alert"); }}
-          onScan={scan} onSignaler={() => setOverlay("signaler")} />
+        <AlertesView alerts={alerts} selectedId={overlay === "alert" ? selectedAlertId : null}
+          onOpen={(a) => { setSelectedAlertId(a.id); setOverlay("alert"); }} />
       )}
       {tab === "declarations" && (
         <DeclarationsView declarations={declarations} selectedId={overlay === "decl-detail" ? selectedDeclId : null}

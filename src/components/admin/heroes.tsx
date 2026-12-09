@@ -208,7 +208,7 @@ export function ArcStat({ title, center, segments }: {
 /* ─── Conformité ───────────────────────────────────────────── */
 
 /** Programme de conformité par thème : une pastille par point, pleine quand il est fait. */
-function ProgramMatrix({ items }: { items: { label: string; done: boolean; category: string }[] }) {
+export function ProgramMatrix({ items }: { items: { label: string; done: boolean; category: string }[] }) {
   const groups = new Map<string, { label: string; done: boolean }[]>();
   for (const it of items) groups.set(it.category, [...(groups.get(it.category) ?? []), it]);
   const rows = [...groups.entries()].slice(0, 7);
