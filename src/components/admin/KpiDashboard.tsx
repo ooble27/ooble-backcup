@@ -109,7 +109,7 @@ const KpiDashboard = ({ onNavigate }: KpiDashboardProps) => {
             {PERIODS.map((p) => <button key={p.id} type="button" aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>{p.label}</button>)}
           </div>
         </div>
-        <div className="hz-v" style={{ justifyContent: "flex-start" }}>
+        <div className="hz-v bare" style={{ justifyContent: "flex-start" }}>
           <span className="kd-k">À faire</span>
           {todo.length === 0 ? (
             <p style={{ margin: "14px 0 0", display: "flex", alignItems: "flex-start", gap: 10, fontSize: 14.5, lineHeight: 1.5, color: C.t2 }}>
@@ -139,7 +139,7 @@ const KpiDashboard = ({ onNavigate }: KpiDashboardProps) => {
         ))}
       </div>
 
-      <div style={{ marginTop: 30 }}>
+      <div style={{ marginTop: 40 }}>
         <div className="kd-h"><span><b>Volume par jour</b><small>Les {daily.length} derniers jours, en dollars canadiens.</small></span></div>
         <VolumeChart data={daily} />
       </div>
@@ -155,7 +155,7 @@ const KpiDashboard = ({ onNavigate }: KpiDashboardProps) => {
         </div>
       </div>
 
-      <div className="kd-card" style={{ marginTop: 14 }}>
+      <div className="kd-card" style={{ marginTop: 40 }}>
         <div className="kd-h"><span><b>Origine des inscriptions</b></span></div>
         <OriginsCard />
       </div>
@@ -175,9 +175,11 @@ const KD_CSS = `
 .kd-todo .kd-go { color: var(--a-t3); transition: transform .25s cubic-bezier(.22,1,.36,1), color .2s; }
 .kd-todo:hover .kd-go { transform: translateX(4px); color: var(--a-t1); }
 .kd-todo:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 4px; border-radius: 6px; }
-.kd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
-.kd-card { background: var(--a-l1); border-radius: 22px; padding: 20px 22px; min-width: 0; }
-.kd-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+.kd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 22px 24px; margin-top: 8px; }
+.kd-card { min-width: 0; padding: 4px 0; }
+.kd-stats .kd-card + .kd-card { border-left: 1px solid var(--a-bds); padding-left: 24px; }
+@media (max-width: 860px) { .kd-stats .kd-card + .kd-card { border-left: none; padding-left: 0; } }
+.kd-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 30px 64px; margin-top: 40px; align-items: start; }
 @media (max-width: 520px) { .kd-two { grid-template-columns: minmax(0, 1fr); } }
 .kd-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .kd-h b { display: block; font-size: 15px; font-weight: 600; color: var(--a-t1); }

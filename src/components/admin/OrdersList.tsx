@@ -5,7 +5,7 @@ import { STATUS_META, TYPE_META, nfCad, nfUsdt, type AdminOrder, type OrderStatu
 import { C } from "./adminTheme";
 import { Button } from "./ui";
 import { Avatar, DataTable, EmptyState, SearchField, Tabs, Toolbar, TwoLine, type Column } from "./layout";
-import { OrdersCalendar } from "./viz";
+import { OrdersCalendar, OrdersMix } from "./viz";
 import { OrderChannel, OrderStatusPill, dateOf, typeLabel } from "./orderBits";
 import { assetSymbol } from "@/lib/assets";
 
@@ -64,6 +64,7 @@ const OrdersList = ({ orders, onOpen }: Props) => {
   return (
     <div>
       <OrdersCalendar orders={orders} />
+      <OrdersMix orders={orders} />
 
       <Tabs style={{ marginTop: 28 }} value={type} onChange={setType} items={[
         { id: "all", label: "Toutes", count: orders.length },

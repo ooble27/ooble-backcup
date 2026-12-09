@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { nfCad, type AdminOrder } from "@/lib/adminOrders";
 import type { CustomerFunnel } from "@/lib/kpi";
 import { C, FONT } from "./adminTheme";
+import { NETWORKS } from "@/components/app/networks";
 
 export const VIZ_CSS = `
 .vz-head { margin: 0; font-size: clamp(34px, 4.4vw, 56px); line-height: 1.05; font-weight: 600; letter-spacing: -0.045em; color: var(--a-t1); text-wrap: balance; }
@@ -325,7 +326,7 @@ export function QueueWait({ orders, onOpen, mine, unassigned }: { orders: AdminO
     .filter((t, i, a) => i === 0 || x(t) - x(a[i - 1]) >= 34);
 
   return (
-    <section className="hz" style={{ fontFamily: FONT, marginBottom: 0 }}>
+    <section className={`hz${orders.length ? " viz" : ""}`} style={{ fontFamily: FONT, marginBottom: 0 }}>
       <div className="hz-y">
         <p className="hz-eye">{eyebrow("File d'attente")}</p>
         <h2 className="hz-title">
@@ -377,6 +378,90 @@ export function QueueWait({ orders, onOpen, mine, unassigned }: { orders: AdminO
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+/* ─── Commandes : la composition (réseaux, achats/ventes, tailles) ─── */
+
+const BUCKETS = [
+  { max: 500, label: "Moins de 500 $" },
+  { max: 1000, label: "500 à 1 000 $" },
+  { max: 3000, label: "1 000 à 3 000 $" },
+  { max: 10000, label: "3 000 à 10 000 $" },
+  { max: Infinity, label: "10 000 $ et plus" },
+];
+
+/** Trois lectures de la même liste, posées sur le fond de la page : où, dans quel sens, de quelle taille. */
+export function OrdersMix({ orders }: { orders: AdminOrder[] }) {
+  const done = orders.filter((o) => o.status !== "annule" && !o.isTest);
+  if (done.length === 0) return null;
+  const vol = done.reduce((n, o) => n + o.cad, 0) || 1;
+  const byNet = new Map<string, { n: number; cad: number }>();
+  for (const o of done) {
+    if (o.type !== "buy" || !o.network) continue;
+    const k = o.network; const c = byNet.get(k) ?? { n: 0, cad: 0 }; c.n += 1; c.cad += o.cad; byNet.set(k, c);
+  }
+  const nets = [...byNet.entries()].sort((a, b) => b[1].cad - a[1].cad);
+  const netMax = Math.max(1, ...nets.map(([, v]) => v.cad));
+  const buy = done.filter((o) => o.type === "buy"), sell = done.filter((o) => o.type === "sell");
+  const buyCad = buy.reduce((n, o) => n + o.cad, 0), sellCad = sell.reduce((n, o) => n + o.cad, 0);
+  const sizes = BUCKETS.map((b, i) => done.filter((o) => o.cad < b.max && o.cad >= (i ? BUCKETS[i - 1].max : 0)).length);
+  const sizeMax = Math.max(1, ...sizes);
+  const big = sizes[4];
+  const k: React.CSSProperties = { fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", fontWeight: 500, color: C.t3 };
+  const name = (id: string) => NETWORKS.find((n) => n.id === id)?.name ?? id;
+
+  return (
+    <section style={{ fontFamily: FONT, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "30px 56px", margin: "34px 0 38px" }}>
+      <div>
+        <span style={k}>Achats par réseau</span>
+        <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+          {nets.length === 0 ? <span style={{ fontSize: 13, color: C.t3 }}>Aucun achat.</span> : nets.map(([id, v]) => (
+            <div key={id}>
+              <div style={{ display: "flex", fontSize: 13, color: C.t1 }}>
+                <span>{name(id)}</span>
+                <span style={{ marginLeft: "auto", color: C.t2, fontVariantNumeric: "tabular-nums" }}>{nfCad.format(v.cad)} $ · {v.n}</span>
+              </div>
+              <div style={{ height: 8, borderRadius: 99, background: C.l2, marginTop: 6 }}>
+                <div style={{ width: `${(v.cad / netMax) * 100}%`, height: "100%", borderRadius: 99, background: C.vzGreen }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div>
+        <span style={k}>Achats et ventes</span>
+        <p style={{ margin: "14px 0 0", fontSize: 30, fontWeight: 600, letterSpacing: "-0.04em", fontVariantNumeric: "tabular-nums", color: C.t1 }}>
+          {Math.round((buyCad / vol) * 100)} %<span style={{ fontSize: 14, fontWeight: 400, letterSpacing: 0, color: C.t3 }}> du volume en achats</span>
+        </p>
+        <div aria-hidden style={{ display: "flex", gap: 3, height: 14, borderRadius: 99, overflow: "hidden", marginTop: 14 }}>
+          <span style={{ flex: `${buyCad || 0.0001} 0 0`, background: C.vzGreen }} />
+          <span style={{ flex: `${sellCad || 0.0001} 0 0`, background: C.vzCoral }} />
+        </div>
+        <div style={{ display: "flex", gap: 18, marginTop: 10, fontSize: 13, color: C.t2, flexWrap: "wrap" }}>
+          <span><b style={{ color: C.vzGreen, fontWeight: 600 }}>Achats</b> {nfCad.format(buyCad)} $ · {buy.length}</span>
+          <span><b style={{ color: C.vzCoral, fontWeight: 600 }}>Ventes</b> {nfCad.format(sellCad)} $ · {sell.length}</span>
+        </div>
+      </div>
+      <div>
+        <span style={k}>Taille des commandes</span>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 96, marginTop: 14 }} role="img"
+          aria-label={`Répartition des commandes par montant : ${BUCKETS.map((b, i) => `${b.label} ${sizes[i]}`).join(", ")}.`}>
+          {sizes.map((n, i) => (
+            <div key={i} title={`${BUCKETS[i].label} : ${n}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, height: "100%", justifyContent: "flex-end" }}>
+              <span style={{ fontSize: 11.5, color: C.t2, fontVariantNumeric: "tabular-nums" }}>{n}</span>
+              <span style={{ width: "100%", height: `${Math.max(3, (n / sizeMax) * 70)}px`, borderRadius: 6, background: i === 4 ? C.vzCoral : C.vzIndigo, opacity: n ? 1 : 0.25 }} />
+            </div>
+          ))}
+        </div>
+        <div style={{ display: "flex", gap: 8, marginTop: 6, fontSize: 10.5, color: C.t3 }}>
+          {["< 500", "500–1k", "1–3k", "3–10k", "10k +"].map((l) => <span key={l} style={{ flex: 1, textAlign: "center" }}>{l}</span>)}
+        </div>
+        <p style={{ margin: "10px 0 0", fontSize: 12.5, color: C.t3, lineHeight: 1.5 }}>
+          {big ? <><span style={{ color: C.coral }}>{big} commande{big > 1 ? "s" : ""}</span> à 10 000 $ ou plus : vérifier la déclaration au CANAFE (seuil DOIMV).</> : "Aucune commande à 10 000 $ ou plus (seuil de déclaration DOIMV)."}
+        </p>
+      </div>
     </section>
   );
 }

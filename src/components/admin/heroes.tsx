@@ -25,12 +25,13 @@ const ago = (iso: string) => {
 };
 
 export const HERO_CSS = `
-.hz { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 28px; font-family: inherit; }
-@media (min-width: 1024px) { .hz.viz { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); align-items: stretch; } }
+/* La carte jaune s'arrête au bout de son texte ; le graphique prend la place qui reste. */
+.hz { display: grid; grid-template-columns: fit-content(860px); max-width: 100%; gap: 14px 28px; margin-bottom: 28px; font-family: inherit; }
+@media (min-width: 1024px) { .hz.viz { grid-template-columns: fit-content(820px) minmax(300px, 1fr); align-items: stretch; } }
 /* La carte jaune Ooble : même jaune et mêmes hachures dans les deux thèmes, texte encre. */
-.hz-y { position: relative; overflow: hidden; border-radius: 26px; background: #ffc94d; color: #14110f; padding: 26px 28px;
+.hz-y { position: relative; overflow: hidden; border-radius: 26px; background: #ffc94d; color: #14110f; padding: 26px 34px 26px 28px; min-width: 0;
   --a-t1: #14110f; --a-t2: rgba(20,17,15,.72); --a-t3: rgba(20,17,15,.5); --a-sun: #14110f; --a-coral: #a8321a; --a-sage: #0f5c45;
-  --a-accent: #14110f; --a-btnPrimaryText: #ffffff; --a-bd: rgba(20,17,15,.25); --a-bds: rgba(20,17,15,.14); }
+  --a-accent: #14110f; --a-btnPrimaryText: #ffffff; --a-l1: #fff6dd; --a-l2: rgba(20,17,15,.08); --a-hover3: rgba(20,17,15,.1); --a-bd: rgba(20,17,15,.25); --a-bds: rgba(20,17,15,.14); }
 .hz.viz .hz-y { min-height: 200px; }
 .hz-y::after { content: ""; position: absolute; right: -60px; top: -70px; width: 300px; height: 300px; border-radius: 999px; pointer-events: none;
   background-image: repeating-linear-gradient(135deg, rgba(20,17,15,.14) 0 1.5px, transparent 1.5px 9px); }
