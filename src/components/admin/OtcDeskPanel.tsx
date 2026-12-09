@@ -134,8 +134,9 @@ const CSS = `
 .od-item { padding: 18px; border: none; text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; transition: transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s; }
 .od-item:hover { transform: translateY(-3px); box-shadow: ${C.shadowHeavy}; }
 .od-item:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 3px; }
-.od-item.hot { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, ${C.coral} 45%, transparent); }
-.od-item.hot:hover { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, ${C.coral} 60%, transparent), ${C.shadowHeavy}; }
+/* Liseré corail des dossiers à traiter : en mode sombre seulement. */
+.dark .od-item.hot { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, ${C.coral} 45%, transparent); }
+.dark .od-item.hot:hover { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, ${C.coral} 60%, transparent), ${C.shadowHeavy}; }
 .od-foot { display: flex; align-items: center; margin-top: 16px; padding-top: 13px; border-top: 1px solid ${C.bds}; font-size: 13px; }
 
 /* Fiche au centre : un reçu prédécoupé */
