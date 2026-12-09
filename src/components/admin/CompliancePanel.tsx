@@ -1467,13 +1467,13 @@ const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminO
   const pl = (n: number, one: string, many = `${one}s`) => (n > 1 ? many : one);
   const byType = Object.entries(openList.reduce<Record<string, number>>((m, a) => ({ ...m, [ALERT_TYPE_META[a.type].label]: (m[ALERT_TYPE_META[a.type].label] ?? 0) + 1 }), {}));
   const tabHero = tab === "afaire" ? (
-    <Hero eyebrow={`Conformité · À faire · ${day}`}
+    <Hero boxed eyebrow={`Conformité · À faire · ${day}`}
       title={todos.length ? <>{todos.length} {pl(todos.length, "chose")} à faire{late ? <>, <span style={{ color: C.coral }}>{late} en retard</span></> : null}<span className="mute">.</span></> : <>Rien à faire<span className="mute"> pour l'instant.</span></>}
       sub="Alertes à examiner, brouillons à soumettre au CANAFE et points du programme qui tombent dans les quatre prochains mois.">
       <HeroStats title="Échéances" rows={[["En retard", late, late ? C.coral : undefined], ["Cette semaine", week], ["Plus tard", todos.length - late - week]]} />
     </Hero>
   ) : tab === "alertes" ? (
-    <Hero eyebrow={`Conformité · Alertes · ${day}`}
+    <Hero boxed eyebrow={`Conformité · Alertes · ${day}`}
       title={openList.length ? <>{openList.length} {pl(openList.length, "alerte ouverte", "alertes ouvertes")}<span className="mute">, {mineN} {pl(mineN, "prise")} en charge par vous.</span></> : <>Aucune alerte ouverte<span className="mute">.</span></>}
       sub="Ooble analyse les opérations toutes les 10 minutes. Une alerte se prend en charge, puis se classe sans suite ou se déclare au CANAFE."
       action={<>
@@ -1483,7 +1483,7 @@ const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminO
       {byType.length ? <HeroStats title="Par type" rows={byType.map(([k, v]) => [k, v])} /> : <HeroStats title="Analyse automatique" rows={[["Seuils CANAFE", "✓"], ["Fractionnement", "✓"], ["Listes de sanctions", "✓"]]} />}
     </Hero>
   ) : tab === "declarations" ? (
-    <Hero eyebrow={`Conformité · Déclarations · ${day}`}
+    <Hero boxed eyebrow={`Conformité · Déclarations · ${day}`}
       title={drafts.length ? <>{drafts.length} {pl(drafts.length, "déclaration")} à envoyer{nextDays !== null ? <span className="mute">, la prochaine {nextDays < 0 ? "est en retard" : nextDays === 0 ? "aujourd'hui" : `dans ${nextDays} j`}.</span> : <span className="mute">.</span>}</> : <>Aucune déclaration à envoyer<span className="mute">.</span></>}
       sub="DOIMV : 10 000 $ reçus en monnaie virtuelle, à déclarer dans les 5 jours ouvrables. DOT : dès que possible. DBT : immédiatement.">
       <HeroStats title="Toutes les déclarations" rows={[
@@ -1494,7 +1494,7 @@ const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminO
       ]} />
     </Hero>
   ) : tab === "dossiers" ? (
-    <Hero eyebrow={`Conformité · Registre · ${day}`}
+    <Hero boxed eyebrow={`Conformité · Registre · ${day}`}
       title={<>{entries === null ? "…" : nf0.format(entries)} entrées au registre<span className="mute">, conservées {RECORD_RETENTION_YEARS} ans.</span></>}
       sub="Tout ce qu'un vérificateur peut demander, prêt à exporter : un classeur complet ou chaque registre séparément.">
       <HeroStats title="Ce que contient le registre" rows={[

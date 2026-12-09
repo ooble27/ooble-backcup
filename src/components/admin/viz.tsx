@@ -180,7 +180,7 @@ export function ClientsPopulation({ clients }: { clients: PopClient[] | null }) 
           </>
         )}
       </div>
-      <div className="hz-v" onMouseLeave={() => setHover(null)}>
+      <div className="hz-v bare" onMouseLeave={() => setHover(null)}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 6 }}>
           <span style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-0.04em", color: C.t1, fontVariantNumeric: "tabular-nums" }}>+{nf.format(week)}</span>
           <span style={{ fontSize: 13, color: C.t3 }}>cette semaine · {nf.format(month)} en 30 jours</span>
@@ -257,7 +257,7 @@ export function OrdersCalendar({ orders }: { orders: AdminOrder[] }) {
         </p>
       </div>
       {/* Largeur fixe : la légende qui change au survol ne fait plus bouger la phrase à gauche. */}
-      <div className="hz-v" style={{ alignItems: "center" }}>
+      <div className="hz-v bare" style={{ alignItems: "flex-end" }}>
       <div style={{ width: W, maxWidth: "100%", overflowX: "auto", scrollbarWidth: "none" }}>
         <svg viewBox={`0 0 ${W} ${H}`} style={{ width: W, maxWidth: "100%", height: "auto", display: "block" }} role="img"
           aria-label={`Commandes par jour sur ${weeks} semaines : ${data.inRange} au total.`} onMouseLeave={() => setHover(null)}>
@@ -346,7 +346,7 @@ export function QueueWait({ orders, onOpen, mine, unassigned }: { orders: AdminO
       </div>
 
       {orders.length > 0 && (
-        <div className="hz-v" ref={box} onMouseLeave={() => setHover(null)}>
+        <div className="hz-v bare" ref={box} onMouseLeave={() => setHover(null)}>
           <span className="ch-k" style={{ fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", color: C.t3, marginBottom: 10 }}>Attente de chaque commande active</span>
           <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} style={{ maxWidth: "100%", height: "auto", display: "block", overflow: "visible" }} role="img"
             aria-label={`Attente des ${orders.length} commandes actives : ${paid.length} payées, la plus ancienne depuis ${ageText(oldest)}.`}>

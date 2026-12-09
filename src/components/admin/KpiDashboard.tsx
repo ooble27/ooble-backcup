@@ -139,7 +139,7 @@ const KpiDashboard = ({ onNavigate }: KpiDashboardProps) => {
         ))}
       </div>
 
-      <div className="kd-card" style={{ marginTop: 14 }}>
+      <div style={{ marginTop: 30 }}>
         <div className="kd-h"><span><b>Volume par jour</b><small>Les {daily.length} derniers jours, en dollars canadiens.</small></span></div>
         <VolumeChart data={daily} />
       </div>

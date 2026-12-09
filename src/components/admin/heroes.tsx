@@ -40,11 +40,15 @@ export const HERO_CSS = `
 .hz-title .mute { color: var(--a-t3); }
 .hz-sub { margin: 12px 0 0; font-size: 14px; line-height: 1.55; color: var(--a-t2); max-width: 600px; }
 .hz-v { background: var(--a-l1); border-radius: 22px; padding: 20px 22px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+/* Graphique : posé directement sur le fond de la page, sans carte (les cartes sont pour le texte). */
+.hz-v.bare { background: none; padding: 4px 0; }
 .hz-cap { margin-top: 8px; min-height: 36px; font-size: 12.5px; color: var(--a-t3); font-variant-numeric: tabular-nums; }
 `;
 
 /** En-tête d'une page : la carte jaune (phrase du jour) et, à côté, la visualisation propre à la page. */
-export function Hero({ eyebrow, title, sub, action, children }: { eyebrow?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode; children?: React.ReactNode }) {
+export function Hero({ eyebrow, title, sub, action, children, boxed }: { eyebrow?: React.ReactNode; title: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode; children?: React.ReactNode;
+  /** Le contenu à côté est du texte : il va dans une carte. Un graphique reste sur le fond de la page. */
+  boxed?: boolean }) {
   return (
     <section className={`hz${children ? " viz" : ""}`} style={{ fontFamily: FONT }}>
       <div className="hz-y">
@@ -53,7 +57,7 @@ export function Hero({ eyebrow, title, sub, action, children }: { eyebrow?: Reac
         {sub && <p className="hz-sub">{sub}</p>}
         {action && <div style={{ marginTop: 18, display: "flex", gap: 8, flexWrap: "wrap" }}>{action}</div>}
       </div>
-      {children && <div className="hz-v">{children}</div>}
+      {children && <div className={`hz-v${boxed ? "" : " bare"}`}>{children}</div>}
     </section>
   );
 }
@@ -244,7 +248,7 @@ export function ComplianceHero({ alerts, pendingDecl, nextDeadline, checklist, l
   const days = nextDeadline ? Math.ceil((new Date(`${nextDeadline}T23:59:59`).getTime() - Date.now()) / 86400000) : null;
   const today = new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
   return (
-    <Hero eyebrow={`Conformité · ${today}`} action={action}
+    <Hero eyebrow={`Conformité · ${today}`} action={action} boxed={!!side}
       title={!loaded ? <span className="mute">…</span> : alerts ? (
         <><span style={{ color: C.coral }}>{alerts}</span> {plural(alerts, "alerte ouverte", "alertes ouvertes")}<span className="mute">{days !== null ? <>, prochaine échéance dans <span style={{ color: C.sun }}>{Math.max(0, days)} j</span>.</> : " à examiner."}</span></>
       ) : (
@@ -470,7 +474,7 @@ export function PlatformHero({ launchedAt, testOrders, runs, loading }: {
     { ok: true, title: "Registre conservé 5 ans", sub: "Opérations et journal d'audit (CANAFE)" },
   ];
   return (
-    <Hero
+    <Hero boxed
       title={loading ? <span className="mute">…</span> : launchedAt ? (
         <>Ooble est <span style={{ color: C.sage }}>en activité</span> <span className="mute">depuis</span> <span style={{ color: C.sun }}>{days} {plural(days, "jour")}</span><span className="mute">.</span></>
       ) : (
