@@ -41,7 +41,7 @@ import {
   eyebrow, heading, lead, dataRows, primaryButton,
   COMPANY,
 } from "./layout.ts";
-import { composeMail, isMailKind, styleFromDb, type MailLang, type MailText } from "../_shared/mailStudio.ts";
+import { composeMail, isMailKind, isOtcKind, styleFromDb, type MailLang, type MailText } from "../_shared/mailStudio.ts";
 
 
 /**
@@ -105,12 +105,15 @@ async function studioMail(kind: string, lang: MailLang): Promise<{ subject: stri
   if (!url || !key) return composeMail(kind, "sobre", null, COMPANY, lang);
   try {
     const db = createClient(url, key);
-    const [{ data: looks }, { data: texts }] = await Promise.all([
-      db.from("mail_designs").select("kind, style").in("kind", ["*", kind]),
-      db.from("mail_texts").select("subject, heading, lead, button").eq("kind", kind).eq("lang", lang).maybeSingle(),
+    // Courriels du desk OTC : style et textes propres dans leurs tables jumelles ; le style commun (« * ») reste celui du studio.
+    const otc = isOtcKind(kind);
+    const [{ data: looks }, { data: texts }, { data: otcLook }] = await Promise.all([
+      db.from("mail_designs").select("kind, style").in("kind", otc ? ["*"] : ["*", kind]),
+      db.from(otc ? "otc_mail_texts" : "mail_texts").select("subject, heading, lead, button").eq("kind", kind).eq("lang", lang).maybeSingle(),
+      otc ? db.from("otc_mail_designs").select("kind, style").eq("kind", kind).maybeSingle() : Promise.resolve({ data: null }),
     ]);
     const all = looks?.find((r) => r.kind === "*");
-    const own = looks?.find((r) => r.kind === kind);
+    const own = otc ? (otcLook as { style?: string } | null) : looks?.find((r) => r.kind === kind);
     const style = styleFromDb(own?.style) ?? styleFromDb(all?.style) ?? "sobre";
     return composeMail(kind, style, (texts ?? null) as MailText | null, COMPANY, lang);
   } catch {
@@ -153,7 +156,7 @@ function toEnglishVars(v: Record<string, string>): Record<string, string> {
     [/^Envoyé à /, "Sent to "], [/^Envoyée$/, "Sent"], [/^Reçus$/, "Received"], [/^N\/D$/, "N/A"],
   ];
   const out = { ...v };
-  for (const k of ["cadAmount", "usdtAmount", "amount", "summaryValue"]) if (out[k]) out[k] = num(out[k]);
+  for (const k of ["cadAmount", "usdtAmount", "amount", "summaryValue", "rate"]) if (out[k]) out[k] = num(out[k]);
   for (const k of ["summaryLabel", "txLabel", "txLinkHtml", "network"]) {
     if (!out[k]) continue;
     for (const [re, en] of words) out[k] = out[k].replace(re, en);
@@ -303,7 +306,7 @@ Deno.serve(async (req) => {
     return json({ error: "Champ 'to' requis." }, 400);
   } else if (template) {
     // ─── Mode template ────────────────────────────────────
-    if (!(template in TEMPLATES)) {
+    if (!(template in TEMPLATES) && !isMailKind(template)) {
       return json({ error: `Template inconnu : ${template}` }, 400);
     }
     // Langue du destinataire (courriels du studio) ; les valeurs passent en anglais si besoin.
@@ -320,7 +323,7 @@ Deno.serve(async (req) => {
       ...safeVars,
     };
     const studio = await studioMail(template, lang);
-    finalHtml = render(studio?.html ?? TEMPLATES[template], data);
+    finalHtml = render(studio?.html ?? TEMPLATES[template] ?? "", data);
     finalSubject = render(subject ?? studio?.subject ?? SUBJECTS[template] ?? "Ooble", data);
     // Une variable que l'appelant n'a pas fournie ne doit jamais s'afficher « {{…}} » chez le client.
     if (studio) { finalHtml = finalHtml.replace(/\{\{\w+\}\}/g, ""); finalSubject = finalSubject.replace(/\{\{\w+\}\}/g, "").trim(); }

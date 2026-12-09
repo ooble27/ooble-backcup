@@ -85,29 +85,41 @@ function validAddress(net: Net, a: string): boolean {
 
 // ───────────────────────── Prévenir le client et l'équipe ─────────────────────────
 
-async function notifyClient(db: SupabaseClient, r: Row, msg: { fr: [string, string, string]; en: [string, string, string] }) {
+/**
+ * Prévient le client : notification (titre et phrase de `msg`) et courriel du Studio des courriels
+ * (Réglages › Courriels › Desk OTC), dans sa langue et le style choisi. Les valeurs du courriel sont
+ * tirées de la demande ; `extra` complète ou remplace (coordonnées bancaires, motif…).
+ */
+async function notifyClient(db: SupabaseClient, r: Row, msg: { fr: [string, string, ...string[]]; en: [string, string, ...string[]] }, kind?: string, extra: Record<string, string> = {}) {
   const { data: p } = await db.from("profiles").select("email, full_name, preferred_lang").eq("id", r.user_id).maybeSingle();
   const prof = p as { email?: string; full_name?: string; preferred_lang?: string } | null;
   const lang = prof?.preferred_lang === "en" ? "en" : "fr";
-  const [title, body, html] = msg[lang];
   const url = `/app/otc/${r.id}`;
   await fetch(`${SB_URL}/functions/v1/push-notify`, {
     method: "POST", headers: { Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" },
     body: JSON.stringify({ user_id: r.user_id, url, i18n: { fr: { title: msg.fr[0], body: msg.fr[1] }, en: { title: msg.en[0], body: msg.en[1] } } }),
   }).catch((e) => console.warn("otc-desk: notification", e));
-  const key = Deno.env.get("RESEND_API_KEY");
-  if (!key || !prof?.email) return;
-  const first = (prof.full_name ?? "").trim().split(/\s+/)[0];
-  const hi = lang === "en" ? (first ? `Hi ${esc(first)},` : "Hi,") : (first ? `Bonjour ${esc(first)},` : "Bonjour,");
-  const btn = lang === "en" ? "Open my request" : "Ouvrir ma demande";
-  const bodyHtml = `<p>${hi}</p>${html}<p><a class="btn" href="${SITE}${url}">${btn}</a></p><p style="color:#6f6f6b;font-size:13px">${lang === "en" ? "Ooble OTC desk" : "Desk OTC d'Ooble"} · ${r.ref}</p>`;
-  await fetch("https://api.resend.com/emails", {
-    method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: Deno.env.get("EMAIL_FROM") ?? "Ooble <onboarding@resend.dev>", to: prof.email, reply_to: BOX,
-      subject: `${title} · ${r.ref}`, html: wrapCustomBody({ bodyHtml, assetBase: SITE }), text: `${body}\n\n${SITE}${url}`,
-    }),
-  }).catch((e) => console.warn("otc-desk: courriel", e));
+  if (!kind || !prof?.email) return;
+  // Nombres au format français : send-email les passe au format anglais pour un client anglophone.
+  const n2 = (v: number | null | undefined) => (v == null ? "" : new Intl.NumberFormat("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v)));
+  const link = r.tx_hash
+    ? `<a href="${EXPLORER[r.network] + r.tx_hash}" style="color:inherit;text-decoration:underline;">${esc(r.tx_hash.slice(0, 10))}…${esc(r.tx_hash.slice(-6))}</a>`
+    : "";
+  const vars: Record<string, string> = {
+    firstName: (prof.full_name ?? "").trim().split(/\s+/)[0] ?? "",
+    ref: r.ref, network: NET_NAME[r.network], address: r.wallet_address, orderUrl: `${SITE}${url}`,
+    cadAmount: n2(r.received_cad ?? r.cad_amount), usdtAmount: n2(r.usdc_amount ?? r.usdc_requested),
+    rate: r.rate != null ? new Intl.NumberFormat("fr-CA", { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(Number(r.rate)) : "",
+    depositAddress: r.deposit_address ?? "", payoutRef: r.payout_ref ?? (lang === "en" ? "N/A" : "N/D"),
+    payoutAccount: r.payout_account ? `${r.payout_holder ?? ""} · ${last4(r.payout_account)}` : "",
+    txLinkHtml: link,
+    ...extra,
+  };
+  await fetch(`${SB_URL}/functions/v1/send-email`, {
+    method: "POST", headers: { Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ to: prof.email, template: kind, lang, vars, replyTo: BOX }),
+  }).then(async (res) => { if (!res.ok) console.warn("otc-desk: courriel", kind, res.status, await res.text()); })
+    .catch((e) => console.warn("otc-desk: courriel", e));
 }
 
 async function notifyStaff(db: SupabaseClient, subject: string, text: string) {
@@ -150,12 +162,23 @@ async function complete(db: SupabaseClient, r: Row, hash: string, by: "oli" | "s
   }).eq("id", r.id);
   if (ue) throw new Error(ue.message);
   const link = EXPLORER[r.network] + hash;
-  await notifyClient(db, r, {
+  await notifyClient(db, { ...r, tx_hash: hash }, {
     fr: ["Vos USDC sont envoyés", `${usdc(r.usdc_amount)} envoyés sur ${NET_NAME[r.network]}.`,
       `<p>Vos <b>${usdc(r.usdc_amount)}</b> ont été envoyés sur ${NET_NAME[r.network]} à l'adresse ${esc(r.wallet_address)}.</p><p><a href="${link}">Voir la transaction</a></p>`],
     en: ["Your USDC has been sent", `${usdc(r.usdc_amount)} sent on ${NET_NAME[r.network]}.`,
       `<p>Your <b>${usdc(r.usdc_amount)}</b> has been sent on ${NET_NAME[r.network]} to ${esc(r.wallet_address)}.</p><p><a href="${link}">View the transaction</a></p>`],
-  });
+  }, "otc-buy-completed");
+}
+
+/** Coordonnées bancaires d'Ooble pour le courriel « virement à faire ». */
+async function bankVars(db: SupabaseClient): Promise<Record<string, string>> {
+  const { data: b } = await db.from("bank_accounts").select("beneficiary, institution, transit, account").eq("id", 1).maybeSingle();
+  const { data: c } = await db.from("company_profile").select("legal_name").eq("id", 1).maybeSingle();
+  const bank = b as { beneficiary?: string; institution?: string; transit?: string; account?: string } | null;
+  return {
+    beneficiary: (c as { legal_name?: string } | null)?.legal_name || bank?.beneficiary || "Ooble Technologies inc.",
+    institution: bank?.institution ?? "", transit: bank?.transit ?? "", account: bank?.account ?? "",
+  };
 }
 
 /** Vente : le virement au client est fait. La vente devient une commande terminée (registre). */
@@ -181,7 +204,7 @@ async function completeSell(db: SupabaseClient, r: Row, by: string, payoutRef: s
       `<p>Nous avons envoyé un virement de <b>${cad(r.received_cad)}</b> au compte ${last4(r.payout_account)} (${esc(r.payout_holder ?? "")}).</p><p>Selon votre banque, il apparaît sur votre compte d'ici 1 à 3 jours ouvrables.</p>`],
     en: ["Your transfer has been sent", `${cad(r.received_cad)} sent to account ${last4(r.payout_account)}.`,
       `<p>We sent a transfer of <b>${cad(r.received_cad)}</b> to account ${last4(r.payout_account)} (${esc(r.payout_holder ?? "")}).</p><p>Depending on your bank, it shows up within 1 to 3 business days.</p>`],
-  });
+  }, "otc-sell-completed", payoutRef ? { payoutRef } : {});
 }
 
 /** Vente : Oli cherche le dépôt du client parmi ceux relevés par sell-watch sur les adresses d'Ooble. */
@@ -370,6 +393,10 @@ Deno.serve(async (req) => {
       if (!error) row = data as Row; else if (!/duplicate|unique/i.test(error.message)) throw new Error(error.message);
     }
     if (!row) throw new Error("Référence indisponible, réessayez.");
+    await notifyClient(db, row, {
+      fr: ["Demande OTC reçue", `Votre demande de vente ${row.ref} est entre les mains du desk.`],
+      en: ["OTC request received", `Your sell request ${row.ref} is with the desk.`],
+    }, "otc-sell-request");
     await notifyStaff(db, `nouvelle vente ${row.ref}`, `Nouvelle demande de vente ${row.ref} : ${usdc(amountUsdc)} sur ${NET_NAME[network]} (≈ ${cad(estimate)}), par ${me.email}. Compte à payer : ${holder}, ${inst}-${transit}-${last4(account)}. À valider dans le desk OTC.`);
     return json({ ok: true, id: row.id, ref: row.ref });
   };
@@ -402,6 +429,10 @@ Deno.serve(async (req) => {
         if (!error) row = data as Row; else if (!/duplicate|unique/i.test(error.message)) throw new Error(error.message);
       }
       if (!row) throw new Error("Référence indisponible, réessayez.");
+      await notifyClient(db, row, {
+        fr: ["Demande OTC reçue", `Votre demande d'achat ${row.ref} est entre les mains du desk.`],
+        en: ["OTC request received", `Your buy request ${row.ref} is with the desk.`],
+      }, "otc-buy-request");
       await notifyStaff(db, `nouvelle demande ${row.ref}`, `Nouvelle demande d'achat ${row.ref} : ${cad(amount)} en USDC sur ${NET_NAME[network]}, par ${me.email}. À valider dans le desk OTC.`);
       return json({ ok: true, id: row.id, ref: row.ref });
     }
@@ -475,7 +506,7 @@ Deno.serve(async (req) => {
             `<p>Votre vente de <b>${amt}</b> est validée.</p><p>Envoyez-les sur <b>${NET_NAME[r.network]}</b>, depuis l'adresse ${esc(r.wallet_address)}, à l'adresse d'Ooble :</p><p style="font-family:monospace;word-break:break-all">${esc(dep)}</p><p>Le taux est celui du marché au moment où vos USDC arrivent ; nous vous écrivons alors avec le montant exact en dollars, puis nous faisons le virement à votre compte ${last4(r.payout_account)}.</p>`],
           en: ["Your OTC sale is approved", `Send ${amt} on ${NET_NAME[r.network]} to the address shown in the app.`,
             `<p>Your sale of <b>${amt}</b> is approved.</p><p>Send it on <b>${NET_NAME[r.network]}</b>, from ${esc(r.wallet_address)}, to Ooble's address:</p><p style="font-family:monospace;word-break:break-all">${esc(dep)}</p><p>The rate is the market rate when your USDC arrives; we will then write to you with the exact dollar amount and send the transfer to your account ${last4(r.payout_account)}.</p>`],
-        });
+        }, "otc-sell-approved", { depositAddress: dep });
         return json({ ok: true });
       }
       await db.from("otc_requests").update({ status: "approved", approved_at: new Date().toISOString(), approved_by: me.id }).eq("id", r.id);
@@ -485,7 +516,7 @@ Deno.serve(async (req) => {
           `<p>Votre demande d'achat de <b>${cad(r.cad_amount)}</b> en USDC est validée.</p><p>Faites un virement bancaire depuis un compte à votre nom vers le compte d'Ooble, en indiquant la référence <b>${r.ref}</b>. Les coordonnées et le document à télécharger sont dans l'app.</p><p>Le taux est celui du moment où votre virement est reçu (1 à 3 jours ouvrables) ; nous vous écrivons alors avec le montant exact d'USDC.</p>`],
         en: ["Your OTC request is approved", `Send your ${cad(r.cad_amount)} transfer with reference ${r.ref}.`,
           `<p>Your request to buy <b>${cad(r.cad_amount)}</b> of USDC is approved.</p><p>Send a bank transfer from an account in your name to Ooble's account, with the reference <b>${r.ref}</b>. The banking details and the document to download are in the app.</p><p>The rate is the one at the moment your transfer arrives (1 to 3 business days); we will then write to you with the exact USDC amount.</p>`],
-      });
+      }, "otc-buy-approved", await bankVars(db));
       return json({ ok: true });
     }
 
@@ -497,7 +528,7 @@ Deno.serve(async (req) => {
       await notifyClient(db, r, {
         fr: ["Votre demande OTC n'a pas été retenue", reason ?? "Écrivez à otc@ooble.ca pour en savoir plus.", `<p>Votre demande ${r.ref} n'a pas été retenue.</p>${reason ? `<p>${esc(reason)}</p>` : ""}<p>Pour toute question, répondez à ce courriel.</p>`],
         en: ["Your OTC request was not accepted", reason ?? "Write to otc@ooble.ca to learn more.", `<p>Your request ${r.ref} was not accepted.</p>${reason ? `<p>${esc(reason)}</p>` : ""}<p>Any question? Just reply to this email.</p>`],
-      });
+      }, "otc-refused", { reason: reason ?? "—" });
       return json({ ok: true });
     }
 
@@ -527,7 +558,7 @@ Deno.serve(async (req) => {
           `<p>Nous avons reçu vos <b>${usdc(amountUsdc)}</b>.</p><p>Taux du moment : <b>1 USDC = ${rate.toFixed(4)} $</b>, soit <b>${cad(due)}</b> que nous virons à votre compte ${last4(r.payout_account)}. Vous recevrez un message dès l'envoi du virement.</p>`],
         en: ["USDC received", `${usdc(amountUsdc)} received: ${cad(due)} at ${rate.toFixed(4)} $.`,
           `<p>We received your <b>${usdc(amountUsdc)}</b>.</p><p>Current rate: <b>1 USDC = ${rate.toFixed(4)} $</b>, so <b>${cad(due)}</b> will be transferred to your account ${last4(r.payout_account)}. You will get a message as soon as the transfer is sent.</p>`],
-      });
+      }, "otc-sell-received");
       return json({ ok: true, rate, cad: due, market, margin });
     }
 
@@ -562,7 +593,7 @@ Deno.serve(async (req) => {
           `<p>Nous avons reçu votre virement de <b>${cad(amount)}</b>.</p><p>Taux du moment : <b>1 USDC = ${rate.toFixed(4)} $</b>, soit <b>${usdc(amountUsdc)}</b> envoyés sur ${NET_NAME[r.network]} à l'adresse ${esc(r.wallet_address)}. Vous recevrez un message dès leur envoi.</p>`],
         en: ["Transfer received", `${cad(amount)} received: ${usdc(amountUsdc)} at ${rate.toFixed(4)} $.`,
           `<p>We received your transfer of <b>${cad(amount)}</b>.</p><p>Current rate: <b>1 USDC = ${rate.toFixed(4)} $</b>, so <b>${usdc(amountUsdc)}</b> will be sent on ${NET_NAME[r.network]} to ${esc(r.wallet_address)}. You will get a message as soon as they are sent.</p>`],
-      });
+      }, "otc-buy-received");
       return json({ ok: true, rate, usdc: amountUsdc, market, margin });
     }
 

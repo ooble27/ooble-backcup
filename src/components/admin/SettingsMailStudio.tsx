@@ -3,7 +3,7 @@
  *
  * 1. Galerie des trois styles, ouverte en grand comme dans un studio : on parcourt les styles
  *    et les courriels, en vue ordinateur ou téléphone, puis on choisit le style de tous les courriels.
- * 2. Les dix courriels, rangés par moment ; chacun s'ouvre dans un éditeur avec aperçu en direct :
+ * 2. Les courriels (desk OTC compris), rangés par moment ; chacun s'ouvre dans un éditeur avec aperçu en direct :
  *    style propre (facultatif), objet, titre, message, bouton, mots à glisser ({prénom}…).
  *
  * L'aperçu et l'envoi passent par le même moteur (supabase/functions/_shared/mailStudio.ts) :
@@ -20,7 +20,7 @@ import { Button } from "./ui";
 import { SaveBar } from "./settingsUi";
 import {
   STUDIO_MAILS as MAILS, MAIL_BY_ID, MAIL_STYLES, SAMPLE_VARS, SAMPLE_VARS_EN, composeMail, copyOf, effective, fillSample, styleFromDb, styleToDb, unknownTokens,
-  DEFAULT_COMPANY, type MailKind, type MailLang, type MailStyle,
+  DEFAULT_COMPANY, isOtcKind, type MailKind, type MailLang, type MailStyle,
 } from "../../../supabase/functions/_shared/mailStudio.ts";
 
 export const MS_CSS = `
@@ -105,14 +105,19 @@ export function useMailDesigns() {
   const [texts, setTexts] = useState<Texts>(() => peek<Texts>("st.mailtexts")?.value ?? {});
   const [err, setErr] = useState<string | null>(null);
   const reload = useCallback(async () => {
-    const [looks, words] = await Promise.all([
+    // Les courriels du desk OTC ont leurs tables jumelles (otc_mail_designs, otc_mail_texts).
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const otcFrom = supabase.from as any;
+    const [looks, words, otcLooks, otcWords] = await Promise.all([
       supabase.from("mail_designs").select("kind, style"),
       supabase.from("mail_texts").select("kind, lang, subject, heading, lead, button"),
+      otcFrom("otc_mail_designs").select("kind, style") as Promise<{ data: Row[] | null; error: { message: string } | null }>,
+      otcFrom("otc_mail_texts").select("kind, lang, subject, heading, lead, button") as Promise<{ data: TextRow[] | null; error: { message: string } | null }>,
     ]);
-    const error = looks.error ?? words.error;
+    const error = looks.error ?? words.error ?? otcLooks.error ?? otcWords.error;
     if (error) { setErr(error.message); return; }
-    const next = Object.fromEntries((looks.data ?? []).map((r) => [r.kind, r as Row])) as Rows;
-    const nextTexts = Object.fromEntries((words.data ?? []).map((r) => [`${r.kind}:${r.lang}`, r as TextRow])) as Texts;
+    const next = Object.fromEntries([...(looks.data ?? []), ...(otcLooks.data ?? [])].map((r) => [r.kind, r as Row])) as Rows;
+    const nextTexts = Object.fromEntries([...(words.data ?? []), ...(otcWords.data ?? [])].map((r) => [`${r.kind}:${r.lang}`, r as TextRow])) as Texts;
     setRows(next); put("st.mails", next);
     setTexts(nextTexts); put("st.mailtexts", nextTexts);
     setErr(null);
@@ -327,9 +332,12 @@ function MailEditor({ kind, rows, texts, globalStyle, onBack, onOpen, reload }: 
     setBusy(true); setMsg(null);
     const { data: auth } = await supabase.auth.getSession();
     const stamp = { updated_at: new Date().toISOString(), updated_by: auth.session?.user?.id ?? null };
-    const results = await Promise.all([
-      supabase.from("mail_designs").upsert({ kind, style: styleToDb(style), ...stamp }),
-      ...langs.map(({ lang: l, t }) => supabase.from("mail_texts").upsert({ kind, lang: l, ...t, ...stamp })),
+    const otc = isOtcKind(kind);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const from = supabase.from as any;
+    const results: { error: { message: string } | null }[] = await Promise.all([
+      from(otc ? "otc_mail_designs" : "mail_designs").upsert({ kind, style: styleToDb(style), ...stamp }),
+      ...langs.map(({ lang: l, t }) => from(otc ? "otc_mail_texts" : "mail_texts").upsert({ kind, lang: l, ...t, ...stamp })),
     ]);
     const error = results.find((r) => r.error)?.error;
     if (!error) {
@@ -519,8 +527,8 @@ export default function SettingsMailStudio({ onBack }: { onBack: () => void }) {
   );
 
   const own = MAILS.filter((m) => rows && (ownStyle(rows[m.id]) || textLangs(texts, m.id).length > 0)).length;
-  const groups = (["Commandes", "Vérification", "Compte"] as const).map((g) => ({ g, list: MAILS.filter((m) => m.group === g) }));
-  const GROUP_DESC = { Commandes: "Du moment où le client commande jusqu'à la fin.", Vérification: "Les décisions de la conformité.", Compte: "L'arrivée d'un nouveau client." };
+  const groups = (["Commandes", "Desk OTC", "Vérification", "Compte"] as const).map((g) => ({ g, list: MAILS.filter((m) => m.group === g) }));
+  const GROUP_DESC = { Commandes: "Du moment où le client commande jusqu'à la fin.", "Desk OTC": "Achats et ventes de 10 000 $ et plus, par virement bancaire.", Vérification: "Les décisions de la conformité.", Compte: "L'arrivée d'un nouveau client." };
 
   return (
     <div className="st-page">
@@ -533,7 +541,7 @@ export default function SettingsMailStudio({ onBack }: { onBack: () => void }) {
           ? <>Vos courriels partent en style <span style={{ color: C.sun }}>{styleName(globalStyle)}</span><span className="mute">{own ? `, ${own} ${own > 1 ? "ont" : "a"} leur propre touche.` : "."}</span></>
           : <span className="mute">Studio des courriels</span>}
       </h2>
-      <p className="st-desc">Les dix courriels qu'Ooble envoie tout seul aux clients. Choisissez leur style, puis ajustez les textes de chacun. L'aperçu est exactement ce que reçoit le client ; le pied de page légal ne change pas.</p>
+      <p className="st-desc">Les courriels qu'Ooble envoie tout seul aux clients, desk OTC compris. Choisissez leur style, puis ajustez les textes de chacun. L'aperçu est exactement ce que reçoit le client ; le pied de page légal ne change pas.</p>
       {err && <p className="st-hint" style={{ color: C.coral }}>{err}</p>}
 
       <section style={{ marginTop: 52 }}>
@@ -617,7 +625,7 @@ export function MailStudioEntry({ onOpen }: { onOpen: () => void }) {
             Les courriels aux clients, <span style={{ color: C.t3 }}>dans le style de votre choix.</span>
           </span>
           <span style={{ display: "block", marginTop: 10, fontSize: 14, lineHeight: 1.6, color: C.t2, maxWidth: 440 }}>
-            Trois styles à essayer en grand, et les textes de chacun des dix courriels.{rows ? <> Aujourd'hui : <span style={{ color: C.sun }}>{styleName(globalStyle)}</span>.</> : null}
+            Trois styles à essayer en grand, et les textes de chacun des courriels.{rows ? <> Aujourd'hui : <span style={{ color: C.sun }}>{styleName(globalStyle)}</span>.</> : null}
           </span>
           <span className="ms-open">Ouvrir le studio<ArrowRight style={{ width: 17, height: 17 }} /></span>
         </span>

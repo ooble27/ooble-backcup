@@ -19,7 +19,13 @@ export const MAIL_STYLES: { id: MailStyle; name: string; line: string }[] = [
 export type MailKind =
   | "welcome" | "order-buy" | "order-sell" | "payment-received" | "usdt-received" | "order-completed"
   | "kyc-approved" | "kyc-rejected" | "kyb-approved" | "kyb-rejected"
-  | JourneyKind;
+  | OtcKind | JourneyKind;
+
+/** Courriels du desk OTC (achat et vente de 10 000 $ et plus, par virement bancaire). */
+export type OtcKind =
+  | "otc-buy-request" | "otc-buy-approved" | "otc-buy-received" | "otc-buy-completed"
+  | "otc-sell-request" | "otc-sell-approved" | "otc-sell-received" | "otc-sell-completed" | "otc-refused";
+export const isOtcKind = (k: string): k is OtcKind => k.startsWith("otc-");
 
 /** Courriels des parcours automatiques (Marketing › Parcours) : marketing, avec désabonnement. */
 export type JourneyKind = "j-verify-1" | "j-verify-2" | "j-first-buy" | "j-abandoned" | "j-winback" | "j-thanks";
@@ -43,7 +49,7 @@ export interface MailSpec {
   name: string;
   /** Quand il part, dit simplement. */
   when: string;
-  group: "Commandes" | "Vérification" | "Compte" | "Parcours";
+  group: "Commandes" | "Desk OTC" | "Vérification" | "Compte" | "Parcours";
   eyebrow: string;
   subject: string;
   heading: string;
@@ -63,6 +69,7 @@ export interface MailSpec {
 }
 
 const ORDER_TOKENS = ["référence", "montant CAD", "montant USDC", "réseau"];
+const OTC_TOKENS = ["prénom", "référence", "montant CAD", "montant USDC", "réseau"];
 
 export const MAILS: MailSpec[] = [
   {
@@ -174,6 +181,107 @@ export const MAILS: MailSpec[] = [
     rows: [],
     notice: "<strong>Ce qu'il faut corriger</strong><br>{{reason}}",
     tokens: ["prénom", "entreprise"],
+  },
+  {
+    id: "otc-buy-request", name: "Achat OTC : demande reçue", when: "Quand un client envoie une demande d'achat au desk OTC.", group: "Desk OTC",
+    phrase: "Votre demande d'achat de *{{cadAmount}} CAD* est bien reçue.",
+    eyebrow: "Desk OTC · Achat", subject: "Demande d'achat OTC reçue ({référence})",
+    heading: "Nous avons bien reçu votre demande d'achat",
+    lead: "Bonjour {prénom}, le desk OTC vérifie votre demande. Dès qu'elle est validée, vous recevez les coordonnées bancaires d'Ooble pour faire votre virement.",
+    button: "Suivre ma demande", url: "{{orderUrl}}",
+    rows: [["Référence", "{{ref}}", true], ["Montant", "{{cadAmount}} CAD"], ["Réseau", "{{network}}"], ["Adresse de réception", "{{address}}", true]],
+    hero: ["Montant", "{{cadAmount}} CAD"],
+    tokens: OTC_TOKENS,
+  },
+  {
+    id: "otc-buy-approved", name: "Achat OTC : virement à faire", when: "Quand le desk valide une demande d'achat : les coordonnées bancaires d'Ooble.", group: "Desk OTC",
+    phrase: "Votre demande est *validée*. Faites votre virement de *{{cadAmount}} CAD*.",
+    eyebrow: "Desk OTC · Achat", subject: "Votre demande OTC est validée : faites votre virement ({référence})",
+    heading: "Votre demande est validée : faites votre virement",
+    lead: "Faites un virement bancaire depuis un compte à votre nom vers le compte d'Ooble ci-dessous, en indiquant votre référence. Le taux est celui du marché au moment où votre virement arrive (1 à 3 jours ouvrables) : nous vous écrivons alors avec le montant exact d'USDC.",
+    button: "Voir mes coordonnées", url: "{{orderUrl}}",
+    rows: [["Référence à indiquer", "{{ref}}", true], ["Montant à virer", "{{cadAmount}} CAD"], ["Bénéficiaire", "{{beneficiary}}"], ["Institution", "{{institution}}", true], ["Transit", "{{transit}}", true], ["Compte", "{{account}}", true]],
+    hero: ["Montant à virer", "{{cadAmount}} CAD"],
+    notice: "Le virement doit venir d'un compte <strong>à votre nom</strong>. Un virement d'un tiers est renvoyé.",
+    tokens: OTC_TOKENS,
+  },
+  {
+    id: "otc-buy-received", name: "Achat OTC : virement reçu", when: "Quand le desk saisit le virement reçu : le taux et le montant d'USDC.", group: "Desk OTC",
+    phrase: "Virement reçu. Vous recevez *{{usdtAmount}} USDC*.",
+    eyebrow: "Desk OTC · Achat", subject: "Virement reçu : {montant USDC} USDC en route ({référence})",
+    heading: "Nous avons reçu votre virement",
+    lead: "Le taux est fixé au moment de la réception. Vos USDC partent vers votre adresse : vous recevez un message dès leur envoi.",
+    button: "Suivre ma demande", url: "{{orderUrl}}",
+    rows: [["Référence", "{{ref}}", true], ["Virement reçu", "{{cadAmount}} CAD"], ["Taux", "1 USDC = {{rate}} $"], ["Vous recevrez", "{{usdtAmount}} USDC"], ["Réseau", "{{network}}"], ["Adresse de réception", "{{address}}", true]],
+    hero: ["Vous recevrez", "{{usdtAmount}} USDC"],
+    tokens: OTC_TOKENS,
+  },
+  {
+    id: "otc-buy-completed", name: "Achat OTC : USDC envoyés", when: "Quand les USDC sont partis (hash collé par l'équipe ou trouvé par Oli).", group: "Desk OTC",
+    phrase: "Vos *{{usdtAmount}} USDC* sont envoyés.",
+    eyebrow: "Desk OTC · Achat", subject: "Vos USDC sont envoyés ({référence})",
+    heading: "Vos USDC sont envoyés",
+    lead: "C'est terminé. Les USDC sont sur la blockchain, en route vers votre adresse. Voici le récapitulatif.",
+    button: "Voir ma demande", url: "{{orderUrl}}",
+    rows: [["Référence", "{{ref}}", true], ["USDC envoyés", "{{usdtAmount}} USDC"], ["Payé", "{{cadAmount}} CAD"], ["Réseau", "{{network}}"], ["Adresse de réception", "{{address}}", true], ["Transaction", "{{txLinkHtml}}"]],
+    hero: ["USDC envoyés", "{{usdtAmount}} USDC"],
+    tokens: OTC_TOKENS,
+  },
+  {
+    id: "otc-sell-request", name: "Vente OTC : demande reçue", when: "Quand un client envoie une demande de vente au desk OTC.", group: "Desk OTC",
+    phrase: "Votre demande de vente de *{{usdtAmount}} USDC* est bien reçue.",
+    eyebrow: "Desk OTC · Vente", subject: "Demande de vente OTC reçue ({référence})",
+    heading: "Nous avons bien reçu votre demande de vente",
+    lead: "Bonjour {prénom}, le desk OTC vérifie votre demande et votre compte bancaire. Dès qu'elle est validée, vous recevez l'adresse où envoyer vos USDC. N'envoyez rien avant.",
+    button: "Suivre ma demande", url: "{{orderUrl}}",
+    rows: [["Référence", "{{ref}}", true], ["Vous envoyez", "{{usdtAmount}} USDC"], ["Estimation", "≈ {{cadAmount}} CAD"], ["Réseau", "{{network}}"], ["Payé au compte", "{{payoutAccount}}"]],
+    hero: ["Vous envoyez", "{{usdtAmount}} USDC"],
+    tokens: OTC_TOKENS,
+  },
+  {
+    id: "otc-sell-approved", name: "Vente OTC : USDC à envoyer", when: "Quand le desk valide une vente : l'adresse de dépôt d'Ooble.", group: "Desk OTC",
+    phrase: "Votre vente est *validée*. Envoyez *{{usdtAmount}} USDC*.",
+    eyebrow: "Desk OTC · Vente", subject: "Votre vente OTC est validée : envoyez vos USDC ({référence})",
+    heading: "Votre vente est validée : envoyez vos USDC",
+    lead: "Envoyez exactement ce montant, depuis l'adresse indiquée dans votre demande, à l'adresse de dépôt d'Ooble. Le taux est celui du marché au moment où vos USDC arrivent : nous vous écrivons alors avec le montant exact en dollars.",
+    button: "Voir ma demande", url: "{{orderUrl}}",
+    rows: [["Référence", "{{ref}}", true], ["Montant exact", "{{usdtAmount}} USDC"], ["Réseau", "{{network}}"], ["Adresse de dépôt d'Ooble", "{{depositAddress}}", true], ["Envoyer depuis", "{{address}}", true]],
+    hero: ["Montant exact", "{{usdtAmount}} USDC"],
+    notice: "Envoyez uniquement de l'USDC sur le réseau <strong>{{network}}</strong>. Un autre réseau entraînerait la perte des fonds.",
+    tokens: OTC_TOKENS,
+  },
+  {
+    id: "otc-sell-received", name: "Vente OTC : USDC reçus", when: "Quand le desk confirme les USDC reçus : le taux et le montant à virer.", group: "Desk OTC",
+    phrase: "USDC reçus. Vous recevez *{{cadAmount}} CAD*.",
+    eyebrow: "Desk OTC · Vente", subject: "USDC reçus : {montant CAD} CAD en préparation ({référence})",
+    heading: "Nous avons reçu vos USDC",
+    lead: "Le taux est fixé au moment de la réception. Nous préparons votre virement : vous recevez un message dès son envoi.",
+    button: "Suivre ma demande", url: "{{orderUrl}}",
+    rows: [["Référence", "{{ref}}", true], ["USDC reçus", "{{usdtAmount}} USDC"], ["Taux", "1 USDC = {{rate}} $"], ["Vous recevrez", "{{cadAmount}} CAD"], ["Virement au compte", "{{payoutAccount}}"], ["Dépôt", "{{txLinkHtml}}"]],
+    hero: ["Vous recevrez", "{{cadAmount}} CAD"],
+    tokens: OTC_TOKENS,
+  },
+  {
+    id: "otc-sell-completed", name: "Vente OTC : virement envoyé", when: "Quand l'équipe clique « Virement envoyé ».", group: "Desk OTC",
+    phrase: "Votre virement de *{{cadAmount}} CAD* est envoyé.",
+    eyebrow: "Desk OTC · Vente", subject: "Votre virement est envoyé ({référence})",
+    heading: "Votre virement est envoyé",
+    lead: "C'est terminé. Selon votre banque, le virement apparaît sur votre compte d'ici 1 à 3 jours ouvrables. Voici le récapitulatif.",
+    button: "Voir ma demande", url: "{{orderUrl}}",
+    rows: [["Référence", "{{ref}}", true], ["Virement envoyé", "{{cadAmount}} CAD"], ["USDC vendus", "{{usdtAmount}} USDC"], ["Au compte", "{{payoutAccount}}"], ["Référence du virement", "{{payoutRef}}"]],
+    hero: ["Virement envoyé", "{{cadAmount}} CAD"],
+    tokens: OTC_TOKENS,
+  },
+  {
+    id: "otc-refused", name: "OTC : demande non retenue", when: "Quand le desk refuse une demande d'achat ou de vente, avec le motif.", group: "Desk OTC",
+    phrase: "Votre demande OTC n'est ~pas retenue~.",
+    eyebrow: "Desk OTC", subject: "Votre demande OTC n'a pas été retenue ({référence})",
+    heading: "Votre demande n'a pas été retenue",
+    lead: "Bonjour {prénom}, le desk OTC n'a pas pu donner suite à votre demande {référence}. Pour toute question, répondez simplement à ce courriel.",
+    button: "Voir ma demande", url: "{{orderUrl}}",
+    rows: [],
+    notice: "<strong>Motif</strong><br>{{reason}}",
+    tokens: OTC_TOKENS,
   },
   {
     id: "j-verify-1", name: "Il reste une étape", when: "Inscrite depuis 2 jours, vérification d'identité pas commencée.", group: "Parcours", marketing: true,
@@ -397,6 +505,89 @@ export const MAIL_EN: Record<MailKind, MailCopy> = {
     rows: [],
     hero: ["First transaction", "Complete"],
     phrase: "Thank you for your *first transaction*, {{firstName}}.",
+  },
+  "otc-buy-request": {
+    eyebrow: "OTC desk · Buy", subject: "OTC buy request received ({référence})",
+    heading: "We received your buy request",
+    lead: "Hi {prénom}, the OTC desk is reviewing your request. Once it's approved, you'll get Ooble's banking details to send your transfer.",
+    button: "Track my request",
+    rows: [["Reference", "{{ref}}", true], ["Amount", "{{cadAmount}} CAD"], ["Network", "{{network}}"], ["Receiving address", "{{address}}", true]],
+    hero: ["Amount", "{{cadAmount}} CAD"],
+    phrase: "Your buy request for *{{cadAmount}} CAD* is received.",
+  },
+  "otc-buy-approved": {
+    eyebrow: "OTC desk · Buy", subject: "Your OTC request is approved: send your transfer ({référence})",
+    heading: "Your request is approved: send your transfer",
+    lead: "Send a bank transfer from an account in your name to Ooble's account below, with your reference. The rate is the market rate when your transfer arrives (1 to 3 business days): we'll then write to you with the exact USDC amount.",
+    button: "See my details",
+    rows: [["Reference to include", "{{ref}}", true], ["Amount to send", "{{cadAmount}} CAD"], ["Beneficiary", "{{beneficiary}}"], ["Institution", "{{institution}}", true], ["Transit", "{{transit}}", true], ["Account", "{{account}}", true]],
+    hero: ["Amount to send", "{{cadAmount}} CAD"],
+    notice: "The transfer must come from an account <strong>in your name</strong>. A third-party transfer is returned.",
+    phrase: "Your request is *approved*. Send your *{{cadAmount}} CAD* transfer.",
+  },
+  "otc-buy-received": {
+    eyebrow: "OTC desk · Buy", subject: "Transfer received: {montant USDC} USDC on the way ({référence})",
+    heading: "We received your transfer",
+    lead: "The rate is set at the moment of receipt. Your USDC is heading to your address: you'll get a message as soon as it's sent.",
+    button: "Track my request",
+    rows: [["Reference", "{{ref}}", true], ["Transfer received", "{{cadAmount}} CAD"], ["Rate", "1 USDC = {{rate}} $"], ["You'll receive", "{{usdtAmount}} USDC"], ["Network", "{{network}}"], ["Receiving address", "{{address}}", true]],
+    hero: ["You'll receive", "{{usdtAmount}} USDC"],
+    phrase: "Transfer received. You get *{{usdtAmount}} USDC*.",
+  },
+  "otc-buy-completed": {
+    eyebrow: "OTC desk · Buy", subject: "Your USDC has been sent ({référence})",
+    heading: "Your USDC has been sent",
+    lead: "All done. The USDC is on the blockchain, on its way to your address. Here's the summary.",
+    button: "See my request",
+    rows: [["Reference", "{{ref}}", true], ["USDC sent", "{{usdtAmount}} USDC"], ["Paid", "{{cadAmount}} CAD"], ["Network", "{{network}}"], ["Receiving address", "{{address}}", true], ["Transaction", "{{txLinkHtml}}"]],
+    hero: ["USDC sent", "{{usdtAmount}} USDC"],
+    phrase: "Your *{{usdtAmount}} USDC* has been sent.",
+  },
+  "otc-sell-request": {
+    eyebrow: "OTC desk · Sell", subject: "OTC sell request received ({référence})",
+    heading: "We received your sell request",
+    lead: "Hi {prénom}, the OTC desk is reviewing your request and your bank account. Once it's approved, you'll get the address to send your USDC to. Don't send anything before.",
+    button: "Track my request",
+    rows: [["Reference", "{{ref}}", true], ["You send", "{{usdtAmount}} USDC"], ["Estimate", "≈ {{cadAmount}} CAD"], ["Network", "{{network}}"], ["Paid to", "{{payoutAccount}}"]],
+    hero: ["You send", "{{usdtAmount}} USDC"],
+    phrase: "Your sell request for *{{usdtAmount}} USDC* is received.",
+  },
+  "otc-sell-approved": {
+    eyebrow: "OTC desk · Sell", subject: "Your OTC sale is approved: send your USDC ({référence})",
+    heading: "Your sale is approved: send your USDC",
+    lead: "Send exactly this amount, from the address in your request, to Ooble's deposit address. The rate is the market rate when your USDC arrives: we'll then write to you with the exact dollar amount.",
+    button: "See my request",
+    rows: [["Reference", "{{ref}}", true], ["Exact amount", "{{usdtAmount}} USDC"], ["Network", "{{network}}"], ["Ooble's deposit address", "{{depositAddress}}", true], ["Send from", "{{address}}", true]],
+    hero: ["Exact amount", "{{usdtAmount}} USDC"],
+    notice: "Send only USDC on the <strong>{{network}}</strong> network. Any other network means the funds are lost.",
+    phrase: "Your sale is *approved*. Send *{{usdtAmount}} USDC*.",
+  },
+  "otc-sell-received": {
+    eyebrow: "OTC desk · Sell", subject: "USDC received: {montant CAD} CAD being prepared ({référence})",
+    heading: "We received your USDC",
+    lead: "The rate is set at the moment of receipt. We're preparing your transfer: you'll get a message as soon as it's sent.",
+    button: "Track my request",
+    rows: [["Reference", "{{ref}}", true], ["USDC received", "{{usdtAmount}} USDC"], ["Rate", "1 USDC = {{rate}} $"], ["You'll receive", "{{cadAmount}} CAD"], ["Transfer to", "{{payoutAccount}}"], ["Deposit", "{{txLinkHtml}}"]],
+    hero: ["You'll receive", "{{cadAmount}} CAD"],
+    phrase: "USDC received. You get *{{cadAmount}} CAD*.",
+  },
+  "otc-sell-completed": {
+    eyebrow: "OTC desk · Sell", subject: "Your transfer has been sent ({référence})",
+    heading: "Your transfer has been sent",
+    lead: "All done. Depending on your bank, the transfer shows up in your account within 1 to 3 business days. Here's the summary.",
+    button: "See my request",
+    rows: [["Reference", "{{ref}}", true], ["Transfer sent", "{{cadAmount}} CAD"], ["USDC sold", "{{usdtAmount}} USDC"], ["To account", "{{payoutAccount}}"], ["Transfer reference", "{{payoutRef}}"]],
+    hero: ["Transfer sent", "{{cadAmount}} CAD"],
+    phrase: "Your *{{cadAmount}} CAD* transfer has been sent.",
+  },
+  "otc-refused": {
+    eyebrow: "OTC desk", subject: "Your OTC request was not accepted ({référence})",
+    heading: "Your request was not accepted",
+    lead: "Hi {prénom}, the OTC desk couldn't proceed with your request {référence}. Any question? Just reply to this email.",
+    button: "See my request",
+    rows: [],
+    notice: "<strong>Reason</strong><br>{{reason}}",
+    phrase: "Your OTC request was ~not accepted~.",
   },
 };
 
@@ -644,6 +835,13 @@ export function unknownTokens(kind: MailKind, s: string): string[] {
   return [...new Set([...stripBraces(s).matchAll(/\{([^{}]{1,30})\}/g)].map((m) => m[1]).filter((k) => !allowed.includes(k)))];
 }
 
+/** Valeurs d'exemple des courriels OTC (les deux langues). */
+const OTC_SAMPLE: Record<string, string> = {
+  address: "0x5aB3c9E1d2F4a6B8c0D1e2F3a4B5c6D7e8F9a0B1", rate: "1,3877",
+  beneficiary: "Ooble Technologies inc.", institution: "815", transit: "00000", account: "0000000",
+  payoutAccount: "Marie Tremblay · •••2879", payoutRef: "CONF-48213",
+};
+
 /** Valeurs d'exemple pour l'aperçu (un faux client, une fausse commande). */
 export const SAMPLE_VARS_EN: Record<string, string> = {
   firstName: "Emily", ref: "OOB-3F9A21C4", cadAmount: "1,250.00", usdtAmount: "912.40", network: "Polygon",
@@ -657,6 +855,7 @@ export const SAMPLE_VARS_EN: Record<string, string> = {
   depositAddress: "TXa9Pq3mLk2Vd8Rf6Hs1Ny4Bc7Ue5Jw0Zt",
   reason: "The photo of your ID is blurry: all four corners must be visible.",
   orderUrl: "#", verifyUrl: "#", appUrl: "#", retryUrl: "#", verifyIdUrl: "#", buyUrl: "#", unsubscribeUrl: "#",
+  ...OTC_SAMPLE, rate: "1.3877",
 };
 export const SAMPLE_VARS: Record<string, string> = {
   ...Object.fromEntries(Object.values(TOKENS).map((t) => [t.v, t.sample])),
@@ -669,6 +868,7 @@ export const SAMPLE_VARS: Record<string, string> = {
   depositAddress: "TXa9Pq3mLk2Vd8Rf6Hs1Ny4Bc7Ue5Jw0Zt",
   reason: "La photo de la pièce d'identité est floue : les quatre coins doivent être visibles.",
   orderUrl: "#", verifyUrl: "#", appUrl: "#", retryUrl: "#", verifyIdUrl: "#", buyUrl: "#", unsubscribeUrl: "#",
+  ...OTC_SAMPLE,
 };
 
 /** Remplit les {{variables}} avec des valeurs d'exemple (échappées, sauf les *Html). */
