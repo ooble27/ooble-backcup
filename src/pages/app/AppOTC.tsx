@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import AppShell from "@/components/app/AppShell";
 import CopyRow from "@/components/app/CopyRow";
 import RecipientBook from "@/components/app/RecipientBook";
-import { NETWORKS, openNetworks, type NetId } from "@/components/app/networks";
+import { NET_DB, NETWORKS, openNetworks, type NetId } from "@/components/app/networks";
 import { Action, Actions, AmountField, ClosedPage, Facts, NetworkPick, StepHeader } from "@/components/app/Flat";
 import { useUsdtRate } from "@/hooks/useUsdtRate";
 import { useAuth } from "@/lib/auth";
@@ -116,7 +116,7 @@ function OtcFlow() {
     if (side === "buy") {
       try {
         const res = await otcCall<{ id: string; ref: string }>("submit", {
-          network: net, address, cadAmount: cad, usage: tr(usage, "fr"), source: tr(source, "fr"), note: note.trim() || null,
+          network: net ? NET_DB[net] : null, address, cadAmount: cad, usage: tr(usage, "fr"), source: tr(source, "fr"), note: note.trim() || null,
         });
         navigate(`/app/otc/${res.id}`, { replace: true });
       } catch (e) {

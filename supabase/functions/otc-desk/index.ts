@@ -256,7 +256,10 @@ Deno.serve(async (req) => {
     if (action === "submit") {
       const { data: s } = await db.from("app_settings").select("otc_enabled").eq("id", 1).maybeSingle();
       if (!(s as { otc_enabled?: boolean } | null)?.otc_enabled && !roles.length) return json({ error: "Le desk OTC n'est pas encore ouvert." }, 403);
-      const network = String(body.network ?? "") as Net;
+      // Accepte aussi les noms internes de l'app (bnb, matic, sol, avax).
+      const ALIAS: Record<string, Net> = { bnb: "bep20", matic: "polygon", sol: "spl", avax: "avalanche" };
+      const raw = String(body.network ?? "").toLowerCase();
+      const network = (ALIAS[raw] ?? raw) as Net;
       const address = String(body.address ?? "").trim();
       const amount = Math.round(Number(body.cadAmount) * 100) / 100;
       if (!(network in NET_NAME)) return json({ error: "Réseau non disponible." }, 400);
