@@ -11,6 +11,7 @@ import { Button, Notice, SidePanel } from "./ui";
 import { DataTable, Section, type Column } from "./layout";
 import { GR_CSS, Opts } from "./GrowthPanel";
 import { Hero } from "./heroes";
+import { DayDots, Rings, VizTitle, type RingItem } from "./vizArt";
 import { ago } from "./settingsUi";
 import { networkLive, openAssets } from "@/lib/assets";
 
@@ -36,74 +37,42 @@ function Spark({ points }: { points: { day: string; usdt: number }[] }) {
   );
 }
 
-/** Stock de chaque réseau : disponible, réservé par les achats en cours, et le seuil d'alerte (trait). */
-function StockBars({ rows, sym }: { rows: StockRow[]; sym: string }) {
-  const [hover, setHover] = useState<string | null>(null);
+const RING_COLORS = [C.vzGreen, C.vzIndigo, C.sun, C.sage];
+
+/** Un anneau par réseau : la part disponible du plus gros stock, et le seuil d'alerte en repère. */
+function StockRings({ rows, sym, total }: { rows: StockRow[]; sym: string; total: number }) {
   if (!rows.length) return null;
   const max = Math.max(1, ...rows.map((r) => Math.max(r.usdt ?? 0, r.alertEnabled ? r.threshold : 0)));
-  const pc = (n: number) => `${Math.max(0, Math.min(100, (n / max) * 100))}%`;
-  const h = rows.find((r) => r.network === hover);
+  const items: RingItem[] = [...rows].sort((x, y) => (y.available ?? 0) - (x.available ?? 0)).map((r, i) => {
+    const avail = Math.max(0, r.available ?? 0), low = r.alertEnabled && avail < r.threshold;
+    return {
+      id: r.network, label: NET_NAME[r.network] ?? r.network, value: avail, max, mark: r.alertEnabled ? r.threshold : undefined,
+      color: low ? C.vzCoral : RING_COLORS[i % RING_COLORS.length],
+      note: `${low ? "Sous le seuil · " : ""}${nfUsdt.format(r.reserved)} réservés`,
+    };
+  });
   return (
-    <div style={{ display: "grid", gap: 14 }} onMouseLeave={() => setHover(null)}>
-      <span style={{ fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", fontWeight: 500, color: C.t3 }}>Stock par réseau</span>
-      {rows.map((r) => {
-        const avail = Math.max(0, r.available ?? 0), low = r.alertEnabled && avail < r.threshold;
-        return (
-          <div key={r.network} onMouseEnter={() => setHover(r.network)} style={{ display: "grid", gap: 6, cursor: "default" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-              {NET_LOGO[r.network] && <img src={NET_LOGO[r.network]} alt="" style={{ width: 16, height: 16, borderRadius: 99 }} />}
-              <span style={{ color: C.t1 }}>{NET_NAME[r.network] ?? r.network}</span>
-              <span style={{ marginLeft: "auto", fontVariantNumeric: "tabular-nums", color: low ? C.coral : C.t2 }}>{nfUsdt.format(avail)} {sym}</span>
-            </div>
-            <div style={{ position: "relative", height: 10, borderRadius: 99, background: C.l2 }}>
-              <div style={{ position: "absolute", inset: 0, display: "flex", borderRadius: 99, overflow: "hidden" }}>
-                <span style={{ width: pc(avail), background: low ? C.vzCoral : C.vzGreen }} />
-                <span style={{ width: pc(r.reserved), background: C.vzIndigo, opacity: 0.75 }} />
-              </div>
-              {r.alertEnabled && <span aria-hidden style={{ position: "absolute", left: pc(r.threshold), top: -4, bottom: -4, width: 2, borderRadius: 2, background: C.t1, opacity: 0.55 }} />}
-            </div>
-          </div>
-        );
-      })}
-      <div className="hz-cap" style={{ marginTop: 0, display: "flex", gap: 14, flexWrap: "wrap" }}>
-        {h ? <span style={{ color: C.t1 }}>{NET_NAME[h.network] ?? h.network} : solde {nfUsdt.format(h.usdt ?? 0)}, réservé {nfUsdt.format(h.reserved)} ({h.reservedN} achat{h.reservedN > 1 ? "s" : ""}){h.alertEnabled ? `, alerte sous ${nfUsdt.format(h.threshold)}` : ""}</span>
-          : <><span style={{ color: C.vzGreen }}>Disponible</span><span style={{ color: C.vzIndigo }}>Réservé</span><span>Trait : seuil d'alerte</span></>}
-      </div>
+    <div style={{ display: "grid", gap: 14 }}>
+      <VizTitle>Disponible par réseau · trait : seuil d'alerte</VizTitle>
+      <Rings items={items} center={nfUsdt.format(total)} centerSub={`${sym} disponibles`} />
     </div>
   );
 }
 
-/** Le stock total jour par jour (somme des réseaux), 30 derniers jours. */
-function StockTrend({ rows, sym }: { rows: StockRow[]; sym: string }) {
-  const [hover, setHover] = useState<number | null>(null);
+/** Le stock total jour par jour (somme des réseaux), en cercles. */
+function StockDays({ rows, sym }: { rows: StockRow[]; sym: string }) {
   const byDay = new Map<string, number>();
   for (const r of rows) for (const p of r.history) byDay.set(p.day, (byDay.get(p.day) ?? 0) + p.usdt);
-  const pts = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const pts = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, value]) => ({ day, value }));
   if (pts.length < 2) return null;
-  const W = 900, H = 140, max = Math.max(1, ...pts.map(([, v]) => v)), min = 0;
-  const x = (i: number) => (i / (pts.length - 1)) * W, y = (v: number) => H - 6 - ((v - min) / (max - min)) * (H - 20);
-  const line = pts.map(([, v], i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  const last = pts[pts.length - 1], first = pts[0];
-  const delta = last[1] - first[1];
-  const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-CA", { day: "numeric", month: "short" });
+  const delta = pts[pts.length - 1].value - pts[0].value;
   return (
-    <section style={{ marginTop: 30 }} onMouseLeave={() => setHover(null)}>
+    <section style={{ marginTop: 34, display: "grid", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-        <b style={{ fontSize: 15, fontWeight: 600, color: C.t1 }}>Stock total, {pts.length} derniers jours</b>
-        <span style={{ fontSize: 13, color: delta >= 0 ? C.sage : C.coral, fontVariantNumeric: "tabular-nums" }}>{delta >= 0 ? "+" : "−"}{nfUsdt.format(Math.abs(delta))} {sym} sur la période</span>
+        <b style={{ fontSize: 15, fontWeight: 600, color: C.t1 }}>Le stock, jour par jour</b>
+        <span style={{ fontSize: 13, color: delta >= 0 ? C.sage : C.coral, fontVariantNumeric: "tabular-nums" }}>{delta >= 0 ? "+" : "−"}{nfUsdt.format(Math.abs(delta))} {sym} en {pts.length} jours</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: "100%", height: H, display: "block", marginTop: 14, overflow: "visible" }} role="img"
-        aria-label={`Stock total sur ${pts.length} jours : de ${nfUsdt.format(first[1])} à ${nfUsdt.format(last[1])} ${sym}.`}>
-        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={0} x2={W} y1={y(max * f)} y2={y(max * f)} stroke={C.bds} vectorEffect="non-scaling-stroke" />)}
-        <path d={`${line} L${W},${H} L0,${H} Z`} fill={C.vzGreen} opacity={0.12} />
-        <path d={line} fill="none" stroke={C.vzGreen} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={0} y2={H} stroke={C.t3} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
-        {pts.map((_, i) => <rect key={i} x={x(i) - W / pts.length / 2} y={0} width={W / pts.length} height={H} fill="transparent" onMouseEnter={() => setHover(i)} />)}
-      </svg>
-      <div className="hz-cap" style={{ display: "flex", justifyContent: "space-between" }}>
-        <span>{hover !== null ? `${fmtDay(pts[hover][0])} : ${nfUsdt.format(pts[hover][1])} ${sym}` : fmtDay(first[0])}</span>
-        <span>{fmtDay(last[0])}</span>
-      </div>
+      <DayDots points={pts} unit={sym} />
     </section>
   );
 }
@@ -184,9 +153,9 @@ const TreasuryPanel = () => {
           icon={busy ? <Loader2 style={{ width: 14, height: 14, animation: "spin 1s linear infinite" }} /> : <RefreshCw style={{ width: 14, height: 14 }} />}>
           {busy ? "Relevé…" : "Relever maintenant"}
         </Button>}>
-        {live.length > 0 ? <StockBars rows={live} sym={SYM[asset]} /> : null}
+        {live.length > 0 ? <StockRings rows={live} sym={SYM[asset]} total={available} /> : null}
       </Hero>
-      <StockTrend rows={live} sym={SYM[asset]} />
+      <StockDays rows={live} sym={SYM[asset]} />
 
       <p style={{ margin: "18px 0 0", fontSize: 15, lineHeight: 1.9, color: C.t2 }}>
         Stock en {open.length > 1 ? <Opts value={asset} options={open.map((a) => ({ v: a.id, label: a.symbol }))} onChange={(v) => setAsset(v as StockRow["asset"])} /> : <b style={{ color: C.t1, fontWeight: 600 }}>{SYM[asset]}</b>}
