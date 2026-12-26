@@ -582,8 +582,8 @@ const dict = {
   },
   "faqp.msbQ": { fr: "Ooble est-elle inscrite auprès du CANAFE ?", en: "Is Ooble registered with FINTRAC?" },
   "faqp.msbA": {
-    fr: "Oui. Ooble est inscrite auprès du CANAFE comme entreprise de services monétaires depuis le 6 octobre 2026, sous le numéro N300001729. Vous pouvez le vérifier dans le registre public du CANAFE. Comme toute entreprise inscrite, Ooble vérifie l'identité de ses clients, conserve les dossiers exigés et déclare les opérations prévues par la loi. Au Québec, Ooble est aussi titulaire du permis d'entreprise de services monétaires n° 0000000000023187 délivré par Revenu Québec.",
-    en: "Yes. Ooble has been registered with FINTRAC as a money services business since October 6, 2026, under number N300001729. You can check it in FINTRAC's public registry. Like every registered business, Ooble verifies its clients' identity, keeps the required records and reports the transactions required by law. In Quebec, Ooble also holds money services business licence no. 0000000000023187 issued by Revenu Québec.",
+    fr: "Oui. Ooble est inscrite auprès du CANAFE comme entreprise de services monétaires depuis le 6 octobre 2026, sous le numéro N300001729. Vous pouvez le vérifier dans le registre public du CANAFE. Comme toute entreprise inscrite, Ooble vérifie l'identité de ses clients, conserve les dossiers exigés et déclare les opérations prévues par la loi. Au Québec, Ooble est aussi titulaire du permis d'entreprise de services monétaires n° 23187 délivré par Revenu Québec.",
+    en: "Yes. Ooble has been registered with FINTRAC as a money services business since October 6, 2026, under number N300001729. You can check it in FINTRAC's public registry. Like every registered business, Ooble verifies its clients' identity, keeps the required records and reports the transactions required by law. In Quebec, Ooble also holds money services business licence no. 23187 issued by Revenu Québec.",
   },
   "faqp.scamQ": { fr: "Quelqu'un me demande d'acheter des USDC pour lui", en: "Someone is asking me to buy USDC for them" },
   "faqp.scamA": {

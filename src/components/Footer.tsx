@@ -83,10 +83,16 @@ const Footer = () => {
 
         <div className="flex items-center gap-2.5 border-b py-5 text-xs text-muted-foreground">
           <CanadaFlag className="h-3.5 w-7 shrink-0 rounded-[2px] shadow-[0_0_0_1px_rgba(0,0,0,0.08)]" />
-          <span>
-            FINTRAC <span className="font-medium tabular-nums text-foreground/80">{FINTRAC_MSB_NUMBER}</span>
-            {/* Permis de Revenu Québec : affiché seulement une fois délivré (lib/legal.ts). */}
-            {ESM_PERMIT_NUMBER && <> · {t("footer.esmPermit")} <span className="font-medium tabular-nums text-foreground/80">{ESM_PERMIT_NUMBER}</span></>}
+          <span className="flex flex-col gap-1 text-[13px] leading-snug">
+            <span>
+              FINTRAC <span className="font-medium tabular-nums text-foreground/80">{FINTRAC_MSB_NUMBER}</span>
+            </span>
+            {/* Permis de Revenu Québec (LESM art. 22.1), sous le numéro FINTRAC, bien lisible. */}
+            {ESM_PERMIT_NUMBER && (
+              <span>
+                {t("footer.esmPermit")} <span className="font-medium tabular-nums text-foreground/80">{ESM_PERMIT_NUMBER}</span>
+              </span>
+            )}
           </span>
           <div className="ml-auto flex items-center gap-1">
             {SOCIAL_LINKS.map((s) => (

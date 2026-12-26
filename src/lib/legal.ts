@@ -14,7 +14,7 @@ export const FINTRAC_REGISTERED_ON = "2026-10-06";
  * site et l'application). Avis de délivrance envoyé le 15 décembre 2026 (dossier EM0001), catégorie
  * « Transfert de fonds ». Valide du 1er avril au 31 mars : droits annuels à payer au plus tard le 31 mars.
  */
-export const ESM_PERMIT_NUMBER = "0000000000023187";
+export const ESM_PERMIT_NUMBER = "23187";
 export const ESM_PERMIT_ISSUED_ON = "2026-12-15";
 export const ESM_PERMIT_CATEGORY = "Transfert de fonds";
 
