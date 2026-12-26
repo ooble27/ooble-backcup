@@ -36,6 +36,7 @@ jobs:
           supabase functions deploy usdt-payout --project-ref uukxacjjviiktmbikdwp --no-verify-jwt --yes
           supabase functions deploy interac-ingest --project-ref uukxacjjviiktmbikdwp --no-verify-jwt --yes
           supabase functions deploy sumsub-webhook --project-ref uukxacjjviiktmbikdwp --no-verify-jwt --yes
+          supabase functions deploy sumsub-token --project-ref uukxacjjviiktmbikdwp --yes
           supabase functions deploy sell-watch --project-ref uukxacjjviiktmbikdwp --no-verify-jwt --yes
           supabase functions deploy delete-account --project-ref uukxacjjviiktmbikdwp --yes
           supabase functions deploy support-chat --project-ref uukxacjjviiktmbikdwp --yes
