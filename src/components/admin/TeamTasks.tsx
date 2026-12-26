@@ -214,8 +214,9 @@ export function TeamTasksView({ onChanged, onOpenOrder, onShowClient }: { onChan
   return (
     <div style={{ fontFamily: FONT }}>
       <style>{TV_CSS + GR_CSS + CSS}</style>
-      <section className="hz">
-        <div style={{ minWidth: 0 }}>
+      <section className={`hz${faces.length ? " viz" : ""}`}>
+        <div className="hz-y">
+          <p className="hz-eye">Tâches · {new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })}</p>
           <h2 className="hz-title">
             {!tasks ? <span className="mute">…</span> : mineOpen.length
               ? <><span style={{ color: C.coral }}>{mineOpen.length}</span> {plural(mineOpen.length, "tâche")} pour vous<span className="mute">{mineLate ? `, dont ${mineLate} en retard.` : "."}</span></>
@@ -224,7 +225,7 @@ export function TeamTasksView({ onChanged, onOpenOrder, onShowClient }: { onChan
           <p className="hz-sub">{tasks ? `${openAll} ${plural(openAll, "tâche ouverte", "tâches ouvertes")} dans l'équipe · ${doneWeek} ${plural(doneWeek, "terminée")} ces 7 derniers jours.` : ""}</p>
           <div style={{ marginTop: 18 }}><Button variant="primary" onClick={() => setEditing("new")} icon={<Plus style={{ width: 15, height: 15 }} />}>Nouvelle tâche</Button></div>
         </div>
-        <TeamFaces title="Qui a quoi" rows={faces} />
+        {faces.length > 0 && <div className="hz-v" style={{ justifyContent: "flex-start" }}><TeamFaces title="Qui a quoi" rows={faces} /></div>}
       </section>
 
       {/* Quelles tâches, et comment les voir : en toutes lettres sur ordinateur et tablette,

@@ -152,8 +152,8 @@ export function MySpace({ orders, onGo, onOpenOrder, canOrders, onChanged }: {
     <div style={{ fontFamily: FONT }}>
       <style>{TV_CSS + GR_CSS + CSS}</style>
 
-      <section className="hz" style={{ marginBottom: 0 }}>
-        <div style={{ minWidth: 0 }}>
+      <section className="hz viz" style={{ marginBottom: 0 }}>
+        <div className="hz-y">
           <div className="tv-rise" style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 18 }}>
             <button type="button" onClick={() => setProfile(true)} title="Modifier mon profil" aria-label="Modifier mon profil" style={{ all: "unset", cursor: "pointer", borderRadius: 99 }}>
               <TeamAvatar id={me} name={user?.name ?? "Vous"} size={60} presence />
@@ -180,7 +180,7 @@ export function MySpace({ orders, onGo, onOpenOrder, canOrders, onChanged }: {
             ))}
           </div>
         </div>
-        <div className="tv-rise" style={{ animationDelay: "160ms" }}>
+        <div className="hz-v tv-rise" style={{ animationDelay: "160ms", justifyContent: "flex-start" }}>
           {/* En haut à droite : qui est de garde, le planning et l'activité de l'équipe. */}
           <OnCallLine />
           <TeamFaces title="L'équipe" rows={faces} />

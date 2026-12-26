@@ -291,15 +291,11 @@ export function MarketingOverview({ onNew, onControl, onOpenCampaign, onAll, ref
   return (
     <div>
       <style>{MK_CSS}</style>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
-        <p style={{ margin: 0, fontSize: 14, color: C.coral }}>Marketing · vue d'ensemble</p>
-        <FilterChips value={period} onChange={setPeriod} options={PERIODS} />
-      </div>
-
-      {/* La phrase à gauche, le calendrier des envois à droite (en dessous sur petit écran). */}
-      <div style={{ display: "grid", gap: 32, marginTop: 14 }} className="grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
-        <div style={{ minWidth: 0 }}>
-          <h1 className="mk-hero">
+      {/* La bande jaune : la phrase de la période ; à côté, le calendrier des envois, sur le fond de la page. */}
+      <section className="hz viz">
+        <div className="hz-y">
+          <p className="hz-eye">Marketing · {new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })}</p>
+          <h1 className="hz-title">
             {!o ? <span className="mute">Marketing</span> : o.sent === 0 ? (
               <>Aucun courriel de campagne <span className="mute">{label}.</span></>
             ) : (
@@ -311,18 +307,21 @@ export function MarketingOverview({ onNew, onControl, onOpenCampaign, onAll, ref
               </>
             )}
           </h1>
-          <p className="mk-lead">
+          <p className="hz-sub">
             Une commande compte pour une campagne quand le destinataire commande dans les 7 jours qui suivent l'envoi.
             {o ? <> Aujourd'hui : {nf.format(o.today)} courriel{o.today > 1 ? "s" : ""} de campagne envoyé{o.today > 1 ? "s" : ""}.</> : null}
           </p>
           <ControlLine s={s} onOpen={onControl} />
-          <div style={{ marginTop: 26 }}>
-            <Button variant="primary" icon={<Megaphone style={{ width: 16, height: 16 }} />} onClick={onNew}>Nouvelle campagne</Button>
+          <div style={{ marginTop: 18, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <Button size="sm" variant="primary" icon={<Megaphone style={{ width: 14, height: 14 }} />} onClick={onNew}>Nouvelle campagne</Button>
           </div>
           {err && <p style={{ marginTop: 14, fontSize: 13.5, color: C.coral }}>{err}</p>}
         </div>
-        <SendCalendar days={days} upcoming={upcoming} />
-      </div>
+        <div className="hz-v bare" style={{ justifyContent: "flex-start", gap: 14 }}>
+          <div style={{ display: "flex", justifyContent: "flex-end" }}><FilterChips value={period} onChange={setPeriod} options={PERIODS} /></div>
+          <SendCalendar days={days} upcoming={upcoming} />
+        </div>
+      </section>
 
       {o && o.sent > 0 && (
         <section className="mk-sec">

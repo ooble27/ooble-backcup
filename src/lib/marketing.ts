@@ -52,7 +52,11 @@ export interface Overview {
 export async function fetchOverview(since: Date): Promise<Overview> {
   const { data, error } = await supabase.rpc("marketing_overview", { _since: since.toISOString() });
   if (error) throw new Error(error.message);
-  return data as unknown as Overview;
+  // Chaque chiffre est un nombre (0 si absent) : jamais « NaN » à l'écran.
+  const d = (data && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
+  const n = (k: string) => { const v = Number(d[k] ?? 0); return Number.isFinite(v) ? v : 0; };
+  return { campaigns: n("campaigns"), sent: n("sent"), delivered: n("delivered"), opened: n("opened"), clicked: n("clicked"),
+    orders: n("orders"), volume: n("volume"), today: n("today"), scheduled: n("scheduled") };
 }
 
 /** Un jour du calendrier des envois (heure de Montréal). */

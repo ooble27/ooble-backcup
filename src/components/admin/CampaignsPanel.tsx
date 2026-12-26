@@ -13,6 +13,7 @@
  * Chaque destinataire reçoit un lien de désabonnement personnel ; les
  * adresses désabonnées sont ignorées à l'envoi (Loi anti-pourriel).
  */
+import { Hero } from "./heroes";
 import { useEffect, useMemo, useRef, useState, useCallback, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -494,6 +495,11 @@ const CampaignsPanel = () => {
   return (
     <div>
       <style>{PANEL_CSS}</style>
+      {tab !== "overview" && <Hero eyebrow={`Marketing · ${new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })}`}
+        title={clientsLoading ? <span className="mute">…</span>
+          : <>{clients.length} contact{clients.length > 1 ? "s" : ""} à joindre<span className="mute">, {sent} courriel{sent > 1 ? "s" : ""} déjà envoyé{sent > 1 ? "s" : ""}.</span></>}
+        sub={<>{CAMPAIGN_TEMPLATES.length} modèles prêts, envoyés à chaque client dans sa langue{clientsLoading ? "" : ` (${english} en anglais)`}. Forfait d'envoi : {DAILY_EMAIL_LIMIT} courriels par jour, commandes comprises.</>}
+        action={<Button size="sm" variant="primary" icon={<Megaphone style={{ width: 14, height: 14 }} />} onClick={() => openStudio(CAMPAIGN_TEMPLATES[0].id, "fr")}>Nouvelle campagne</Button>} />}
       <Tabs value={tab} onChange={setTab} items={[
         { id: "overview", label: "Vue d'ensemble" },
         { id: "templates", label: "Modèles", count: CAMPAIGN_TEMPLATES.length },
@@ -511,29 +517,7 @@ const CampaignsPanel = () => {
         )}
         {tab === "templates" && (
           <>
-      {/* Ouverture : grande typographie aux couleurs d'Ooble, comme les pages OTC, Entreprises et FAQ. */}
-        <section className="cmp-hero">
-          <div style={{ position: "relative", zIndex: 1, minWidth: 0 }}>
-            <p className="cmp-rise" style={{ margin: 0, fontSize: 14, color: C.coral }}>Campagnes · en français et en anglais</p>
-            <h1 className="cmp-rise cmp-hero-title" style={{ animationDelay: "60ms" }}>
-              Faites parler d'<span style={{ color: C.coral }}>Ooble</span><br />
-              dans chaque <span style={{ color: C.sun }}>boîte mail.</span>
-            </h1>
-            <p className="cmp-rise" style={{ margin: "18px 0 0", maxWidth: 520, fontSize: 15.5, lineHeight: 1.65, color: C.t2, animationDelay: "120ms" }}>
-              {CAMPAIGN_TEMPLATES.length} modèles prêts, envoyés à chaque client dans sa langue.{" "}
-              {clientsLoading ? "" : <><span style={{ color: C.t1 }}>{clients.length} contacts</span>, dont {english} en anglais. </>}
-              {campaigns.length > 0 && <><span style={{ color: C.t1 }}>{sent} courriels</span> déjà envoyés. </>}
-            </p>
-            <div className="cmp-rise" style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginTop: 24, animationDelay: "180ms" }}>
-              <Button size="lg" variant="primary" icon={<Megaphone style={{ width: 16, height: 16 }} />} onClick={() => openStudio(CAMPAIGN_TEMPLATES[0].id, "fr")}>Nouvelle campagne</Button>
-              <span style={{ fontSize: 12.5, color: C.t3 }}>Forfait d'envoi : {DAILY_EMAIL_LIMIT} courriels par jour, commandes comprises.</span>
-            </div>
-          </div>
-          <div aria-hidden className="cmp-hero-art">
-            <img src="/illustrations/admin/campaigns.svg" alt="" style={{ display: "block", width: "100%", height: "auto", aspectRatio: "760 / 580" }} />
-          </div>
-        </section>
-            <div style={{ marginTop: 36 }}><TemplateGallery me={me} onUse={openStudio} /></div>
+            <TemplateGallery me={me} onUse={openStudio} />
           </>
         )}
         {tab === "history" && (

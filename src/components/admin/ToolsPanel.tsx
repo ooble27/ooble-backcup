@@ -2,6 +2,7 @@
  * Outils de l'équipe (Ressources › Outils) : les petits outils du quotidien, chacun avec sa scène animée.
  * Chacun ne voit que ceux de ses rôles ; chaque outil s'ouvre en volet, sans quitter la page.
  */
+import { Hero } from "./heroes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownLeft, ArrowDownUp, ArrowRight, ArrowUpRight, Building2, CalendarDays, Check, Clock3, Coins, Copy, ExternalLink, Hash, Landmark, Loader2,
@@ -351,24 +352,9 @@ export default function ToolsPanel({ onOpenOrder, onShowClient }: { onOpenOrder?
   return (
     <div className="tl-wrap">
       <style>{CSS}</style>
-      <section className="tl-hero">
-        <div>
-          <div className="tl-pair">
-            <span className="tl-coinwrap"><Coin id={a.id} size={44} /></span>
-            <span><b>{sym} / CAD</b><small>Taux à l'achat</small></span>
-          </div>
-          <p className="tl-rate">{rate ? rate4(buyShown) : "…"}<span>$</span></p>
-          {rate && (
-            <div className="tl-trio">
-              <span>Achat<b>{rate4(rate.buy)}</b></span>
-              <span>Vente<b>{rate4(rate.sell)}</b></span>
-              {rate.market != null && <span>Marché<b>{rate4(rate.market)}</b></span>}
-              {chg != null && <span>1 h<b className="tl-chg">{chg >= 0 ? "+" : ""}{num(chg, 3)} %</b></span>}
-            </div>
-          )}
-        </div>
-        <Spark pts={hist} color="#2775CA" />
-      </section>
+      <Hero eyebrow={`Outils · ${new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })}`}
+        title={rate ? <>{sym} à {rate4(buyShown)} $<span className="mute"> à l'achat ce moment-ci.</span></> : <span className="mute">…</span>}
+        sub={rate ? <>Achat {rate4(rate.buy)} $ · Vente {rate4(rate.sell)} ${rate.market != null ? ` · Marché ${rate4(rate.market)} $` : ""}{chg != null ? ` · ${chg >= 0 ? "+" : ""}${num(chg, 3)} % en 1 h` : ""}. Les calculettes et les vérifications du jour sont ci-dessous.</> : "Lecture du taux…"} />
       <div className="tl-stats">
         <div>
           <span className="tl-netrow">{OPEN_NETS.map((n) => <Coin key={n} id={n} net size={22} />)}</span>
