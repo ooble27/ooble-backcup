@@ -46,6 +46,7 @@ writeFileSync(join(DIST, "app-shell.html"), shell("Ooble"));
 // Tableau « Coup d'œil » : sa propre fiche d'application écrite dans le HTML (Safari la lit pour « Ajouter au Dock »).
 const glance = shell("Ooble · Coup d'œil")
   .replace('href="/manifest.json"', 'href="/manifest-coup-d-oeil.json"')
+  .replace('href="/icons/apple-touch-icon.png"', 'href="/icons/glance-apple.png"')
   .replace('name="apple-mobile-web-app-title" content="Ooble"', 'name="apple-mobile-web-app-title" content="Coup d\'œil"');
 if (!glance.includes("manifest-coup-d-oeil.json")) throw new Error("prerender: fiche du Coup d'œil introuvable");
 writeFileSync(join(DIST, "glance-shell.html"), glance);
