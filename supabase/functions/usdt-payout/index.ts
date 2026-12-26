@@ -41,6 +41,7 @@
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { caller } from "../_shared/guard.ts";
+import { teamMail } from "../_shared/mailStudio.ts";
 import {
   ASSETS, SUPPORTED, SafeError, balances, explorerUrl, fromAddress, hasAsset, hasKey, health, prepare, txState, validateAddress,
   type Asset, type Net,
@@ -409,11 +410,13 @@ async function alertLowStock(db: SupabaseClient, low: { net: string; asset: stri
   if (!to.length) { const s = Deno.env.get("STAFF_NOTIFICATION_EMAIL")?.trim(); to = s ? [s] : []; }
   if (!to.length) return false;
   const lines = low.map((l) => `${NET_LABEL[l.net] ?? l.net} : ${nfUsdt(l.available)} ${SYM(l.asset)} disponibles (seuil ${nfUsdt(l.threshold)})${l.gasLow ? ` · gaz bas : ${l.gas.toFixed(4)} ${l.gasSymbol}` : ""}`);
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#141414">
-    <p style="margin:0 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#777">Trésorerie</p>
-    <p style="margin:0 0 16px;font-size:20px;font-weight:bold">Stock bas à recharger</p>
-    ${lines.map((t) => `<p style="margin:0 0 6px">${t}</p>`).join("")}
-    <p style="margin:16px 0 0"><a href="${SITE}/admin" style="color:#141414">Ouvrir la Trésorerie</a></p></div>`;
+  const html = teamMail({
+    art: "stack", eyebrow: "Trésorerie · stock bas",
+    phrase: `Il faut *recharger* ${low.length > 1 ? "des portefeuilles" : "un portefeuille"} avant les prochains envois.`,
+    lead: "Sous le seuil, les envois automatiques s'arrêtent et les achats attendent dans la file.",
+    rows: low.map((l) => [NET_LABEL[l.net] ?? l.net, `${nfUsdt(l.available)} ${SYM(l.asset)} (seuil ${nfUsdt(l.threshold)})${l.gasLow ? ` · gaz bas : ${l.gas.toFixed(4)} ${l.gasSymbol}` : ""}`] as [string, string]),
+    button: "Ouvrir la Trésorerie", url: `${SITE}/admin`,
+  });
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },

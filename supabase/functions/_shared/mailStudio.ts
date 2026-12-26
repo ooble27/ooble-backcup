@@ -659,7 +659,7 @@ const brandMark = () => `<table role="presentation" cellpadding="0" cellspacing=
     <td style="vertical-align:middle;font:600 17px/1 ${POP};letter-spacing:-0.02em;color:${INK};">Ooble</td>
   </tr></table>`;
 
-interface Parts { kind?: MailKind; lang: MailLang; marketing?: boolean; eyebrow: string; heading: string; lead: string; button: string; url: string; rows: Row[]; hero?: [string, string]; notice?: string; phrase: string }
+interface Parts { kind?: MailKind; art?: string; team?: boolean; lang: MailLang; marketing?: boolean; eyebrow: string; heading: string; lead: string; button: string; url: string; rows: Row[]; hero?: [string, string]; notice?: string; phrase: string }
 
 function shell(opts: { lang: MailLang; bg: string; font: string; inner: string; preheader: string; poppins?: boolean }): string {
   return `<!doctype html>
@@ -694,7 +694,7 @@ ${opts.inner}
 </html>`;
 }
 
-function footer(c: MailCompany, tone: { text: string; link: string; rule: string; brand: string }, lang: MailLang, marketing = false, align: "left" | "center" = "left"): string {
+function footer(c: MailCompany, tone: { text: string; link: string; rule: string; brand: string }, lang: MailLang, marketing = false, align: "left" | "center" = "left", team = false): string {
   const en = lang === "en";
   const host = c.website.replace(/^https?:\/\//, "").replace(/\/$/, "");
   const contact = [c.email ? `<a href="mailto:${esc(c.email)}" style="color:${tone.link};text-decoration:none;">${esc(c.email)}</a>` : "",
@@ -709,11 +709,11 @@ function footer(c: MailCompany, tone: { text: string; link: string; rule: string
     ${c.license ? `<div style="margin-top:2px;">FINTRAC ${esc(c.license)}</div>` : ""}
     <div style="margin-top:12px;">${link("/faq", en ? "Help" : "Aide")}${link("/politique-confidentialite", en ? "Privacy" : "Confidentialité")}${link("/conditions-utilisation", en ? "Terms" : "Conditions")}</div>
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid ${tone.rule};">
-      ${en
+      ${team ? "Alerte interne, envoyée aux personnes choisies dans Réglages › Alertes de l'équipe." : en
         ? "You're receiving this email because you have an Ooble account. Questions? Just reply to this message and a team member will get back to you."
         : "Vous recevez ce courriel parce que vous avez un compte sur Ooble. Pour une question, répondez simplement à ce message : un membre de l'équipe vous répond."}
       ${marketing ? `<br /><a href="{{unsubscribeUrl}}" style="color:${tone.link};text-decoration:underline;">${en ? "Unsubscribe from these emails" : "Ne plus recevoir ces courriels"}</a>` : ""}
-      <br />&copy; {{year}} ${esc(c.legal)}.
+      <br />&copy; {{year}} ${esc(c.legal).replace(/\.$/, "")}.
     </div>
   </div>`;
 }
@@ -816,7 +816,7 @@ const SIG_ART: Record<MailKind, string> = {
 /** Signature : le style des courriels marketing. L'illustration à côté de la phrase, les détails en lignes fines. */
 function signature(p: Parts, c: MailCompany): string {
   const assets = `${c.website.replace(/\/$/, "")}/email-assets`;
-  const art = SIG_ART[p.kind ?? "welcome"] ?? "phone";
+  const art = p.art ?? SIG_ART[p.kind ?? "welcome"] ?? "phone";
   const ref = p.rows.find(([, v]) => v === "{{ref}}");
   const [hl, hv] = p.hero ?? ["", ""];
   const rows = p.rows.filter((r) => r !== ref && r[1] !== hv);
@@ -840,8 +840,24 @@ function signature(p: Parts, c: MailCompany): string {
   ${lines || (ref && !showHero) ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:${showHero ? 26 : 32}px 0 0;border-collapse:collapse;border-top:1px solid ${LINE};">${ref && !showHero ? line(ref[0], "{{ref}}", true) : ""}${lines}</table>` : ""}
   ${p.notice ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 0;"><tr><td bgcolor="#fff6dd" style="background:#fff6dd;border-radius:16px;padding:16px 18px;font:400 14px/1.65 ${POP};color:${BODY};">${p.notice}</td></tr></table>` : ""}
   <p style="margin:34px 0 0;"><a href="${p.url}" style="font:500 16px/1.4 ${POP};color:${INK};text-decoration:none;border-bottom:3px solid ${SUN};padding-bottom:3px;white-space:nowrap;">${p.button}&nbsp;&rarr;</a></p>
-  <div style="margin:52px 0 0;padding-top:22px;border-top:1px solid ${LINE};">${footer(c, { text: MUTE, link: BODY, rule: LINE, brand: INK }, p.lang, p.marketing)}</div>
+  <div style="margin:52px 0 0;padding-top:22px;border-top:1px solid ${LINE};">${footer(c, { text: MUTE, link: BODY, rule: LINE, brand: INK }, p.lang, p.marketing, "left", p.team)}</div>
 </div>`;
+}
+
+/**
+ * Courriel interne à l'équipe (nouvelle commande, desk OTC, trésorerie, contact), dans le style Signature
+ * des courriels clients. Les textes passés ici sont déjà échappés par l'appelant (HTML permis).
+ */
+export function teamMail(o: {
+  eyebrow: string; phrase: string; lead: string; rows?: Row[]; hero?: [string, string]; notice?: string;
+  button: string; url: string; art: string; preheader?: string;
+}, company: MailCompany = DEFAULT_COMPANY): string {
+  const parts: Parts = {
+    art: o.art, team: true, lang: "fr", eyebrow: o.eyebrow, heading: o.phrase, lead: o.lead, button: o.button, url: o.url,
+    rows: o.rows ?? [], hero: o.hero, notice: o.notice, phrase: keywords(o.phrase),
+  };
+  return shell({ lang: "fr", bg: BG.signature, font: POP, poppins: true, inner: signature(parts, company), preheader: o.preheader ?? "" })
+    .replace(/\{\{year\}\}/g, String(new Date().getFullYear())).replace(/\{\{\w+\}\}/g, "");
 }
 
 const BG: Record<MailStyle, string> = { signature: "#ffffff", sobre: "#f6f6f4", recu: "#ffffff", phrase: "#ffffff" };

@@ -41,7 +41,7 @@ import {
   eyebrow, heading, lead, dataRows, primaryButton,
   COMPANY,
 } from "./layout.ts";
-import { composeMail, isMailKind, isOtcKind, styleFromDb, type MailLang, type MailText } from "../_shared/mailStudio.ts";
+import { composeMail, isMailKind, isOtcKind, styleFromDb, teamMail, type MailLang, type MailText } from "../_shared/mailStudio.ts";
 
 
 /**
@@ -482,12 +482,15 @@ async function handleContact(c: ContactPayload, req: Request, apiKey: string, fr
   const staffTo = await staffRecipients();
   if (staffTo.length) {
     const site = Deno.env.get("SITE_URL") ?? "https://ooble.ca";
-    const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#141414">
-      <p style="margin:0 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#777">${otc ? "Desk OTC" : "Formulaire de contact"}</p>
-      <p style="margin:0 0 16px;font-size:20px;font-weight:bold">${escHtml(subject)}</p>
-      <p style="margin:0"><b>${escHtml(name)}</b> · ${escHtml(email)}${profile ? " · client Ooble" : ""}</p>
-      <p style="margin:16px 0;padding:16px;border:1px solid #e5e5e5;border-radius:10px;white-space:pre-wrap">${escHtml(message)}</p>
-      <p style="margin:0"><a href="${site}/admin" style="color:#141414">Répondre depuis la messagerie Ooble</a></p></div>`;
+    const html = teamMail({
+      art: otc ? "otc" : "chat",
+      eyebrow: otc ? "Desk OTC · nouvelle demande" : "Formulaire de contact",
+      phrase: `*${escHtml(name)}* vous écrit : ${escHtml(subject)}`,
+      lead: `${escHtml(email)}${profile ? " · client Ooble" : ""}. Répondez depuis la messagerie, ou directement à ce courriel.`,
+      notice: escHtml(message).replace(/\r?\n/g, "<br>"),
+      button: "Répondre depuis la messagerie",
+      url: `${site}/admin`,
+    });
     const res = await resendPost(apiKey, {
       from,
       to: staffTo,
@@ -512,38 +515,39 @@ async function handleContact(c: ContactPayload, req: Request, apiKey: string, fr
 // ce mail est un rappel poussé (« au cas où »).
 // ────────────────────────────────────────────────────────────
 
-function buildStaffNewOrder(order: StaffOrderPayload, assetBase: string) {
+const NET_NAME: Record<string, string> = { bep20: "BNB Chain", polygon: "Polygon", spl: "Solana", avalanche: "Avalanche", erc20: "Ethereum", trc20: "Tron" };
+
+function buildStaffNewOrder(order: StaffOrderPayload, _assetBase: string) {
   const isBuy = order.side === "buy";
-  const sideLabel = isBuy ? "Ordre d'achat" : "Ordre de vente";
-  const clientDisplay = order.clientName?.trim()
-    ? `${order.clientName.trim()} · ${order.clientEmail}`
-    : order.clientEmail;
-  const headline = isBuy
-    ? `Achat ${order.usdtAmount} USDT pour ${order.cadAmount} CAD`
-    : `Vente ${order.usdtAmount} USDT pour ${order.cadAmount} CAD`;
-  const addressLabel = isBuy ? "Adresse de réception client" : "Adresse de dépôt (Ooble)";
-
-  const bodyHtml =
-    eyebrow(`Nouvelle commande · ${sideLabel}`) +
-    heading(headline) +
-    lead(
-      isBuy
-        ? "Un client vient de placer un ordre d'achat. Vous devez confirmer la réception de l'Interac puis envoyer les USDT à l'adresse indiquée."
-        : "Un client vient de placer un ordre de vente. Vous devez confirmer la réception des USDT sur l'adresse de dépôt puis envoyer l'Interac.",
-    ) +
-    dataRows([
-      ["Client",     clientDisplay],
-      ["Référence",  order.ref,            true],
-      ["Montant CAD", `${order.cadAmount} CAD`],
-      ["Montant USDT", `${order.usdtAmount} USDT`],
-      ["Réseau",     order.network],
-      [addressLabel, order.address,        true],
-    ]) +
-    primaryButton(order.adminUrl, "Ouvrir dans le back-office");
-
+  const sym = (order.asset || "usdc").toUpperCase();
+  const net = NET_NAME[order.network] ?? order.network;
+  const sideLabel = isBuy ? "Achat" : "Vente";
+  const clientDisplay = order.clientName?.trim() ? `${order.clientName.trim()} · ${order.clientEmail}` : order.clientEmail;
+  const addressLabel = isBuy ? "Adresse du client" : "Adresse de dépôt Ooble";
+  const html = teamMail({
+    art: isBuy ? "exchange" : "stack",
+    eyebrow: `Nouvelle commande · ${sideLabel}`,
+    phrase: isBuy
+      ? `*${order.clientName?.trim() || "Un client"}* achète *${order.usdtAmount} ${sym}* pour ${order.cadAmount} $.`
+      : `*${order.clientName?.trim() || "Un client"}* vend *${order.usdtAmount} ${sym}* pour ${order.cadAmount} $.`,
+    lead: isBuy
+      ? "Dès que le virement Interac arrive, vérifiez qu'il vient d'un compte au nom du client, puis envoyez les USDC à l'adresse indiquée (ou laissez l'envoi automatique partir)."
+      : "Dès que les USDC arrivent sur l'adresse de dépôt, vérifiez le montant et le réseau, puis envoyez le virement Interac au client.",
+    hero: [isBuy ? "Montant à recevoir" : "Montant à verser", `${order.cadAmount} $`],
+    rows: [
+      ["Référence", order.ref, true],
+      ["Client", clientDisplay],
+      [isBuy ? "Le client reçoit" : "Le client envoie", `${order.usdtAmount} ${sym}`],
+      ["Réseau", net],
+      [addressLabel, order.address, true],
+    ],
+    button: "Ouvrir la commande",
+    url: order.adminUrl,
+    preheader: `${order.ref} · ${order.cadAmount} $ · ${net}`,
+  });
   return {
-    html: wrapCustomBody({ bodyHtml, assetBase }),
-    text: `${sideLabel} ${order.ref}\n\n${headline}\nClient : ${clientDisplay}\nRéseau : ${order.network}\n${addressLabel} : ${order.address}\n\nOuvrir : ${order.adminUrl}`,
-    subject: `Nouvelle commande ${isBuy ? "d'achat" : "de vente"} ${order.ref}`,
+    html,
+    text: `${sideLabel} ${order.ref}\n\n${order.usdtAmount} ${sym} pour ${order.cadAmount} $\nClient : ${clientDisplay}\nRéseau : ${net}\n${addressLabel} : ${order.address}\n\nOuvrir : ${order.adminUrl}`,
+    subject: `${sideLabel} ${order.cadAmount} $ · ${order.ref}`,
   };
 }

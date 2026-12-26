@@ -23,6 +23,7 @@
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { wrapCustomBody } from "../send-email/layout.ts";
+import { teamMail } from "../_shared/mailStudio.ts";
 import { caller } from "../_shared/guard.ts";
 
 const CORS = {
@@ -132,7 +133,7 @@ async function notifyStaff(db: SupabaseClient, subject: string, text: string) {
     method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: Deno.env.get("EMAIL_FROM") ?? "Ooble <onboarding@resend.dev>", to, subject: `Desk OTC · ${subject}`,
-      html: wrapCustomBody({ bodyHtml: `<p>${esc(text)}</p><p><a class="btn" href="${SITE}/admin?tab=otc">Ouvrir le desk OTC</a></p>`, assetBase: SITE }), text,
+      html: teamMail({ art: "otc", eyebrow: "Desk OTC", phrase: `*${esc(subject)}*`, lead: esc(text), button: "Ouvrir le desk OTC", url: `${SITE}/admin?tab=otc` }), text,
     }),
   }).catch((e) => console.warn("otc-desk: alerte équipe", e));
 }
