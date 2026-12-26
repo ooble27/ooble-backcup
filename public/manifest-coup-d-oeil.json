@@ -4,7 +4,7 @@
   "short_name": "Coup d'œil",
   "description": "Le tableau de l'équipe Ooble : à traiter, stock, réseaux et journée.",
   "start_url": "/admin/coup-d-oeil",
-  "scope": "/admin/coup-d-oeil",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#8d8d8d",
   "theme_color": "#5e5e5e",

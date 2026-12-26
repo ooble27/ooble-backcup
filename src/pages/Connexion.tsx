@@ -65,7 +65,12 @@ const Connexion = () => {
   const [mode, setMode] = useState<Mode>("login");
   // Nouveau design partout ; app installée : écrans d'accueil une seule fois (nouveau visiteur).
   const play = true;
-  const [onboarding, setOnboarding] = useState(() => isInstalledApp() && !hasOnboarded());
+  // Pas d'écrans d'accueil pour l'équipe qui revient vers le back-office (tableau du Dock).
+  const [onboarding, setOnboarding] = useState(() => {
+    let staffReturn = false;
+    try { staffReturn = !!sessionStorage.getItem("ooble.next"); } catch { /* stockage indisponible */ }
+    return isInstalledApp() && !hasOnboarded() && !staffReturn;
+  });
   const [focus, setFocus] = useState<"email" | "password" | null>(null);
 
   // Navigation interne (sans rechargement) : un rechargement pendant que la session se charge

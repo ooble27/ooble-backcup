@@ -59,6 +59,10 @@
       "destination": "/app-shell.html"
     },
     {
+      "source": "/admin/coup-d-oeil",
+      "destination": "/glance-shell.html"
+    },
+    {
       "source": "/admin",
       "destination": "/app-shell.html"
     },

@@ -28,6 +28,7 @@ function look(): Look {
 
 function shouldShow() {
   if (!isInstalledApp()) return false;
+  if (/^\/admin(\/|$)/.test(window.location.pathname)) return false; // back-office et tableau du Dock : tout de suite
   try {
     if (sessionStorage.getItem(SEEN)) return false;
     sessionStorage.setItem(SEEN, "1");

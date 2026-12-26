@@ -43,6 +43,12 @@ function write(path, content) {
 const shell = (title) =>
   page({ lang: "fr", title, head: '<meta data-seo name="robots" content="noindex, nofollow">', html: "" });
 writeFileSync(join(DIST, "app-shell.html"), shell("Ooble"));
+// Tableau « Coup d'œil » : sa propre fiche d'application écrite dans le HTML (Safari la lit pour « Ajouter au Dock »).
+const glance = shell("Ooble · Coup d'œil")
+  .replace('href="/manifest.json"', 'href="/manifest-coup-d-oeil.json"')
+  .replace('name="apple-mobile-web-app-title" content="Ooble"', 'name="apple-mobile-web-app-title" content="Coup d\'œil"');
+if (!glance.includes("manifest-coup-d-oeil.json")) throw new Error("prerender: fiche du Coup d'œil introuvable");
+writeFileSync(join(DIST, "glance-shell.html"), glance);
 writeFileSync(join(DIST, "404.html"), shell("Page introuvable | Ooble"));
 
 let count = 0;
