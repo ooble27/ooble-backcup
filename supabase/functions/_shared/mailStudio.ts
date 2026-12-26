@@ -8,9 +8,10 @@
 // `composeMail` rend un HTML qui garde ses {{variables}} ; elles sont remplies
 // ensuite par l'envoi (vraies valeurs) ou par `fillSample` (valeurs d'exemple).
 
-export type MailStyle = "sobre" | "recu" | "phrase";
+export type MailStyle = "signature" | "sobre" | "recu" | "phrase";
 
 export const MAIL_STYLES: { id: MailStyle; name: string; line: string }[] = [
+  { id: "signature", name: "Signature", line: "Comme les courriels marketing : une illustration isométrique propre à chaque courriel, la phrase en grand." },
   { id: "sobre",  name: "Sobre",  line: "Noir et blanc, un récapitulatif en lignes. Le style d'origine." },
   { id: "recu",   name: "Reçu",   line: "Comme un reçu Lyft : le montant en très grand, le détail en lignes fines." },
   { id: "phrase", name: "Phrase", line: "Comme le back-office : une grande phrase, les mots clés en noir." },
@@ -658,7 +659,7 @@ const brandMark = () => `<table role="presentation" cellpadding="0" cellspacing=
     <td style="vertical-align:middle;font:600 17px/1 ${POP};letter-spacing:-0.02em;color:${INK};">Ooble</td>
   </tr></table>`;
 
-interface Parts { lang: MailLang; marketing?: boolean; eyebrow: string; heading: string; lead: string; button: string; url: string; rows: Row[]; hero?: [string, string]; notice?: string; phrase: string }
+interface Parts { kind?: MailKind; lang: MailLang; marketing?: boolean; eyebrow: string; heading: string; lead: string; button: string; url: string; rows: Row[]; hero?: [string, string]; notice?: string; phrase: string }
 
 function shell(opts: { lang: MailLang; bg: string; font: string; inner: string; preheader: string; poppins?: boolean }): string {
   return `<!doctype html>
@@ -680,6 +681,9 @@ ${opts.poppins ? `<link href="https://fonts.googleapis.com/css2?family=Poppins:w
     .hero-p { font-size: 31px !important; }
     .fact { display: block !important; width: 100% !important; }
     .foot-col { display: block !important; width: 100% !important; text-align: left !important; padding: 0 0 10px !important; }
+    img.sart { width: 96px !important; max-width: 96px !important; height: auto !important; }
+    .sh1 { font-size: 25px !important; }
+    .sbig { font-size: 40px !important; }
   }
 </style>
 </head>
@@ -798,8 +802,50 @@ function phrase(p: Parts, c: MailCompany): string {
 </div>`;
 }
 
-const BG: Record<MailStyle, string> = { sobre: "#f6f6f4", recu: "#ffffff", phrase: "#ffffff" };
-const RENDER: Record<MailStyle, (p: Parts, c: MailCompany) => string> = { sobre, recu, phrase };
+/** L'illustration isométrique de chaque courriel (public/email-assets/iso-*.png). */
+const SIG_ART: Record<MailKind, string> = {
+  "welcome": "profile", "order-buy": "exchange", "order-sell": "stack", "payment-received": "transfer",
+  "usdt-received": "wallet", "order-completed": "phone", "kyc-approved": "idcard", "kyc-rejected": "security",
+  "kyb-approved": "bank", "kyb-rejected": "security",
+  "otc-buy-request": "otc", "otc-buy-approved": "bank", "otc-buy-received": "transfer", "otc-buy-completed": "wallet",
+  "otc-sell-request": "otc", "otc-sell-approved": "address", "otc-sell-received": "stack", "otc-sell-completed": "bank",
+  "otc-refused": "chat",
+  "j-verify-1": "idcard", "j-verify-2": "idcard", "j-first-buy": "exchange", "j-abandoned": "hourglass", "j-winback": "hourglass", "j-thanks": "gift",
+};
+
+/** Signature : le style des courriels marketing. L'illustration à côté de la phrase, les détails en lignes fines. */
+function signature(p: Parts, c: MailCompany): string {
+  const assets = `${c.website.replace(/\/$/, "")}/email-assets`;
+  const art = SIG_ART[p.kind ?? "welcome"] ?? "phone";
+  const ref = p.rows.find(([, v]) => v === "{{ref}}");
+  const [hl, hv] = p.hero ?? ["", ""];
+  const rows = p.rows.filter((r) => r !== ref && r[1] !== hv);
+  const showHero = !!hv && !/^[A-Za-zÀ-ÿ ]+$/.test(hv); // un montant, pas un simple état
+  const line = (l: string, v: string, mono?: boolean) => `<tr>
+      <td style="padding:14px 16px 14px 0;border-bottom:1px solid ${LINE};font:400 13.5px/1.45 ${POP};color:${MUTE};vertical-align:top;">${l}</td>
+      <td style="padding:14px 0;border-bottom:1px solid ${LINE};font:500 ${mono ? "12.5px" : "14px"}/1.45 ${mono ? MONO : POP};color:${INK};text-align:right;vertical-align:top;word-break:break-all;">${v}</td></tr>`;
+  const lines = rows.map(([l, v, mono]) => line(l, v, mono)).join("");
+  return `<div class="wrap" style="max-width:600px;margin:0 auto;padding:40px 28px 48px;">
+  ${brandMark()}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:44px 0 0;"><tr>
+    <td width="64%" valign="middle" style="padding:0 16px 0 0;">
+      <p style="margin:0 0 12px;font:500 11.5px/1.3 ${POP};letter-spacing:0.14em;text-transform:uppercase;color:${MUTE};"><span style="color:${SUN};">&#9679;</span>&nbsp;&nbsp;${p.eyebrow}</p>
+      <h1 class="sh1" style="margin:0;font:400 31px/1.15 ${POP};letter-spacing:-0.035em;color:${MUTE};">${p.phrase}</h1>
+    </td>
+    <td width="36%" valign="middle" align="right"><img class="sart" src="${assets}/iso-${art}.png" width="170" alt="" style="display:block;width:170px;max-width:100%;height:auto;border:0;"></td>
+  </tr></table>
+  <p style="margin:24px 0 0;font:400 15.5px/1.7 ${POP};color:${BODY};">${p.lead}</p>
+  ${showHero ? `<p style="margin:34px 0 0;font:500 11px/1.3 ${POP};letter-spacing:0.16em;text-transform:uppercase;color:${MUTE};">${hl}${ref ? ` · <span style="letter-spacing:0.04em;">{{ref}}</span>` : ""}</p>
+  <div class="sbig" style="margin:8px 0 0;font:500 50px/1.04 ${POP};letter-spacing:-0.05em;color:${INK};">${hv}</div>` : ""}
+  ${lines || (ref && !showHero) ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:${showHero ? 26 : 32}px 0 0;border-collapse:collapse;border-top:1px solid ${LINE};">${ref && !showHero ? line(ref[0], "{{ref}}", true) : ""}${lines}</table>` : ""}
+  ${p.notice ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 0;"><tr><td bgcolor="#fff6dd" style="background:#fff6dd;border-radius:16px;padding:16px 18px;font:400 14px/1.65 ${POP};color:${BODY};">${p.notice}</td></tr></table>` : ""}
+  <p style="margin:34px 0 0;"><a href="${p.url}" style="font:500 16px/1.4 ${POP};color:${INK};text-decoration:none;border-bottom:3px solid ${SUN};padding-bottom:3px;white-space:nowrap;">${p.button}&nbsp;&rarr;</a></p>
+  <div style="margin:52px 0 0;padding-top:22px;border-top:1px solid ${LINE};">${footer(c, { text: MUTE, link: BODY, rule: LINE, brand: INK }, p.lang, p.marketing)}</div>
+</div>`;
+}
+
+const BG: Record<MailStyle, string> = { signature: "#ffffff", sobre: "#f6f6f4", recu: "#ffffff", phrase: "#ffffff" };
+const RENDER: Record<MailStyle, (p: Parts, c: MailCompany) => string> = { signature, sobre, recu, phrase };
 
 /**
  * Le courriel complet (objet + HTML) pour un style et des textes donnés.
@@ -812,7 +858,7 @@ export function composeMail(kind: MailKind, style: MailStyle, text?: MailText | 
   // Seuls les mots que ce courriel sait remplir ; les autres restent du texte.
   const allowed = spec.tokens;
   const parts: Parts = {
-    lang, marketing: spec.marketing, eyebrow: o.eyebrow,
+    kind, lang, marketing: spec.marketing, eyebrow: o.eyebrow,
     heading: textToHtml(t.heading, allowed),
     lead: textToHtml(t.lead, allowed, true),
     button: textToHtml(t.button, allowed),
@@ -878,10 +924,11 @@ export function fillSample(str: string, vars: Record<string, string> = SAMPLE_VA
 
 /**
  * Valeur enregistrée en base (mail_designs.style) ↔ style. La contrainte de la colonne date de la
- * première version (sobre, recu, lettre, marque) : « Phrase » y est rangé sous « lettre ».
- * « marque », retiré, se lit comme « pas de style propre ».
+ * première version (sobre, recu, lettre, marque) : « Phrase » y est rangé sous « lettre », et
+ * « Signature » sous « marque ». La table des courriels OTC n'accepte pas « marque » : ces courriels
+ * suivent alors le style de tous les courriels (voir le studio).
  */
-const DB_OF: Record<MailStyle, string> = { sobre: "sobre", recu: "recu", phrase: "lettre" };
+const DB_OF: Record<MailStyle, string> = { signature: "marque", sobre: "sobre", recu: "recu", phrase: "lettre" };
 export const styleToDb = (s: MailStyle | null): string | null => (s ? DB_OF[s] : null);
 export const styleFromDb = (v: unknown): MailStyle | null =>
   (Object.keys(DB_OF) as MailStyle[]).find((k) => DB_OF[k] === v) ?? null;

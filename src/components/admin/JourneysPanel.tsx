@@ -371,7 +371,7 @@ function JourneyEditor({ j, texts, admin, onBack, reload }: {
           <div>
             <p className="ms-k" style={{ marginBottom: 8 }}>Style</p>
             {admin
-              ? <Opts label="Style du parcours" value={style} onPick={setStyle} options={MAIL_STYLES.map((s) => ({ id: s.id, label: s.name }))} />
+              ? <Opts label="Style du parcours" value={style} onPick={setStyle} options={MAIL_STYLES.filter((s) => s.id !== "signature").map((s) => ({ id: s.id as JourneyStyle, label: s.name }))} />
               : <p style={{ margin: 0, fontSize: 14, color: C.t1 }}>{styleName(style)}</p>}
           </div>
           <div>

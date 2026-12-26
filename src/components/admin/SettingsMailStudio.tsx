@@ -123,7 +123,7 @@ export function useMailDesigns() {
     setErr(null);
   }, []);
   useEffect(() => { void reload(); }, [reload]);
-  const globalStyle: MailStyle = styleFromDb(rows?.["*"]?.style) ?? "sobre";
+  const globalStyle: MailStyle = styleFromDb(rows?.["*"]?.style) ?? "signature";
   return { rows, texts, err, reload, globalStyle };
 }
 
@@ -411,7 +411,7 @@ function MailEditor({ kind, rows, texts, globalStyle, onBack, onOpen, reload }: 
             <p className="ms-k" style={{ marginBottom: 8 }}>Style</p>
             <Opts label="Style de ce courriel" value={(v.style ?? "inherit") as MailStyle | "inherit"}
               onPick={(s) => setV({ ...v, style: s === "inherit" ? null : s })}
-              options={[{ id: "inherit" as const, label: `Comme les autres (${styleName(globalStyle)})` }, ...MAIL_STYLES.map((s) => ({ id: s.id, label: s.name }))]} />
+              options={[{ id: "inherit" as const, label: `Comme les autres (${styleName(globalStyle)})` }, ...MAIL_STYLES.filter((s) => !(isOtcKind(kind) && s.id === "signature")).map((s) => ({ id: s.id, label: s.name }))]} />
           </div>
           {field("subject", "Objet", true)}
           {field("heading", "Titre", true)}

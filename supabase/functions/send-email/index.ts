@@ -114,7 +114,7 @@ async function studioMail(kind: string, lang: MailLang): Promise<{ subject: stri
     ]);
     const all = looks?.find((r) => r.kind === "*");
     const own = otc ? (otcLook as { style?: string } | null) : looks?.find((r) => r.kind === kind);
-    const style = styleFromDb(own?.style) ?? styleFromDb(all?.style) ?? "sobre";
+    const style = styleFromDb(own?.style) ?? styleFromDb(all?.style) ?? "signature";
     return composeMail(kind, style, (texts ?? null) as MailText | null, COMPANY, lang);
   } catch {
     return composeMail(kind, "sobre", null, COMPANY, lang);
