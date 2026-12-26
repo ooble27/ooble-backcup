@@ -50,6 +50,13 @@
       if (window.__oobleUnderBar) document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').setAttribute("content", "black-translucent");
     </script>
     <meta name="apple-mobile-web-app-title" content="Ooble" />
+    <script>
+      // Le tableau « Coup d'œil » a sa propre fiche d'application : « Ajouter au Dock » ouvre le tableau, pas l'app client.
+      if (location.pathname.indexOf("/admin/coup-d-oeil") === 0) {
+        document.querySelector('link[rel="manifest"]').setAttribute("href", "/manifest-coup-d-oeil.json");
+        document.querySelector('meta[name="apple-mobile-web-app-title"]').setAttribute("content", "Coup d'œil");
+      }
+    </script>
     <meta
       data-seo
       name="description"

@@ -1,4 +1,4 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 
 /**
@@ -7,12 +7,15 @@ import { useAuth } from "@/lib/auth";
  */
 const RequireStaff = ({ children }: { children: React.ReactNode }) => {
   const { user, loading, isStaff, rolesLoading } = useAuth();
+  const location = useLocation();
 
   // On attend la session ET les rôles avant de décider (évite un flash).
   if (loading || rolesLoading) {
     return <div className="min-h-screen bg-background" />;
   }
   if (!user) {
+    // Après la connexion, on revient à cette page du back-office (le tableau du Dock compris).
+    try { sessionStorage.setItem("ooble.next", location.pathname + location.search); } catch { /* stockage indisponible */ }
     return <Navigate to="/connexion" replace />;
   }
   if (!isStaff) {

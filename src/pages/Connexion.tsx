@@ -70,7 +70,12 @@ const Connexion = () => {
 
   // Navigation interne (sans rechargement) : un rechargement pendant que la session se charge
   // renverrait ici, puis vers l'app, en boucle.
-  const goApp = () => navigate("/app", { replace: true });
+  // Retour à la page du back-office demandée avant la connexion (chemin interne /admin seulement).
+  const goApp = () => {
+    let next: string | null = null;
+    try { next = sessionStorage.getItem("ooble.next"); sessionStorage.removeItem("ooble.next"); } catch { /* stockage indisponible */ }
+    navigate(next && /^\/admin(\/[\w-]*)?(\?[\w=&%-]*)?$/.test(next) ? next : "/app", { replace: true });
+  };
   useEffect(() => {
     if (user) goApp();
     // eslint-disable-next-line react-hooks/exhaustive-deps

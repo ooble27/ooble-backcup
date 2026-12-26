@@ -1,0 +1,17 @@
+{
+  "id": "/admin/coup-d-oeil",
+  "name": "Ooble · Coup d'œil",
+  "short_name": "Coup d'œil",
+  "description": "Le tableau de l'équipe Ooble : à traiter, stock, réseaux et journée.",
+  "start_url": "/admin/coup-d-oeil",
+  "scope": "/admin/coup-d-oeil",
+  "display": "standalone",
+  "background_color": "#8d8d8d",
+  "theme_color": "#5e5e5e",
+  "lang": "fr-CA",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -143,11 +143,16 @@ const AdminGlance = () => {
     document.head.appendChild(style);
     const prevTitle = document.title;
     document.title = "Ooble · Coup d'œil";
+    // Sa propre fiche d'application (aussi posée par index.html au chargement direct) : le Dock ouvre ce tableau.
+    const mf = document.querySelector('link[rel="manifest"]'), appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    const prevMf = mf?.getAttribute("href") ?? "/manifest.json", prevAppTitle = appTitle?.getAttribute("content") ?? "Ooble";
+    mf?.setAttribute("href", "/manifest-coup-d-oeil.json");
+    appTitle?.setAttribute("content", "Coup d'œil");
     const sync = () => { const bg = html.classList.contains("dark") ? ADMIN_BG.dark : ADMIN_BG.light; html.style.backgroundColor = bg; body.style.backgroundColor = bg; };
     sync();
     const obs = new MutationObserver(sync);
     obs.observe(html, { attributes: true, attributeFilter: ["class"] });
-    return () => { obs.disconnect(); document.head.removeChild(style); document.title = prevTitle; html.style.backgroundColor = ""; body.style.backgroundColor = ""; };
+    return () => { obs.disconnect(); document.head.removeChild(style); document.title = prevTitle; mf?.setAttribute("href", prevMf); appTitle?.setAttribute("content", prevAppTitle); html.style.backgroundColor = ""; body.style.backgroundColor = ""; };
   }, []);
 
   const refresh = useCallback(async () => {
