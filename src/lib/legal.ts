@@ -11,10 +11,12 @@ export const FINTRAC_REGISTERED_ON = "2026-10-06";
 
 /**
  * Permis d'entreprise de services monétaires délivré par Revenu Québec (LESM art. 22.1 : affiché sur le
- * site et l'application). VIDE tant que le permis n'est pas délivré : rien n'est affiché, et aucune
- * mention de permis ne doit apparaître avant (LESM art. 64). Demande déposée : dossier EM0001.
+ * site et l'application). Avis de délivrance envoyé le 15 décembre 2026 (dossier EM0001), catégorie
+ * « Transfert de fonds ». Valide du 1er avril au 31 mars : droits annuels à payer au plus tard le 31 mars.
  */
-export const ESM_PERMIT_NUMBER = "";
+export const ESM_PERMIT_NUMBER = "0000000000023187";
+export const ESM_PERMIT_ISSUED_ON = "2026-12-15";
+export const ESM_PERMIT_CATEGORY = "Transfert de fonds";
 
 /** Registre public des entreprises de services monétaires (recherche par numéro). */
 export const FINTRAC_REGISTRY_URL = {
