@@ -535,6 +535,15 @@ function Ticket({ r, client, onClose, onChanged }: { r: OtcRequest; client?: Cli
 
           {waiting && !refusing && (
             <div style={{ display: "grid", gap: 12, marginTop: 16 }}>
+              {/* Achat : le bouton du client n'est qu'un signal. Ce qui compte, c'est le relevé du compte d'Ooble. */}
+              {!sell && (
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: C.t2 }}>
+                  {r.status === "client_paid"
+                    ? <>Le client indique avoir fait son virement{r.clientPaidAt ? ` le ${new Date(r.clientPaidAt).toLocaleString("fr-CA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}` : ""}. Vérifiez-le sur le relevé du compte avant de confirmer.</>
+                    : <>Le client n'a pas encore signalé son virement. S'il est déjà arrivé sur le compte d'Ooble, saisissez-le quand même : la demande avance et le client est prévenu.</>}
+                  {" "}Le virement doit venir d'un compte au nom de <b style={{ color: C.t1, fontWeight: 600 }}>{name}</b> : sinon, refusez-le et retournez les fonds.
+                </p>
+              )}
               {sell && (
                 <div>
                   <label className="od-lab" htmlFor="od-hash">Hash du dépôt {r.txHash ? "· trouvé par Oli" : "(ou lien de l'explorateur)"}</label>
