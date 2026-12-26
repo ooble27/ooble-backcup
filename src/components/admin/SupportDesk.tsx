@@ -66,7 +66,7 @@ const nf0 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 0 });
 
 /** Une couleur de l'app par client (toujours la même pour un client donné). */
 export const TINTS = ["#dccaff", "#ff6a3d", "#bfe8c8", "#bfe0ff", "#ffffff"];
-export const tintOf = (key: string) => TINTS[[...key].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length];
+export const tintOf = (key: string) => TINTS[[...(key ?? "")].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length];
 export const initials = (name: string) => name.split(/[\s@.]+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
 
 /** Le texte d'un message (le HTML d'un courriel, sans les balises). */

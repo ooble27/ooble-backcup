@@ -314,47 +314,27 @@ export function SettlementHero({ tanks, units, auto, maxCad, loading, toReview }
 
 interface HeroThread { createdAt: string; hasUnread: boolean; status: string; messageCount: number; mailbox: string; supportState?: string; lastInboundAt?: string | null }
 
-/** Conversations ouvertes (app et site), 14 derniers jours : une pastille par conversation, empilées par jour. */
-function MessageDays({ threads }: { threads: HeroThread[] }) {
-  const days = useMemo(() => {
-    const start = new Date(); start.setHours(0, 0, 0, 0);
-    const out = Array.from({ length: 14 }, (_, i) => {
-      const d = new Date(start); d.setDate(d.getDate() - 13 + i);
-      return { t: d.getTime(), label: i === 13 ? "auj." : d.toLocaleDateString("fr-CA", { weekday: "narrow" }), long: d.toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" }), items: [] as HeroThread[] };
-    });
-    for (const t of threads) {
-      const c = new Date(t.createdAt); c.setHours(0, 0, 0, 0);
-      out.find((d) => d.t === c.getTime())?.items.push(t);
-    }
-    return out;
-  }, [threads]);
-  const total = days.reduce((s, d) => s + d.items.length, 0);
-  const tone = (t: HeroThread) => (t.supportState === "todo" ? C.vzCoral : t.supportState === "resolved" ? C.vzGreen : C.vzGray);
-  const MAX = 6;
-  const tallest = Math.max(3, ...days.map((d) => Math.min(MAX, d.items.length) + (d.items.length > MAX ? 1 : 0)));
+
+/** À côté de la bande : trois chiffres en texte, sans graphique. */
+function MailboxStats({ threads, loading }: { threads: HeroThread[]; loading: boolean }) {
+  const since = Date.now() - 14 * 86400000;
+  const recent = threads.filter((t) => new Date(t.createdAt).getTime() >= since);
+  const rows: [string, number, string?][] = [
+    ["À répondre", threads.filter((t) => t.supportState === "todo").length, C.coral],
+    ["En cours", threads.filter((t) => t.supportState && t.supportState !== "todo" && t.supportState !== "resolved").length],
+    ["Résolues (14 jours)", recent.filter((t) => t.supportState === "resolved").length],
+    ["Nouvelles (14 jours)", recent.length],
+  ];
   return (
-    <div style={{ display: "grid", gap: 10 }}>
-      <span style={{ fontSize: 12.5, color: C.t3 }}>Conversations ouvertes, 14 derniers jours · {total}</span>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(14, minmax(0, 1fr))", gap: 4, alignItems: "end", height: tallest * 16 }}>
-        {days.map((d) => (
-          <div key={d.t} title={`${d.long} : ${d.items.length} ${plural(d.items.length, "message")}`}
-            style={{ display: "flex", flexDirection: "column-reverse", alignItems: "center", gap: 4, height: "100%" }}>
-            {d.items.slice(0, MAX).map((t, i) => (
-              <span key={i} style={{ width: "min(12px, 80%)", aspectRatio: "1", borderRadius: 99, background: tone(t) }} />
-            ))}
-            {d.items.length > MAX && <span style={{ fontSize: 10.5, color: C.t3 }}>+{d.items.length - MAX}</span>}
-          </div>
+    <div>
+      <span style={{ fontSize: 11, letterSpacing: ".14em", textTransform: "uppercase", fontWeight: 500, color: C.t3 }}>Conversations</span>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "10px 16px", alignItems: "baseline", marginTop: 14 }}>
+        {rows.map(([label, n, col]) => (
+          <span key={label} style={{ display: "contents" }}>
+            <span style={{ fontSize: 13.5, color: C.t2 }}>{label}</span>
+            <b style={{ fontSize: 24, fontWeight: 600, letterSpacing: "-0.03em", fontVariantNumeric: "tabular-nums", textAlign: "right", color: n && col ? col : C.t1 }}>{loading ? "…" : n}</b>
+          </span>
         ))}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(14, minmax(0, 1fr))", gap: 4, marginTop: -4 }}>
-        {days.map((d, i) => (
-          <span key={d.t} style={{ textAlign: "center", fontSize: 10.5, color: i === 13 ? C.t1 : C.t3, textTransform: "capitalize" }}>{d.label}</span>
-        ))}
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", fontSize: 12, color: C.t2 }}>
-        <span style={{ color: C.vzCoral }}>À répondre</span>
-        <span>En attente du client</span>
-        <span style={{ color: C.vzGreen }}>Réglée</span>
       </div>
     </div>
   );
@@ -364,7 +344,7 @@ export function MailboxHero({ threads, loading, action }: { threads: HeroThread[
   const todo = threads.filter((t) => t.supportState === "todo");
   const oldest = todo.reduce<string | null>((m, t) => (t.lastInboundAt && (!m || t.lastInboundAt < m) ? t.lastInboundAt : m), null);
   return (
-    <Hero
+    <Hero eyebrow={`Messagerie · ${new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })}`}
       title={loading ? <span className="mute">…</span> : todo.length ? (
         <><span style={{ color: C.coral }}>{todo.length}</span> {plural(todo.length, "client")} <span className="mute">{plural(todo.length, "attend", "attendent")} une réponse.</span></>
       ) : (
@@ -374,8 +354,9 @@ export function MailboxHero({ threads, loading, action }: { threads: HeroThread[
         ? <>Le plus ancien attend depuis {ago(oldest)}. Ici arrivent les discussions ouvertes dans l'app (Support) et les messages laissés sur les pages Contact et OTC du site.</>
         : <>Ici arrivent les discussions ouvertes dans l'app (Support) et les messages laissés sur les pages Contact et OTC du site. Les courriels écrits à support@ooble.ca arrivent dans votre boîte habituelle.</>}
       action={action}
+      boxed
     >
-      <MessageDays threads={threads} />
+      <MailboxStats threads={threads} loading={loading} />
     </Hero>
   );
 }

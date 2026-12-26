@@ -45,6 +45,7 @@ import { Tabs } from "./layout";
 import { F_CSS, SupportDesk, TINTS, initials, tintOf } from "./SupportDesk";
 import { WholeMascot } from "@/components/launch/PlayLogin";
 import { SupportOverview } from "./SupportOverview";
+import { MailboxHero } from "./heroes";
 
 // ──────────────────── Recipient model ────────────────────
 //
@@ -1444,6 +1445,8 @@ const MailboxPanel = ({ onShowClient, onOpenOrder }: { onShowClient?: (id: strin
   return (
     <div>
       <style>{MAIL_CSS}</style>
+      <MailboxHero threads={heroThreads ?? []} loading={heroThreads === null}
+        action={<Button size="sm" variant="primary" icon={<Send style={{ width: 14, height: 14 }} />} onClick={() => openComposer(null)}>Nouveau message</Button>} />
       {done && <div style={{ marginBottom: 16 }}><Notice tone="ok">{done}</Notice></div>}
       <Tabs value={tab} onChange={setTab} items={[
         { id: "inbox", label: "Réception", count: todoCount || undefined },

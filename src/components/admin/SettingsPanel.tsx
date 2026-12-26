@@ -21,6 +21,7 @@ import { versionLabel } from "@/lib/freshness";
 import { C, FONT } from "./adminTheme";
 import { Button, Notice } from "./ui";
 import BackupsCard from "./BackupsCard";
+import { Hero } from "./heroes";
 import { LaunchSections, type PlatformPreview } from "./PlatformPanel";
 import SettingsRate from "./SettingsRate";
 import SettingsDeposit from "./SettingsDeposit";
@@ -272,8 +273,9 @@ function Index({ items, hero, onStudio }: { items: Group[]; hero: React.ReactNod
   const studio = !needle || norm("studio des courriels style modele email message objet texte").includes(needle);
   return (
     <>
-      <h1 className="sx-hero">{hero}</h1>
-      <p className="sx-lead">Tout ce que vous changez vous-même, rangé par thème. Chaque changement s'applique tout de suite, et la base le fait respecter.</p>
+      <Hero eyebrow={`Plateforme · ${new Date().toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })}`}
+        title={hero}
+        sub="Tout ce que vous changez vous-même, rangé par thème. Chaque changement s'applique tout de suite, et la base le fait respecter." />
       <label className="sx-search">
         <Search style={{ width: 20, height: 20, flexShrink: 0 }} />
         <input type="search" placeholder="Chercher un réglage" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Chercher un réglage" />
