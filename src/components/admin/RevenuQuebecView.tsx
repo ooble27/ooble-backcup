@@ -302,15 +302,8 @@ export default function RevenuQuebecView() {
                       {s.key !== "autre" && <span className={`cc-tag${missing ? " crit" : ""}`}>{cur ? "Déposé" : "À déposer"}</span>}
                     </div>
                     <p style={{ margin: "3px 0 0", fontSize: 12.5, color: C.t3, lineHeight: 1.5 }}>
-                      {cur ? `${cur.title}${cur.doc_date ? ` · ${dayFr(cur.doc_date)}` : ""} · déposé le ${dayFr(cur.created_at)}${cur.created_by_name ? ` par ${cur.created_by_name}` : ""}${list.length > 1 ? ` · ${list.length} versions` : ""}` : s.why}
+                      {cur ? `${cur.title}${cur.doc_date ? ` · ${dayFr(cur.doc_date)}` : ""} · déposé le ${dayFr(cur.created_at)}${cur.created_by_name ? ` par ${cur.created_by_name}` : ""}` : s.why}
                     </p>
-                    {list.length > 1 && (
-                      <p style={{ margin: "4px 0 0", fontSize: 12.5, color: C.t3 }}>
-                        Versions précédentes : {list.slice(1).map((d, i) => (
-                          <span key={d.id}>{i ? " · " : ""}<button type="button" style={{ ...quiet, fontSize: 12.5 }} onClick={() => void openRqFile(d.file_path).catch((x) => setErr(x.message))}>{dayFr(d.created_at)}</button></span>
-                        ))}
-                      </p>
-                    )}
                   </div>
                   <span className="cc-foot" style={{ gap: 16, marginTop: 4 }}>
                     {cur && <button type="button" style={link} onClick={() => void openRqFile(cur.file_path).catch((x) => setErr(x.message))}>Voir</button>}
