@@ -27,10 +27,10 @@ export const FINTRAC_REGISTRY_URL = {
 /** Siège social (adresse postale, exigée dans les courriels commerciaux par la LCAP). */
 export const COMPANY_LEGAL_NAME = "Ooble Technologies Inc.";
 export const COMPANY_ADDRESS = {
-  street: "8580, avenue Lesperance",
+  street: "301-8580, avenue Lespérance",
   city: "Québec",
   region: "QC",
   postalCode: "G2K 1M3",
-  fr: "8580, avenue Lesperance, Québec (Québec) G2K 1M3, Canada",
-  en: "8580 avenue Lesperance, Québec City, Quebec G2K 1M3, Canada",
+  fr: "301-8580, avenue Lespérance, Québec (Québec) G2K 1M3, Canada",
+  en: "301-8580 avenue Lespérance, Québec City, Quebec G2K 1M3, Canada",
 } as const;

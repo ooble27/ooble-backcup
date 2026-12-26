@@ -13,7 +13,7 @@
  * Champs « lignes » : une entrée par ligne, colonnes séparées par « | ».
  */
 
-import { COMPANY_ADDRESS, COMPANY_LEGAL_NAME, FINTRAC_MSB_NUMBER } from "./legal";
+import { COMPANY_ADDRESS, COMPANY_LEGAL_NAME, ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER } from "./legal";
 
 const SITE = "https://ooble.ca";
 const FONT = "Poppins, 'Helvetica Neue', Helvetica, Arial, sans-serif";
@@ -111,7 +111,48 @@ const VISUALS: [string, string, string][] = [
 /** Hauteur / largeur : tous les visuels font 840 × 702, sur un aplat de couleur. */
 const VISUAL_RATIO: Record<string, number> = Object.fromEntries(VISUALS.map(([slug]) => [slug, 702 / 840]));
 
-/** Illustrations dessinées : toujours au choix dans le sélecteur d'images. */
+/**
+ * Illustrations isométriques (traits noirs, dégradé pêche et menthe, fond transparent), au style de Terex :
+ * c'est la série proposée dans le sélecteur. Hauteur / largeur en dernier.
+ */
+const ISO: [string, string, string, number][] = [
+  ["exchange", "USDC et dollar canadien", "USDC and Canadian dollar", 1.0125],
+  ["stack", "Pile d'USDC", "Stack of USDC", 0.962],
+  ["wallet", "Portefeuille USDC", "USDC wallet", 1.1533],
+  ["chart", "Courbe du taux", "Rate chart", 1.1193],
+  ["networks", "Les réseaux", "The networks", 1.1266],
+  ["transfer", "Le virement", "The transfer", 1.1441],
+  ["bank", "La banque", "The bank", 1.0641],
+  ["canada", "Au Canada", "In Canada", 0.9348],
+  ["address", "Adresse du portefeuille", "Wallet address", 1.1206],
+  ["otc", "Desk OTC", "OTC desk", 1.1159],
+  ["phone", "Paiement validé", "Payment confirmed", 1.2118],
+  ["security", "Bouclier et clé", "Shield and key", 0.9026],
+  ["lock", "Cadenas", "Padlock", 1.1447],
+  ["idcard", "Pièce d'identité", "ID card", 0.9625],
+  ["profile", "Profil", "Profile", 1.042],
+  ["referral", "Parrainage", "Referral", 0.8333],
+  ["gift", "Le cadeau", "The gift", 1.3672],
+  ["bell", "Notification", "Notification", 1.1158],
+  ["chat", "Le support", "Support", 0.8029],
+  ["envelope", "Courrier", "Mail", 1.0628],
+  ["megaphone", "Annonce", "Announcement", 0.9411],
+  ["calendar", "Ouvert 7 j/7", "Open 7 days a week", 1.0774],
+  ["speed", "Chronomètre", "Stopwatch", 1.1443],
+  ["hourglass", "En attente", "Pending", 1.2554],
+  ["pin", "Sur la carte", "On the map", 0.8539],
+];
+
+/** Les anciennes illustrations plates (« ill:… ») ne sont plus proposées : chacune reçoit son équivalent isométrique. */
+const FLAT_TO_ISO: Record<string, string> = {
+  signup: "profile", individual: "profile", business: "bank", login: "lock", reset: "lock", phone: "phone",
+  coins: "networks", transfer: "transfer", shield: "security", notify: "bell", celebrate: "gift", laptop: "chart",
+  mail: "envelope", calendar: "calendar", chat: "chat", growth: "chart", wallet: "wallet", gift: "gift",
+  team: "referral", city: "bank", idcard: "idcard", approved: "phone",
+};
+
+/** Ancienne liste des illustrations plates (gardée pour mémoire : les fichiers restent servis). */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const ILLUSTRATIONS: [string, string, string][] = [
   ["signup", "Inscription", "Sign-up"],
   ["individual", "Particulier", "Individual"],
@@ -146,9 +187,9 @@ export const EMAIL_IMAGES: EmailImage[] = [
     id: `vis:${slug}`, group: "visual" as const, label, labelEn,
     url: `${SITE}/email-assets/v-${slug}-fr.png`, ratio: VISUAL_RATIO[slug] ?? 0.625,
   })),
-  ...ILLUSTRATIONS.map(([slug, label, labelEn]) => ({
-    id: `ill:${slug}`, group: "illustration" as const, label, labelEn,
-    url: `${SITE}/email-assets/ill-${slug}.png`, ratio: 488 / 640,
+  ...ISO.map(([slug, label, labelEn, ratio]) => ({
+    id: `iso:${slug}`, group: "illustration" as const, label, labelEn,
+    url: `${SITE}/email-assets/iso-${slug}.png`, ratio,
   })),
 ];
 
@@ -160,6 +201,7 @@ const IMAGE_ALIAS: Record<string, string> = { "guide:acheter-usdt": "guide:achet
 
 function image(id: string): ResolvedImage {
   id = IMAGE_ALIAS[id] ?? id;
+  if (id.startsWith("ill:")) id = `iso:${FLAT_TO_ISO[id.slice(4)] ?? "phone"}`;
   const img = EMAIL_IMAGES.find((i) => i.id === id) ?? EMAIL_IMAGES[0];
   const url = L !== "en" || img.group === "illustration" ? img.url : img.group === "guide" ? img.url.replace(/-fr\.jpg$/, "-en.jpg") : img.url.replace(/-fr\.png$/, "-en.png");
   const alt = img.group === "guide"
@@ -335,6 +377,7 @@ const eyebrow = (text: string, color: string) =>
 
 /** Image cliquable pleine largeur, avec pastille « vidéo » facultative. */
 function picture(img: ResolvedImage, link: string, width: number, opts: { radius?: number; badge?: string; badgeBg?: string; badgeFg?: string } = {}): string {
+  if (img.id.startsWith("iso:")) return `<a href="${href(link)}" style="text-decoration:none;">${art(img, width)}</a>`;
   const height = Math.round(width * img.ratio);
   const r = opts.radius ?? 16;
   const badge = opts.badge
@@ -348,7 +391,10 @@ function picture(img: ResolvedImage, link: string, width: number, opts: { radius
 /** Image seule (illustration), centrée. */
 function art(img: ResolvedImage, width: number, maxPct = 100): string {
   const r = img.id.startsWith("vis:") ? "border-radius:14px;" : "";
-  return `<img class="fluid" src="${img.url}" width="${width}" alt="${esc(img.alt)}" style="display:block;width:${width}px;max-width:${maxPct}%;height:auto;border:0;${r}">`;
+  // Illustration isométrique : taille mesurée (au plus 300 px), centrée.
+  if (img.id.startsWith("iso:")) width = Math.min(width, 300);
+  const center = img.id.startsWith("iso:") ? "margin:0 auto;" : "";
+  return `<img class="fluid" src="${img.url}" width="${width}" alt="${esc(img.alt)}" style="display:block;width:${width}px;max-width:${maxPct}%;height:auto;border:0;${r}${center}">`;
 }
 
 /** Grille de cellules sur N colonnes (empilées sur téléphone). */
@@ -4528,7 +4574,272 @@ const accueil3: CampaignTemplate = {
   body: accueilBody({ n: 3, bg: K.mint, fg: K.ink, dotBg: K.forest, dotFg: "#ffffff", btnBg: K.forest, btnFg: "#ffffff" }),
 };
 
+// ─── Collection « Signature » ───────────────────────────────
+// Les illustrations isométriques en grand, des titres légers, beaucoup d'air, un seul lien souligné
+// avec une flèche. Même principe que la collection Signature de Terex, aux couleurs d'Ooble.
+
+const SG = { ink: "#14110f", text: "#46413b", mute: "#8a8379", line: "#ece7dc", soft: "#f7f5f0", dot: K.coral, accent: K.sun };
+
+const sgKicker = (t: string | undefined) => t?.trim()
+  ? `<p style="margin:0 0 16px;font-family:${FONT};font-size:12px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:${SG.mute};"><span style="color:${SG.dot};">&#9679;</span>&nbsp;&nbsp;${esc(t.trim())}</p>`
+  : "";
+
+const sgTitle = (html: string, size = 36) =>
+  `<h1 class="h1" style="margin:0;font-family:${FONT};font-size:${size}px;line-height:1.15;font-weight:300;letter-spacing:-0.025em;color:${SG.ink};">${html}</h1>`;
+
+const sgText = (html: string, margin = "0", size = 15.5) =>
+  `<p style="margin:${margin};font-family:${FONT};font-size:${size}px;line-height:1.75;font-weight:400;color:${SG.text};">${html}</p>`;
+
+function sgProse(s: string | undefined, ctx: RenderCtx, first = "18px 0 0"): string {
+  return paragraphs(s).map((p, i) => sgText(rich(p, ctx), i === 0 ? first : "14px 0 0")).join("");
+}
+
+/** Le seul appel à l'action : un lien souligné de jaune, avec une flèche. */
+function sgLink(label: string | undefined, url: string | undefined): string {
+  if (!label?.trim()) return "";
+  return `<a href="${href(url)}" style="font-family:${FONT};font-size:16px;font-weight:500;line-height:1.4;color:${SG.ink};text-decoration:none;border-bottom:3px solid ${SG.accent};padding-bottom:3px;white-space:nowrap;">${esc(label.trim())}&nbsp;&rarr;</a>`;
+}
+
+function sgHeader(right = ""): string {
+  return P("30px 40px 0", brand(SG.ink, right, SG.mute, "font-weight:400;font-size:12px;"));
+}
+
+/** Illustration centrée, sur un aplat très doux. */
+function sgArt(id: string | undefined, width = 280, bg = SG.soft): string {
+  if (!id) return "";
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${bg}" style="background:${bg};border-radius:24px;padding:34px 20px;">${art(image(id), width)}</td></tr></table>`;
+}
+
+/** Une ligne illustration + texte (l'illustration alterne de côté ; empilées sur téléphone). */
+function sgRow(id: string, title: string, body: string, ctx: RenderCtx, flip: boolean): string {
+  const im = `<td class="stack" width="42%" valign="middle" align="center" style="padding:0 ${flip ? "0 0 18px" : "18px 0 0"};">${art(image(id), 170)}</td>`;
+  const tx = `<td class="stack" width="58%" valign="middle" style="padding:0;">
+<p style="margin:0;font-family:${FONT};font-size:21px;line-height:1.25;font-weight:400;letter-spacing:-0.015em;color:${SG.ink};">${rich(title, ctx)}</p>
+${sgText(rich(body, ctx), "8px 0 0", 14.5)}</td>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${flip ? tx + im : im + tx}</tr></table>`;
+}
+
+function sgFoot(ctx: RenderCtx): string {
+  return footer(ctx, { bg: "#ffffff", color: SG.mute, link: SG.ink, top: SG.line });
+}
+
+const SG_FIELDS = (extra: TemplateField[] = []): TemplateField[] => [
+  F.subject, F.preheader,
+  { key: "kicker", label: "Chapeau", kind: "text" },
+  F.headline, F.intro,
+  { key: "image", label: "Illustration", kind: "image" },
+  ...extra,
+  F.cta, F.ctaUrl,
+];
+
+/** Modèle « une scène » : chapeau, titre, grande illustration, texte, lien. */
+function sgSimple(v: TemplateValues, ctx: RenderCtx): string {
+  return [
+    sgHeader(),
+    P("34px 40px 0", `${sgKicker(v.kicker)}${sgTitle(rich(v.headline, ctx))}`),
+    P("28px 40px 0", sgArt(v.image)),
+    P("6px 40px 0", sgProse(v.intro, ctx, "22px 0 0")),
+    P("26px 40px 40px", sgLink(v.cta, v.ctaUrl)),
+    sgFoot(ctx),
+  ].join("");
+}
+
+/** Modèle « guide » : titre, puis trois lignes illustrées. */
+function sgGuide(v: TemplateValues, ctx: RenderCtx): string {
+  const imgs = [v.image, v.image2, v.image3];
+  const rows = lines(v.steps).slice(0, 3).map(([t, d], i) =>
+    `${i ? gap(26) : ""}${sgRow(imgs[i] || "iso:phone", t ?? "", d ?? "", ctx, i % 2 === 1)}`).join("");
+  return [
+    sgHeader(),
+    P("34px 40px 0", `${sgKicker(v.kicker)}${sgTitle(rich(v.headline, ctx), 34)}${sgProse(v.intro, ctx)}`),
+    P("34px 40px 0", rows),
+    P("34px 40px 40px", sgLink(v.cta, v.ctaUrl)),
+    sgFoot(ctx),
+  ].join("");
+}
+
+const sgGuideFields = SG_FIELDS([
+  { key: "steps", label: "Trois lignes", kind: "lines", hint: STEPS_HINT },
+  { key: "image2", label: "Illustration 2", kind: "image" },
+  { key: "image3", label: "Illustration 3", kind: "image" },
+]);
+
+const sigBienvenue: CampaignTemplate = {
+  id: "sig-bienvenue", name: "Signature · Bienvenue", isNew: true, category: "Accueil",
+  description: "Une grande illustration, quelques lignes chaleureuses, un lien. Pour accueillir un nouvel inscrit.",
+  swatch: ["#ffffff", K.sun], fields: SG_FIELDS(),
+  copy: {
+    fr: { subject: "Bienvenue chez Ooble, {{prenom}}", preheader: "Vos USDC en dollars canadiens, simplement.", kicker: "Bienvenue",
+      headline: "Bienvenue, {{prenom}}. Vos USDC, en dollars canadiens.", image: "iso:profile",
+      intro: "Ooble vous permet d'acheter et de vendre des USDC par virement Interac, en quelques minutes. Les USDC arrivent directement dans votre portefeuille : nous ne gardons jamais votre argent.\n\nPremière étape : vérifier votre identité, une seule fois. C'est rapide, et c'est ce qui protège votre compte.",
+      cta: "Vérifier mon identité", ctaUrl: "/app/verification" },
+    en: { subject: "Welcome to Ooble, {{prenom}}", preheader: "Your USDC in Canadian dollars, simply.", kicker: "Welcome",
+      headline: "Welcome, {{prenom}}. Your USDC, in Canadian dollars.", image: "iso:profile",
+      intro: "Ooble lets you buy and sell USDC by Interac e-Transfer, in minutes. Your USDC go straight to your wallet: we never hold your money.\n\nFirst step: verify your identity, just once. It's quick, and it's what keeps your account safe.",
+      cta: "Verify my identity", ctaUrl: "/app/verification" },
+  },
+  body: sgSimple,
+};
+
+const sigVerification: CampaignTemplate = {
+  id: "sig-verification", name: "Signature · Vérification", isNew: true, category: "Relance",
+  description: "Rappel doux pour vérifier son identité, avec la pièce d'identité en illustration.",
+  swatch: ["#ffffff", K.coral], fields: SG_FIELDS(),
+  copy: {
+    fr: { subject: "{{prenom}}, une dernière étape", preheader: "Vérifiez votre identité en deux minutes.", kicker: "Votre compte",
+      headline: "Il ne manque plus que votre pièce d'identité.", image: "iso:idcard",
+      intro: "Pour acheter ou vendre des USDC, la loi canadienne nous demande de vérifier votre identité une seule fois. Ayez votre pièce d'identité avec photo à portée de main : il suffit de la photographier, puis de prendre un égoportrait.\n\nVos documents sont chiffrés et conservés selon les règles du CANAFE.",
+      cta: "Vérifier maintenant", ctaUrl: "/app/verification" },
+    en: { subject: "{{prenom}}, one last step", preheader: "Verify your identity in two minutes.", kicker: "Your account",
+      headline: "All we need now is your photo ID.", image: "iso:idcard",
+      intro: "To buy or sell USDC, Canadian law requires us to verify your identity, just once. Have your photo ID handy: just take a picture of it, then a selfie.\n\nYour documents are encrypted and kept according to FINTRAC rules.",
+      cta: "Verify now", ctaUrl: "/app/verification" },
+  },
+  body: sgSimple,
+};
+
+const sigAcheter: CampaignTemplate = {
+  id: "sig-acheter", name: "Signature · Acheter en trois temps", isNew: true, category: "Éducation",
+  description: "Trois lignes illustrées : le montant, le virement Interac, les USDC dans le portefeuille.",
+  swatch: ["#ffffff", K.forest], fields: sgGuideFields,
+  copy: {
+    fr: { subject: "Acheter des USDC, en trois temps", preheader: "Le montant, le virement, vos USDC.", kicker: "Guide",
+      headline: "Acheter des USDC prend trois minutes.", intro: "Voici exactement ce qui se passe, du montant à la réception.",
+      steps: ["Choisissez le montant | En dollars canadiens. Le taux est affiché et bloqué pendant quelques minutes.", "Envoyez le virement Interac | Depuis un compte bancaire à votre nom, à l'adresse indiquée.", "Recevez vos USDC | Ils arrivent directement dans votre portefeuille, sur le réseau choisi."].join("\n"),
+      image: "iso:exchange", image2: "iso:transfer", image3: "iso:wallet", cta: "Faire mon premier achat", ctaUrl: "/app/acheter" },
+    en: { subject: "Buying USDC, in three steps", preheader: "The amount, the transfer, your USDC.", kicker: "Guide",
+      headline: "Buying USDC takes three minutes.", intro: "Here's exactly what happens, from the amount to delivery.",
+      steps: ["Choose the amount | In Canadian dollars. The rate is shown and locked for a few minutes.", "Send the Interac e-Transfer | From a bank account in your name, to the address shown.", "Receive your USDC | They go straight to your wallet, on the network you chose."].join("\n"),
+      image: "iso:exchange", image2: "iso:transfer", image3: "iso:wallet", cta: "Make my first purchase", ctaUrl: "/app/acheter" },
+  },
+  body: sgGuide,
+};
+
+const sigVendre: CampaignTemplate = {
+  id: "sig-vendre", name: "Signature · Vendre ses USDC", isNew: true, category: "Éducation",
+  description: "L'échange USDC contre dollars canadiens en grand. Pour faire connaître la vente.",
+  swatch: ["#ffffff", K.sage], fields: SG_FIELDS(),
+  copy: {
+    fr: { subject: "Vos USDC, en dollars canadiens dans votre compte", preheader: "Vendez vos USDC, recevez un virement Interac.", kicker: "Vendre",
+      headline: "Vos USDC redeviennent des dollars canadiens.", image: "iso:exchange",
+      intro: "Envoyez vos USDC à l'adresse indiquée dans l'app : dès leur réception, nous vous versons les dollars canadiens par virement Interac, à votre nom.\n\nLe montant est connu à l'avance, au taux affiché au moment de la demande.",
+      cta: "Vendre des USDC", ctaUrl: "/app/vendre" },
+    en: { subject: "Your USDC, as Canadian dollars in your account", preheader: "Sell your USDC, get an Interac e-Transfer.", kicker: "Sell",
+      headline: "Turn your USDC back into Canadian dollars.", image: "iso:exchange",
+      intro: "Send your USDC to the address shown in the app: as soon as they arrive, we send you the Canadian dollars by Interac e-Transfer, in your name.\n\nYou know the amount in advance, at the rate shown when you place the request.",
+      cta: "Sell USDC", ctaUrl: "/app/vendre" },
+  },
+  body: sgSimple,
+};
+
+const sigReseaux: CampaignTemplate = {
+  id: "sig-reseaux", name: "Signature · Les réseaux", isNew: true, category: "Éducation",
+  description: "Les quatre réseaux ouverts, avec l'illustration des blocs reliés.",
+  swatch: ["#ffffff", K.forest], fields: SG_FIELDS(),
+  copy: {
+    fr: { subject: "Quatre réseaux pour recevoir vos USDC", preheader: "BNB Chain, Polygon, Solana et Avalanche.", kicker: "Réseaux",
+      headline: "BNB Chain, Polygon, Solana, Avalanche : à vous de choisir.", image: "iso:networks",
+      intro: "Vos USDC peuvent arriver sur quatre réseaux. Choisissez celui que votre portefeuille ou votre plateforme accepte, et vérifiez toujours que l'adresse correspond à ce réseau.\n\n**Polygon** et **Solana** ont les frais les plus bas ; **BNB Chain** est le plus répandu.",
+      cta: "Choisir mon réseau", ctaUrl: "/app/acheter" },
+    en: { subject: "Four networks to receive your USDC", preheader: "BNB Chain, Polygon, Solana and Avalanche.", kicker: "Networks",
+      headline: "BNB Chain, Polygon, Solana, Avalanche: your choice.", image: "iso:networks",
+      intro: "Your USDC can arrive on four networks. Pick the one your wallet or exchange accepts, and always check that the address matches that network.\n\n**Polygon** and **Solana** have the lowest fees; **BNB Chain** is the most widely used.",
+      cta: "Choose my network", ctaUrl: "/app/acheter" },
+  },
+  body: sgSimple,
+};
+
+const sigAdresse: CampaignTemplate = {
+  id: "sig-adresse", name: "Signature · La bonne adresse", isNew: true, category: "Sécurité",
+  description: "Bien vérifier l'adresse de son portefeuille : la carte au code QR validée.",
+  swatch: ["#ffffff", K.coral], fields: SG_FIELDS(),
+  copy: {
+    fr: { subject: "Avant d'envoyer : la bonne adresse", preheader: "Un envoi de cryptomonnaie ne se reprend pas.", kicker: "Bon réflexe",
+      headline: "Une adresse vérifiée, c'est un envoi réussi.", image: "iso:address",
+      intro: "Un envoi de cryptomonnaie est définitif. Avant chaque achat, comparez le début et la fin de l'adresse de votre portefeuille, et assurez-vous qu'elle correspond au réseau choisi.\n\nAstuce : enregistrez vos adresses dans l'app, Ooble les remplit pour vous.",
+      cta: "Gérer mes adresses", ctaUrl: "/app" },
+    en: { subject: "Before you send: the right address", preheader: "A crypto transfer can't be reversed.", kicker: "Good habit",
+      headline: "A checked address means a successful transfer.", image: "iso:address",
+      intro: "A crypto transfer is final. Before every purchase, compare the start and end of your wallet address, and make sure it matches the network you chose.\n\nTip: save your addresses in the app, and Ooble fills them in for you.",
+      cta: "Manage my addresses", ctaUrl: "/app" },
+  },
+  body: sgSimple,
+};
+
+const sigSecurite: CampaignTemplate = {
+  id: "sig-securite", name: "Signature · Arnaques", isNew: true, category: "Sécurité",
+  description: "Prévention des arnaques : trois lignes illustrées (bouclier, cadenas, conversation).",
+  swatch: ["#ffffff", K.coralDeep], fields: sgGuideFields,
+  copy: {
+    fr: { subject: "Trois règles pour ne jamais vous faire avoir", preheader: "Personne de chez Ooble ne vous demandera de codes.", kicker: "Sécurité",
+      headline: "Trois règles qui vous protègent des arnaques.", intro: "Les fraudeurs poussent parfois leurs victimes à acheter de la cryptomonnaie pour la leur envoyer. Voici ce qu'Ooble ne fera jamais.",
+      steps: ["Personne ne vous demandera vos codes | Ni mot de passe, ni code reçu par texto, ni phrase de récupération de votre portefeuille.", "N'achetez jamais pour quelqu'un d'autre | Si une personne rencontrée en ligne vous demande d'acheter des USDC pour elle, c'est une arnaque.", "Un doute ? Écrivez-nous | Notre équipe vous répond dans l'app, avant que vous envoyiez quoi que ce soit."].join("\n"),
+      image: "iso:security", image2: "iso:lock", image3: "iso:chat", cta: "Lire nos conseils de sécurité", ctaUrl: "/faq" },
+    en: { subject: "Three rules to never get scammed", preheader: "No one at Ooble will ever ask for your codes.", kicker: "Security",
+      headline: "Three rules that protect you from scams.", intro: "Fraudsters sometimes push victims to buy crypto and send it to them. Here's what Ooble will never do.",
+      steps: ["No one will ask for your codes | Not your password, a text-message code, or your wallet recovery phrase.", "Never buy for someone else | If someone you met online asks you to buy USDC for them, it's a scam.", "In doubt? Write to us | Our team answers in the app, before you send anything."].join("\n"),
+      image: "iso:security", image2: "iso:lock", image3: "iso:chat", cta: "Read our safety tips", ctaUrl: "/faq" },
+  },
+  body: sgGuide,
+};
+
+const sigOtc: CampaignTemplate = {
+  id: "sig-otc", name: "Signature · Desk OTC", isNew: true, category: "Offre",
+  description: "Les gros montants : la mallette du desk OTC, la banque et le virement bancaire.",
+  swatch: ["#ffffff", K.ink], fields: sgGuideFields,
+  copy: {
+    fr: { subject: "Plus de 10 000 $ ? Notre desk OTC s'en occupe", preheader: "Un accompagnement personnel pour les gros montants.", kicker: "Desk OTC",
+      headline: "Pour les gros montants, une personne s'occupe de vous.", intro: "À partir de 10 000 $, passez par notre desk OTC : un taux dédié, un virement bancaire, et un suivi pas à pas.",
+      steps: ["Faites votre demande | Le montant, le réseau et l'adresse de réception, depuis l'app.", "Virement bancaire | Une fois la demande validée, vous recevez les coordonnées bancaires d'Ooble.", "Vos USDC envoyés | Dès la réception du virement, au taux convenu."].join("\n"),
+      image: "iso:otc", image2: "iso:bank", image3: "iso:stack", cta: "Faire une demande OTC", ctaUrl: "/app/otc" },
+    en: { subject: "Over $10,000? Our OTC desk handles it", preheader: "Personal service for large amounts.", kicker: "OTC desk",
+      headline: "For large amounts, a real person takes care of you.", intro: "From $10,000, use our OTC desk: a dedicated rate, a bank wire, and step-by-step follow-up.",
+      steps: ["Make your request | The amount, network and receiving address, from the app.", "Bank wire | Once your request is approved, you receive Ooble's banking details.", "Your USDC sent | As soon as the wire arrives, at the agreed rate."].join("\n"),
+      image: "iso:otc", image2: "iso:bank", image3: "iso:stack", cta: "Make an OTC request", ctaUrl: "/app/otc" },
+  },
+  body: sgGuide,
+};
+
+const sigConfiance: CampaignTemplate = {
+  id: "sig-confiance", name: "Signature · Une entreprise d'ici", isNew: true, category: "Annonce",
+  description: "La confiance : entreprise québécoise, inscrite auprès du CANAFE, permis de Revenu Québec.",
+  swatch: ["#ffffff", K.coral], fields: SG_FIELDS(),
+  copy: {
+    fr: { subject: "Ooble, une entreprise d'ici", preheader: "Inscrite auprès du CANAFE, titulaire du permis de Revenu Québec.", kicker: "Qui nous sommes",
+      headline: "Une entreprise d'ici, encadrée comme il se doit.", image: "iso:canada",
+      intro: `Ooble Technologies inc. est une entreprise de Québec. Ooble est inscrite auprès du CANAFE (n° ${FINTRAC_MSB_NUMBER}) et titulaire du permis d'entreprise de services monétaires de Revenu Québec (n° ${ESM_PERMIT_NUMBER}).\n\nConcrètement : votre identité est vérifiée, vos opérations sont tracées, et vos USDC arrivent directement dans votre portefeuille.`,
+      cta: "En savoir plus", ctaUrl: "/faq" },
+    en: { subject: "Ooble, a local company", preheader: "Registered with FINTRAC, licensed by Revenu Québec.", kicker: "Who we are",
+      headline: "A local company, properly regulated.", image: "iso:canada",
+      intro: `Ooble Technologies Inc. is a Quebec City company. Ooble is registered with FINTRAC (no. ${FINTRAC_MSB_NUMBER}) and holds Revenu Québec money services business licence no. ${ESM_PERMIT_NUMBER}.\n\nIn practice: your identity is verified, your transactions are recorded, and your USDC go straight to your wallet.`,
+      cta: "Learn more", ctaUrl: "/faq" },
+  },
+  body: sgSimple,
+};
+
+const sigNouvelles: CampaignTemplate = {
+  id: "sig-nouvelles", name: "Signature · Nouvelles", isNew: true, category: "Infolettre",
+  description: "L'infolettre : le mégaphone en grand, puis trois nouvelles illustrées.",
+  swatch: ["#ffffff", K.sun], fields: sgGuideFields,
+  copy: {
+    fr: { subject: "Du nouveau chez Ooble", preheader: "Ce qui change ce mois-ci.", kicker: "Nouvelles", image: "iso:megaphone",
+      headline: "Ce qui change chez Ooble ce mois-ci.", intro: "Trois nouveautés, en bref.",
+      steps: ["Un taux encore plus clair | Le taux est affiché avant chaque achat et bloqué pendant quelques minutes.", "Le desk OTC | Pour les montants de 10 000 $ et plus, avec un accompagnement personnel.", "Des notifications utiles | Vous êtes prévenu à chaque étape de votre commande."].join("\n"),
+      image2: "iso:otc", image3: "iso:bell", cta: "Ouvrir l'app", ctaUrl: "/app" },
+    en: { subject: "What's new at Ooble", preheader: "What's changing this month.", kicker: "News", image: "iso:megaphone",
+      headline: "What's changing at Ooble this month.", intro: "Three updates, in short.",
+      steps: ["An even clearer rate | The rate is shown before each purchase and locked for a few minutes.", "The OTC desk | For amounts of $10,000 and more, with personal service.", "Helpful notifications | You're notified at every step of your order."].join("\n"),
+      image2: "iso:otc", image3: "iso:bell", cta: "Open the app", ctaUrl: "/app" },
+  },
+  body: sgGuide,
+};
+
+const SIGNATURE: CampaignTemplate[] = [
+  sigBienvenue, sigVerification, sigAcheter, sigVendre, sigReseaux, sigAdresse, sigSecurite, sigOtc, sigConfiance, sigNouvelles,
+];
+
 export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
+  ...SIGNATURE,
   accueil1, accueil2, accueil3,
   ...SERIE_5, ...SERIE_4, ...SERIE_3,
   usdcUsdt, lancement, bienvenue, verifie, relanceKyc, retour, premierAchat, guideInterac, vendre,
