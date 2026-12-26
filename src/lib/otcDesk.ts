@@ -201,3 +201,24 @@ export async function downloadBankPdf(ref: string, bank: BankDetails, company: C
 
   doc.save(`Ooble-coordonnees-bancaires-${ref}.pdf`);
 }
+
+/** Où en est une demande OTC, en une ligne, pour le client (achat ou vente). */
+export const otcLabel = (s: OtcRequest["status"], en: boolean, sell = false) => (sell ? {
+  submitted: en ? "Sale · waiting for approval" : "Vente · en attente de validation",
+  approved: en ? "Sale · send your USDC" : "Vente · USDC à envoyer",
+  client_paid: en ? "Sale · USDC announced" : "Vente · USDC annoncés",
+  received: en ? "Sale · USDC received, transfer coming" : "Vente · USDC reçus, virement à venir",
+  sending: en ? "Sale · USDC received, transfer coming" : "Vente · USDC reçus, virement à venir",
+  completed: en ? "Sale · transfer sent" : "Vente · virement envoyé",
+  refused: en ? "Sale · not accepted" : "Vente · non retenue",
+  cancelled: en ? "Sale · cancelled" : "Vente · annulée",
+} : {
+  submitted: en ? "Waiting for approval" : "En attente de validation",
+  approved: en ? "Send your bank transfer" : "Virement à faire",
+  client_paid: en ? "Transfer announced" : "Virement annoncé",
+  received: en ? "Transfer received, USDC on the way" : "Virement reçu, envoi en cours",
+  sending: en ? "Transfer received, USDC on the way" : "Virement reçu, envoi en cours",
+  completed: en ? "USDC sent" : "USDC envoyés",
+  refused: en ? "Not accepted" : "Non retenue",
+  cancelled: en ? "Cancelled" : "Annulée",
+})[s];

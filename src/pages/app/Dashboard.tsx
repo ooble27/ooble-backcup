@@ -6,6 +6,8 @@ import AppShell from "@/components/app/AppShell";
 import { useUsdtRate } from "@/hooks/useUsdtRate";
 import { listMyOrders, peekMyOrders, type OrderRow } from "@/lib/orders";
 import { ActivityRow } from "@/components/app/ActivityList";
+import { fetchMyOtc, OTC_NET_NAME, otcLabel, type OtcRequest } from "@/lib/otcDesk";
+import { useLang } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -25,24 +27,44 @@ const RecentActivity = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [orders, setOrders] = useState<OrderRow[] | null>(() => peekMyOrders(user?.id, 4));
+  // Demandes OTC en cours : en tête, tant qu'elles ne sont pas livrées (une demande livrée devient une commande).
+  const [otc, setOtc] = useState<OtcRequest[]>([]);
+  const [lang] = useLang();
+  const en = lang === "en";
 
   useEffect(() => {
     let active = true;
     listMyOrders(4).then((rows) => {
       if (active) setOrders(rows);
     });
+    fetchMyOtc().then((rows) => { if (active) setOtc(rows.filter((r) => !["completed", "refused", "cancelled"].includes(r.status))); }).catch(() => undefined);
     return () => { active = false; };
   }, [user]);
+  const cad = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
+  const empty = orders && orders.length === 0 && otc.length === 0;
 
   return (
     <section>
       <div className="flex items-baseline justify-between gap-4">
         <p className="ac-k">{t("dash.recent")}</p>
-        {orders && orders.length > 0 && (
+        {((orders && orders.length > 0) || otc.length > 0) && (
           <Link to="/app/activite" className="ac-link">{t("dash.viewAll")} <ChevronRight className="h-3.5 w-3.5" /></Link>
         )}
       </div>
-      {orders && orders.length === 0 && (
+      {otc.length > 0 && (
+        <div className="ac-lines mt-2">
+          {otc.slice(0, 2).map((r) => (
+            <button key={r.id} type="button" onClick={() => navigate(`/app/otc/${r.id}`)} className="ac-kv w-full text-left">
+              <span className="min-w-0">
+                <span className="block text-[15px] text-foreground">{en ? "OTC" : "Desk OTC"} · {r.ref} · {OTC_NET_NAME[r.network]}</span>
+                <span className="block text-[13px] text-muted-foreground">{otcLabel(r.status, en, r.side === "sell")}</span>
+              </span>
+              <span className="text-[15px] tabular-nums text-foreground">{r.side === "sell" && r.receivedCad == null ? "≈ " : ""}{cad.format(r.receivedCad ?? r.cadAmount)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {empty && (
         <div className="mt-4">
           <p className="text-[15px] font-medium text-foreground">{t("dash.noTx")}</p>
           <p className="mt-1 text-[13.5px] text-muted-foreground">{t("dash.noTxSub")}</p>
