@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Check, Copy, Loader2, RefreshCw } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "@/integrations/supabase/client";
 import { nfUsdt } from "@/lib/adminOrders";
 import { NET_LOGO, NET_NAME } from "@/lib/accounting";
@@ -50,6 +51,7 @@ const TreasuryPanel = () => {
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
   const [edit, setEdit] = useState<StockRow | null>(null);
+  const [topUp, setTopUp] = useState<StockRow | null>(null);
 
   useEffect(() => {
     let on = true;
@@ -96,6 +98,9 @@ const TreasuryPanel = () => {
         : <span style={{ color: C.t3 }}>{r.alertEnabled ? usdt(r.threshold) : "Désactivée"}</span>
     ) },
     { key: "h", header: "30 jours", align: "right", hideBelow: 960, render: (r) => <Spark points={r.history} /> },
+    { key: "x", header: "", align: "right", render: (r) => r.address
+      ? <Button size="sm" onClick={(e) => { e.stopPropagation(); setTopUp(r); }}>Recharger</Button>
+      : null },
   ];
 
   return (
@@ -133,18 +138,62 @@ const TreasuryPanel = () => {
                 <div style={{ fontSize: 12.5, color: C.t3, marginTop: 2 }}>{r.usdt == null ? "Pas de portefeuille d'envoi" : `Réservé ${usdt(r.reserved)}`}</div>
               </div>
               <span style={{ fontSize: 14, color: r.alertEnabled && (r.available ?? 0) < r.threshold ? C.coral : C.t1, fontVariantNumeric: "tabular-nums" }}>{r.usdt == null ? "" : usdt(r.available)}</span>
+              {r.address && <Button size="sm" onClick={(e) => { e.stopPropagation(); setTopUp(r); }}>Recharger</Button>}
             </div>
           )} />
       </Section>
 
       <p style={{ margin: "22px 0 0", fontSize: 12.5, lineHeight: 1.6, color: C.t3, maxWidth: 760 }}>
-        Le stock sert à savoir quand recharger : il n'empêche jamais un client de commander. Les recharges se saisissent dans Comptabilité › Recharges.
+        Le stock sert à savoir quand recharger : il n'empêche jamais un client de commander. « Recharger » donne l'adresse du portefeuille d'envoi : elle permet seulement d'y déposer, jamais d'en retirer. Les retraits se font uniquement depuis MetaMask ou Solflare. Les recharges se saisissent ensuite dans Comptabilité › Recharges.
       </p>
 
+      {topUp && <TopUpPanel row={topUp} onClose={() => setTopUp(null)} />}
       {edit && <ThresholdPanel row={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setTick((n) => n + 1); }} />}
     </div>
   );
 };
+
+/** Jeton de frais (gaz) de chaque réseau : à déposer sur la même adresse que les USDC. */
+const GAS_NAME: Record<string, string> = { bep20: "BNB", polygon: "POL", avalanche: "AVAX", spl: "SOL", erc20: "ETH", trc20: "TRX" };
+
+/**
+ * Recharger un portefeuille d'envoi : l'adresse (relevée par le serveur à partir de sa propre clé, jamais saisie à la main),
+ * un code QR et les consignes. Aucune action de retrait n'existe ici : une adresse ne permet que de recevoir.
+ */
+function TopUpPanel({ row, onClose }: { row: StockRow; onClose: () => void }) {
+  const [copied, setCopied] = useState<"a" | "m" | null>(null);
+  const net = NET_NAME[row.network] ?? row.network;
+  const sym = SYM[row.asset];
+  const gas = row.gasSymbol ?? GAS_NAME[row.network] ?? "le jeton du réseau";
+  const address = row.address ?? "";
+  const copy = async (text: string, k: "a" | "m") => {
+    try { await navigator.clipboard.writeText(text); setCopied(k); window.setTimeout(() => setCopied(null), 1800); } catch { /* presse-papiers refusé */ }
+  };
+  const message = `Recharge Ooble · ${sym} sur ${net}\nAdresse : ${address}\nEnvoyer uniquement des ${sym} (ou du ${gas} pour les frais) sur le réseau ${net}. Tout autre réseau ou jeton serait perdu.`;
+  return (
+    <SidePanel title={`Recharger · ${net}`} subtitle={`Portefeuille d'envoi de la plateforme · ${sym}`} onClose={onClose}
+      footer={<>
+        <Button variant="ghost" onClick={() => copy(message, "m")} icon={copied === "m" ? <Check style={{ width: 14, height: 14 }} /> : undefined}>{copied === "m" ? "Consignes copiées" : "Copier les consignes"}</Button>
+        <Button variant="primary" onClick={() => copy(address, "a")} icon={copied === "a" ? <Check style={{ width: 14, height: 14 }} /> : <Copy style={{ width: 14, height: 14 }} />}>{copied === "a" ? "Adresse copiée" : "Copier l'adresse"}</Button>
+      </>}>
+      <div style={{ display: "flex", justifyContent: "center", padding: "6px 0 4px" }}>
+        <div style={{ background: "#fff", padding: 14, borderRadius: 18, lineHeight: 0 }}>
+          <QRCodeSVG value={address} size={176} level="M" />
+        </div>
+      </div>
+      <div style={{ marginTop: 18, fontSize: 12.5, color: C.t3 }}>Adresse {net}</div>
+      <div style={{ marginTop: 6, padding: "12px 14px", borderRadius: 14, background: C.l2, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 13.5, lineHeight: 1.55, color: C.t1, wordBreak: "break-all", userSelect: "all" }}>
+        {address}
+      </div>
+      <ul style={{ margin: "20px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 12, fontSize: 14, lineHeight: 1.6, color: C.t2 }}>
+        <li><b style={{ color: C.t1, fontWeight: 600 }}>Uniquement des {sym} sur {net}.</b> Un autre jeton, ou le bon jeton sur un autre réseau, serait perdu.</li>
+        <li>Les frais d'envoi se paient en <b style={{ color: C.t1, fontWeight: 600 }}>{gas}</b> : on en dépose sur cette même adresse.</li>
+        <li>Faites d'abord un petit envoi d'essai, puis le reste. Le solde se met à jour au prochain relevé (5 minutes au plus, ou « Relever maintenant »).</li>
+        <li>Cette adresse permet seulement de <b style={{ color: C.t1, fontWeight: 600 }}>recevoir</b>. On peut la donner sans risque à la personne qui fait la recharge.</li>
+      </ul>
+    </SidePanel>
+  );
+}
 
 function ThresholdPanel({ row, onClose, onSaved }: { row: StockRow; onClose: () => void; onSaved: () => void }) {
   const [value, setValue] = useState(String(row.threshold));
