@@ -35,21 +35,21 @@ const OV_CSS = `
 .ov-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 380px); gap: 18px; align-items: stretch; }
 @media (max-width: 900px) { .ov-top { grid-template-columns: minmax(0, 1fr); } }
 .ov-title { margin: 0; font-size: clamp(32px, 4vw, 48px); font-weight: 600; letter-spacing: -0.045em; line-height: 1.02; }
-.ov-title span { color: #8a8a86; }
+.ov-title span { color: var(--soft2); }
 .ov-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 900px) { .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.ov-kpi { background: #fff; border: 3px solid #111; border-radius: 24px; padding: 16px; }
+.ov-kpi { background: var(--paper); border: 3px solid var(--ink); border-radius: 24px; padding: 16px; }
 .ov-kpi b { display: block; font-size: 30px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .ov-kpi span { display: block; font-size: 12.5px; font-weight: 500; }
-.ov-kpi small { display: block; font-size: 11.5px; color: #5f5f5b; margin-top: 2px; }
+.ov-kpi small { display: block; font-size: 11.5px; color: var(--mute); margin-top: 2px; }
 .ov-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1100px) { .ov-grid { grid-template-columns: minmax(0, 1fr); } }
 .ov-bar { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 30px; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
-.ov-bar i { display: block; height: 14px; border: 2px solid #111; border-radius: 99px; background: #fff; overflow: hidden; }
+.ov-bar i { display: block; height: 14px; border: 2px solid var(--ink); border-radius: 99px; background: var(--paper); overflow: hidden; }
 .ov-bar i em { display: block; height: 100%; }
 .ov-days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; align-items: end; }
 .ov-days span { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; }
-.ov-days i { width: 12px; height: 12px; border-radius: 99px; border: 2px solid #111; }
+.ov-days i { width: 12px; height: 12px; border-radius: 99px; border: 2px solid var(--ink); }
 `;
 
 export function SupportOverview({ threads, loading, onOpen, onCompose }: {
@@ -119,7 +119,7 @@ export function SupportOverview({ threads, loading, onOpen, onCompose }: {
             <h2 className="ov-title">
               {loading ? "…" : todo.length ? <>{todo.length} {todo.length > 1 ? "clients" : "client"} <span>{todo.length > 1 ? "attendent" : "attend"} une réponse.</span></> : <>Tout est <span>répondu.</span></>}
             </h2>
-            <p style={{ margin: "10px 0 0", fontSize: 13.5, color: "#5f5f5b", maxWidth: 560 }}>
+            <p style={{ margin: "10px 0 0", fontSize: 13.5, color: "var(--mute, #5f5f5b)", maxWidth: 560 }}>
               {todo.length && oldest ? `Le plus ancien attend depuis ${since(oldest)}. ` : ""}Ici arrivent les discussions ouvertes dans l'app (Support) et les messages laissés sur les pages Contact et OTC du site.
             </p>
             <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, marginTop: 16 }}>
@@ -133,17 +133,17 @@ export function SupportOverview({ threads, loading, onOpen, onCompose }: {
               {days.map((d) => (
                 <span key={d.t} title={`${d.long} : ${d.items.length} conversation${d.items.length > 1 ? "s" : ""}`}>
                   {d.items.slice(0, 6).map((t, i) => (
-                    <i key={i} style={{ background: queueOf(t) === "todo" ? "#ff6a3d" : queueOf(t) === "resolved" ? "#111" : "#fff" }} />
+                    <i key={i} style={{ background: queueOf(t) === "todo" ? "#ff6a3d" : queueOf(t) === "resolved" ? "var(--ink, #111)" : "var(--paper, #fff)" }} />
                   ))}
                   {d.items.length > 6 && <small style={{ fontSize: 10, fontWeight: 600 }}>+{d.items.length - 6}</small>}
                 </span>
               ))}
             </div>
             <div className="ov-days" style={{ marginTop: 6 }}>
-              {days.map((d, i) => <small key={d.t} style={{ textAlign: "center", fontSize: 10.5, fontWeight: i === 13 ? 700 : 500, color: i === 13 ? "#111" : "#77776f", textTransform: "capitalize" }}>{d.label}</small>)}
+              {days.map((d, i) => <small key={d.t} style={{ textAlign: "center", fontSize: 10.5, fontWeight: i === 13 ? 700 : 500, color: i === 13 ? "var(--ink, #111)" : "var(--mute, #77776f)", textTransform: "capitalize" }}>{d.label}</small>)}
             </div>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 12, fontSize: 12, fontWeight: 500 }}>
-              {([["#ff6a3d", "À répondre"], ["#fff", "En attente du client"], ["#111", "Réglée"]] as [string, string][]).map(([c, l]) => (
+              {([["#ff6a3d", "À répondre"], ["var(--paper, #fff)", "En attente du client"], ["var(--ink, #111)", "Réglée"]] as [string, string][]).map(([c, l]) => (
                 <span key={l} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><i style={{ width: 11, height: 11, borderRadius: 99, border: "2px solid #111", background: c, display: "inline-block" }} />{l}</span>
               ))}
             </div>
@@ -151,7 +151,7 @@ export function SupportOverview({ threads, loading, onOpen, onCompose }: {
         </div>
 
         <div className="ov-kpis">
-          <div className="ov-kpi" style={{ background: "#111", color: "#fff" }}><span>Première réponse</span><b>{msgs ? duration(stats.firstReply) : "…"}</b><small style={{ color: "#bbb" }}>médiane, 30 jours</small></div>
+          <div className="ov-kpi" style={{ background: "var(--ink, #111)", color: "var(--on, #fff)" }}><span>Première réponse</span><b>{msgs ? duration(stats.firstReply) : "…"}</b><small style={{ color: "#bbb" }}>médiane, 30 jours</small></div>
           <div className="ov-kpi" style={{ background: "#dccaff" }}><span>Conversations ouvertes</span><b>{stats.opened}</b><small>30 jours, app et site</small></div>
           <div className="ov-kpi" style={{ background: "#bfe8c8" }}><span>Réglées</span><b>{stats.resolved}</b><small>{stats.opened ? `${Math.round((stats.resolved / stats.opened) * 100)} % des conversations ouvertes` : "30 jours"}</small></div>
           <div className="ov-kpi"><span>Réponses envoyées</span><b>{msgs ? stats.replies : "…"}</b><small>30 jours</small></div>
@@ -161,7 +161,7 @@ export function SupportOverview({ threads, loading, onOpen, onCompose }: {
           <div className="of-box">
             <h4>Ils attendent</h4>
             {waiting.length === 0 ? (
-              <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 13.5, color: "#5f5f5b" }}><WholeMascot size={44} />Personne n'attend : tout est répondu.</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 13.5, color: "var(--mute, #5f5f5b)" }}><WholeMascot size={44} />Personne n'attend : tout est répondu.</div>
             ) : (
               <div style={{ display: "grid", gap: 8 }}>
                 {waiting.map((t) => {
@@ -184,7 +184,7 @@ export function SupportOverview({ threads, loading, onOpen, onCompose }: {
 
           <div className="of-box">
             <h4>Les sujets · 30 jours</h4>
-            {stats.topics.length === 0 ? <p style={{ margin: 0, fontSize: 13.5, color: "#5f5f5b" }}>Aucune conversation ces 30 derniers jours.</p> : stats.topics.map(([k, v]) => (
+            {stats.topics.length === 0 ? <p style={{ margin: 0, fontSize: 13.5, color: "var(--mute, #5f5f5b)" }}>Aucune conversation ces 30 derniers jours.</p> : stats.topics.map(([k, v]) => (
               <div key={k} className="ov-bar">
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 500 }}>{k}</span>
                 <i><em style={{ width: `${(v.n / maxTopic) * 100}%`, background: v.app ? "#dccaff" : "#bfe0ff", borderRight: "2px solid #111" }} /></i>
@@ -201,12 +201,12 @@ export function SupportOverview({ threads, loading, onOpen, onCompose }: {
 
           <div className="of-box">
             <h4>L'équipe · réponses, 30 jours</h4>
-            {stats.agents.length === 0 ? <p style={{ margin: 0, fontSize: 13.5, color: "#5f5f5b" }}>{msgs ? "Aucune réponse signée ces 30 derniers jours." : "…"}</p> : stats.agents.map(([name, n]) => (
+            {stats.agents.length === 0 ? <p style={{ margin: 0, fontSize: 13.5, color: "var(--mute, #5f5f5b)" }}>{msgs ? "Aucune réponse signée ces 30 derniers jours." : "…"}</p> : stats.agents.map(([name, n]) => (
               <div key={name} className="ov-bar">
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 500 }}>
                   <span className="of-av" style={{ width: 26, height: 26, fontSize: 10.5, background: tintOf(name) }}>{name[0]}</span>{name}
                 </span>
-                <i><em style={{ width: `${(n / maxAgent) * 100}%`, background: "#111" }} /></i>
+                <i><em style={{ width: `${(n / maxAgent) * 100}%`, background: "var(--ink, #111)" }} /></i>
                 <b style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{n}</b>
               </div>
             ))}

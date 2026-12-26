@@ -1225,7 +1225,7 @@ function PreviewFrame({ from, to, subject, html }: { from: string; to: string; s
         overflow: "hidden",
       }}>
         <div style={{
-          padding: "18px 22px 12px", color: "#111",
+          padding: "18px 22px 12px", color: "var(--ink, #111)",
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         }}>
           <div style={{ fontSize: 12, letterSpacing: "0.14em", textTransform: "uppercase" }}>Ooble</div>
@@ -1237,7 +1237,7 @@ function PreviewFrame({ from, to, subject, html }: { from: string; to: string; s
         }}>
           <div><span style={{ color: "#9c9c98", display: "inline-block", width: 42 }}>De</span> {from}</div>
           <div><span style={{ color: "#9c9c98", display: "inline-block", width: 42 }}>À</span> {to}</div>
-          <div><span style={{ color: "#9c9c98", display: "inline-block", width: 42 }}>Sujet</span> <strong style={{ color: "#111", fontWeight: 500 }}>{subject}</strong></div>
+          <div><span style={{ color: "#9c9c98", display: "inline-block", width: 42 }}>Sujet</span> <strong style={{ color: "var(--ink, #111)", fontWeight: 500 }}>{subject}</strong></div>
         </div>
         <div style={{
           padding: "4px 22px 22px",
@@ -1274,10 +1274,10 @@ function SentView({ sent }: { sent: SentMail[] }) {
       <div className="of" style={{ display: "grid", gap: 14 }}>
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div>
-            <h2>{sent.length} <span style={{ color: "#8a8a86" }}>{sent.length > 1 ? "courriels envoyés" : "courriel envoyé"}</span></h2>
-            <p style={{ margin: "6px 0 0", fontSize: 13, color: "#5f5f5b" }}>Tous les courriels envoyés depuis le back-office, quel que soit l'appareil.</p>
+            <h2>{sent.length} <span style={{ color: "var(--soft2, #8a8a86)" }}>{sent.length > 1 ? "courriels envoyés" : "courriel envoyé"}</span></h2>
+            <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--mute, #5f5f5b)" }}>Tous les courriels envoyés depuis le back-office, quel que soit l'appareil.</p>
           </div>
-          <WholeMascot size={58} />
+          <span className="of-masc"><WholeMascot size={58} /></span>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <div className="of-chips">
@@ -1295,14 +1295,14 @@ function SentView({ sent }: { sent: SentMail[] }) {
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
             {list.slice(0, shown).map((m) => (
-              <div key={m.id} className="of-card" style={{ cursor: "default", borderColor: m.outcome.ok ? "#111" : "#d4502a" }} title={m.outcome.ok ? undefined : m.outcome.error}>
+              <div key={m.id} className="of-card" style={{ cursor: "default", borderColor: m.outcome.ok ? "var(--ink, #111)" : "#d4502a" }} title={m.outcome.ok ? undefined : m.outcome.error}>
                 <span className="of-av" style={{ width: 40, height: 40, fontSize: 12.5, background: tintOf(m.to) }}>{initials(m.to)}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span className="of-name" style={{ display: "block" }}>{m.subject || "(sans objet)"}</span>
-                  <span className="of-sub">à {m.to}</span>
+                  <span className="of-sub">à {m.to}<span className="of-when-m" style={{ display: "none" }}> · {dateFmt.format(new Date(m.sentAt))}</span></span>
                 </span>
                 <span className="of-tag" style={{ background: m.outcome.ok ? "#bfe8c8" : "#fff", flexShrink: 0 }}>{m.outcome.ok ? "Envoyé" : "Échec"}</span>
-                <span style={{ fontSize: 12, color: "#5f5f5b", whiteSpace: "nowrap", minWidth: 92, textAlign: "right" }}>{dateFmt.format(new Date(m.sentAt))}</span>
+                <span className="of-when" style={{ fontSize: 12, color: "var(--mute, #5f5f5b)", whiteSpace: "nowrap", minWidth: 92, textAlign: "right" }}>{dateFmt.format(new Date(m.sentAt))}</span>
               </div>
             ))}
             {list.length > shown && <button type="button" className="of-btn" onClick={() => setShown((n) => n + 40)} style={{ justifySelf: "center" }}>Voir plus ({list.length - shown})</button>}
@@ -1326,10 +1326,10 @@ function SnippetsView({ onLoad }: { onLoad: (s: Snippet) => void }) {
       <div className="of" style={{ display: "grid", gap: 14 }}>
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div>
-            <h2>{SNIPPETS.length} <span style={{ color: "#8a8a86" }}>modèles de courriel</span></h2>
-            <p style={{ margin: "6px 0 0", fontSize: 13, color: "#5f5f5b" }}>Des débuts de message à reprendre et adapter. Rien n'est envoyé sans votre relecture.</p>
+            <h2>{SNIPPETS.length} <span style={{ color: "var(--soft2, #8a8a86)" }}>modèles de courriel</span></h2>
+            <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--mute, #5f5f5b)" }}>Des débuts de message à reprendre et adapter. Rien n'est envoyé sans votre relecture.</p>
           </div>
-          <WholeMascot size={58} />
+          <span className="of-masc"><WholeMascot size={58} /></span>
         </div>
         <label className="of-search" style={{ maxWidth: 420 }}>
           <Search style={{ width: 15, height: 15, flexShrink: 0 }} />

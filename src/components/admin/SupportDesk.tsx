@@ -87,7 +87,7 @@ function findRefs(texts: (string | null | undefined)[]): string[] {
 /* ─────────── Le style F ─────────── */
 
 export const F_CSS = `
-.of { position: relative; --ink: #111; --paper: #fff; --ground: #f5f5f3; --mute: #5f5f5b; --lav: #dccaff; --coral: #ff6a3d; --mint: #bfe8c8; --sky: #bfe0ff;
+.of { position: relative; --ink: #111; --paper: #fff; --ground: #f5f5f3; --mute: #5f5f5b; --lav: #dccaff; --coral: #ff6a3d; --mint: #bfe8c8; --sky: #bfe0ff; --on: #fff; --soft2: #8a8a86; --dim: #333;
   font-family: 'Poppins', system-ui, sans-serif; color: var(--ink); background: var(--ground); border-radius: 28px; padding: 18px; color-scheme: light; }
 .of * { box-sizing: border-box; }
 .of-grid { display: grid; gap: 16px; height: 100%; min-height: 0; }
@@ -98,16 +98,16 @@ export const F_CSS = `
 .of-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .of-chip { all: unset; box-sizing: border-box; cursor: pointer; height: 32px; padding: 0 12px; border-radius: 99px; border: 2.5px solid var(--ink); background: var(--paper);
   font-size: 12.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--ink); }
-.of-chip[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.of-chip[aria-pressed="true"] { background: var(--ink); color: var(--on); }
 .of-chip b { font-size: 11px; line-height: 17px; min-width: 17px; text-align: center; border-radius: 99px; padding: 0 5px; background: var(--ground); color: var(--ink); font-weight: 600; }
 .of-chip b.hot { background: var(--coral); color: var(--ink); }
-.of-chip[aria-pressed="true"] b:not(.hot) { background: #333; color: #fff; }
+.of-chip[aria-pressed="true"] b:not(.hot) { background: var(--dim); color: var(--on); }
 .of-search { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; border: 2.5px solid var(--ink); border-radius: 99px; background: var(--paper); }
 .of-search input { flex: 1; min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--ink); }
-.of-search input::placeholder { color: #8a8a86; }
+.of-search input::placeholder { color: var(--soft2); }
 .of-btn { all: unset; box-sizing: border-box; cursor: pointer; height: 38px; padding: 0 14px; border-radius: 99px; border: 2.5px solid var(--ink); background: var(--paper);
   font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; color: var(--ink); }
-.of-btn.dk { background: var(--ink); color: #fff; }
+.of-btn.dk { background: var(--ink); color: var(--on); }
 .of-btn.ic { width: 38px; padding: 0; }
 .of-btn:disabled { opacity: .4; cursor: not-allowed; }
 .of-btn:active:not(:disabled) { transform: translateY(1px); }
@@ -115,8 +115,8 @@ export const F_CSS = `
   border: 3px solid var(--ink); border-radius: 22px; transition: transform .15s, box-shadow .15s; }
 .of-card:hover { transform: translateY(-1px); }
 .of-card[aria-current="true"] { transform: translateY(-2px); box-shadow: 0 5px 0 var(--ink); }
-.of-card.done { opacity: .55; border-color: #8a8a86; }
-.of-av { flex: none; border-radius: 99px; border: 2.5px solid var(--ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; color: var(--ink); }
+.of-card.done { opacity: .55; border-color: var(--soft2); }
+.of-av { flex: none; color: #111 !important; border-radius: 99px; border: 2.5px solid var(--ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; }
 .of-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .of-sub { font-size: 12px; color: var(--mute); display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .of-wait { font-size: 12px; font-weight: 600; color: #d4502a; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -126,19 +126,19 @@ export const F_CSS = `
 .of-day { align-self: center; font-size: 11.5px; font-weight: 600; color: var(--mute); margin: 6px 0 2px; text-transform: capitalize; }
 .of-who { font-size: 11.5px; font-weight: 600; color: var(--mute); margin: 4px 4px -4px; }
 .of-b { max-width: 74%; padding: 11px 15px; border-radius: 20px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; border: 2.5px solid var(--ink); background: var(--paper); border-bottom-left-radius: 6px; }
-.of-b.me { align-self: flex-end; background: var(--ink); color: #fff; border-bottom-left-radius: 20px; border-bottom-right-radius: 6px; }
+.of-b.me { align-self: flex-end; background: var(--ink); color: var(--on); border-bottom-left-radius: 20px; border-bottom-right-radius: 6px; }
 .of-quick { display: flex; gap: 6px; padding: 0 16px 10px; flex-wrap: wrap; }
 .of-quick button { all: unset; cursor: pointer; height: 30px; padding: 0 12px; border-radius: 99px; border: 2px solid var(--ink); background: var(--paper); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .of-quick button.more { border-style: dashed; }
 .of-comp { margin: 0 14px 14px; border: 2.5px solid var(--ink); border-radius: 24px; padding: 8px 8px 8px 16px; display: flex; align-items: flex-end; gap: 8px; background: var(--paper); }
 .of-comp textarea { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 14px; line-height: 1.5; color: var(--ink); padding: 8px 0; min-height: 40px; max-height: 200px; }
-.of-send { all: unset; box-sizing: border-box; cursor: pointer; width: 44px; height: 44px; flex: none; border-radius: 99px; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; }
+.of-send { all: unset; box-sizing: border-box; cursor: pointer; width: 44px; height: 44px; flex: none; border-radius: 99px; background: var(--ink); color: var(--on); display: flex; align-items: center; justify-content: center; }
 .of-send:disabled { opacity: .3; cursor: not-allowed; }
 .of-box { background: var(--paper); border: 3px solid var(--ink); border-radius: 26px; padding: 16px; position: relative; }
 .of-box h4 { margin: 0 0 8px; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); font-weight: 600; }
 .of-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 4px 0; color: var(--mute); }
 .of-kv b { color: var(--ink); font-weight: 600; text-align: right; }
-.of-tag { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 99px; border: 2px solid var(--ink); font-size: 11.5px; font-weight: 600; }
+.of-tag { color: #111; display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 99px; border: 2px solid var(--ink); font-size: 11.5px; font-weight: 600; }
 .of-tpl { border-top: 2.5px solid var(--ink); padding: 10px 16px 6px; }
 .of-tpl-row { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; padding: 8px 10px; border-radius: 14px; }
 .of-tpl-row:hover { background: var(--ground); }
@@ -155,7 +155,7 @@ export const F_CSS = `
 .of :is(.of-chip, .of-btn, .of-card, .of-send, .of-quick button, .of-tpl-row):focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .of-card { transition: none; } }
 /* Téléphone : la discussion ouverte occupe un écran fixe (comme dans l'app client) ; seul le fil défile. */
-.of.of-full { position: fixed; left: 0; right: 0; z-index: 2147481000; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); border-radius: 0; background: #fff; display: flex; flex-direction: column; }
+.of.of-full { position: fixed; left: 0; right: 0; z-index: 2147481000; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); border-radius: 0; background: var(--paper); display: flex; flex-direction: column; }
 .of-full .of-chat { flex: 1; border: 0; border-radius: 0; }
 .of-full .of-msgs { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .of-full .of-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -165,6 +165,9 @@ export const F_CSS = `
 /* Téléphone : plus de cadres autour de la discussion, elle prend toute la largeur pour lire et répondre à l'aise. */
 @media (max-width: 999px) {
   .of { padding: 0; border-radius: 0; background: transparent; }
+  .of, .of > *, .of-card, .of-col { min-width: 0; max-width: 100%; }
+  .of-when, .of-masc { display: none; }
+  .of-when-m { display: inline !important; }
   .of-chat { border: 0; border-radius: 20px; }
   .of-head { padding: 12px 12px; gap: 8px; }
   .of-head .of-btn { height: 34px; padding: 0 11px; font-size: 12.5px; }
@@ -176,6 +179,9 @@ export const F_CSS = `
   .of-tpl { padding: 10px 12px 6px; }
   .of-note, .of-err { padding-left: 12px; padding-right: 12px; }
 }
+
+.dark .of { --ink: #f2efe9; --paper: #252321; --ground: #1a1918; --mute: #a7a198; --soft2: #8a857d; --on: #14110f; --dim: rgba(20,17,15,.18); color-scheme: dark; }
+.dark .of-b.me { color: var(--on); }
 `;
 
 /* ─────────── Le poste ─────────── */
@@ -352,7 +358,7 @@ export function SupportDesk({ onCount, onShowClient, onOpenOrder, onCompose, sta
   const listCol = (
     <div className="of-col">
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 10 }}>
-        <h2>{counts.todo ? <>{counts.todo} <span style={{ color: "#8a8a86" }}>à répondre</span></> : <>Tout est <span style={{ color: "#8a8a86" }}>répondu</span></>}</h2>
+        <h2>{counts.todo ? <>{counts.todo} <span style={{ color: "var(--soft2, #8a8a86)" }}>à répondre</span></> : <>Tout est <span style={{ color: "var(--soft2, #8a8a86)" }}>répondu</span></>}</h2>
         <WholeMascot size={52} />
       </div>
       <div className="of-chips" role="group" aria-label="Files">
@@ -463,7 +469,7 @@ export function SupportDesk({ onCount, onShowClient, onOpenOrder, onCompose, sta
               <div className="of-col" style={{ overflowY: "auto", paddingTop: 66 }}>
                 {selected
                   ? <ContextPane thread={selected} messages={messages} threads={threads} onOpen={(t) => void openThread(t)} onShowClient={onShowClient} onOpenOrder={onOpenOrder} />
-                  : <div className="of-box"><div className="of-peek"><PeekMascot look={0} typing={false} hide={false} peek={false} /></div><h4>Client</h4><p style={{ margin: 0, fontSize: 13, color: "#5f5f5b" }}>Sa fiche et sa commande s'affichent ici.</p></div>}
+                  : <div className="of-box"><div className="of-peek"><PeekMascot look={0} typing={false} hide={false} peek={false} /></div><h4>Client</h4><p style={{ margin: 0, fontSize: 13, color: "var(--mute, #5f5f5b)" }}>Sa fiche et sa commande s'affichent ici.</p></div>}
               </div>
             )}
           </div>
@@ -673,7 +679,7 @@ function ReplyBox({ thread, me, orderRef, onSent, registerFocus }: {
 
   if (closed) {
     return (
-      <div className="of-note" style={{ padding: "12px 18px", borderTop: "2.5px solid #111" }}>
+      <div className="of-note" style={{ padding: "12px 18px", borderTop: "2.5px solid var(--ink, #111)" }}>
         {app ? "Discussion réglée : elle est fermée dans l'app, le client peut en ouvrir une nouvelle." : "Conversation réglée."} Rouvrez-la pour répondre.
       </div>
     );
@@ -698,7 +704,7 @@ function ReplyBox({ thread, me, orderRef, onSent, registerFocus }: {
             {REPLY_TEMPLATES.filter((x) => x.group === group).map((x) => (
               <button key={x.id} type="button" className="of-tpl-row" onClick={() => insert(x.text[lang])}>
                 <span style={{ display: "block", fontSize: 13.5, fontWeight: 500 }}>{x.title[lang]}</span>
-                <span style={{ display: "block", fontSize: 12.5, color: "#5f5f5b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fillReply(x.text[lang], vars, lang)}</span>
+                <span style={{ display: "block", fontSize: 12.5, color: "var(--mute, #5f5f5b)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fillReply(x.text[lang], vars, lang)}</span>
               </button>
             ))}
           </div>
@@ -829,9 +835,9 @@ function ContextPane({ thread, messages, threads, onOpen, onShowClient, onOpenOr
         </div>
       )}
       {strangerRef && (
-        <div className="of-box" style={{ fontSize: 12.5, color: "#5f5f5b" }}>
+        <div className="of-box" style={{ fontSize: 12.5, color: "var(--mute, #5f5f5b)" }}>
           <h4>Commande citée</h4>
-          <b style={{ color: "#111", fontSize: 14 }}>{strangerRef}</b> n'est pas une commande de ce client. Vérifiez la référence avec lui.
+          <b style={{ color: "var(--ink, #111)", fontSize: 14 }}>{strangerRef}</b> n'est pas une commande de ce client. Vérifiez la référence avec lui.
         </div>
       )}
 
@@ -840,15 +846,15 @@ function ContextPane({ thread, messages, threads, onOpen, onShowClient, onOpenOr
         <div className="of-box">
           <h4>{orders ? `Ses commandes · ${orders.length}` : "Ses commandes"}</h4>
           {orders === null ? <Loader2 style={{ width: 16, height: 16, animation: "spin 1s linear infinite" }} />
-            : orders.length === 0 ? <p style={{ margin: 0, fontSize: 12.5, color: "#5f5f5b" }}>Aucune commande pour l'instant.</p>
-            : rest.length === 0 ? <p style={{ margin: 0, fontSize: 12.5, color: "#5f5f5b" }}>Aucune autre commande.</p>
+            : orders.length === 0 ? <p style={{ margin: 0, fontSize: 12.5, color: "var(--mute, #5f5f5b)" }}>Aucune commande pour l'instant.</p>
+            : rest.length === 0 ? <p style={{ margin: 0, fontSize: 12.5, color: "var(--mute, #5f5f5b)" }}>Aucune autre commande.</p>
             : (
               <>
                 {shownRest.map((o) => (
                   <button key={o.id} type="button" className="of-tpl-row" onClick={() => open(o)} disabled={!onOpenOrder} style={{ padding: "7px 6px", display: "flex", alignItems: "center", gap: 8 }}>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: "block", fontSize: 13, fontWeight: 500 }}>{o.side === "buy" ? "Achat" : "Vente"} · {nfCad.format(o.cadAmount)} $</span>
-                      <span style={{ display: "block", fontSize: 11.5, color: "#5f5f5b" }}>{orderRef(o.id)} · {shortFmt.format(new Date(o.createdAt))} · {st(o)[0].toLowerCase()}</span>
+                      <span style={{ display: "block", fontSize: 11.5, color: "var(--mute, #5f5f5b)" }}>{orderRef(o.id)} · {shortFmt.format(new Date(o.createdAt))} · {st(o)[0].toLowerCase()}</span>
                     </span>
                     {onOpenOrder && <ChevronRight style={{ width: 14, height: 14, flexShrink: 0 }} />}
                   </button>
@@ -864,7 +870,7 @@ function ContextPane({ thread, messages, threads, onOpen, onShowClient, onOpenOr
       )}
 
       {profile && (
-        <div className="of-box" style={{ background: "#111", color: "#fff" }}>
+        <div className="of-box" style={{ background: "var(--ink, #111)", color: "var(--on, #fff)" }}>
           <h4 style={{ color: "#aaa" }}>Historique</h4>
           <div style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-0.03em" }}>{nf0.format(profile.totalCad)} $</div>
           <div style={{ fontSize: 12.5, color: "#bbb" }}>échangés · {profile.orderCount} {profile.orderCount > 1 ? "commandes" : "commande"} · {others.length + 1} {others.length ? "conversations" : "conversation"}</div>
@@ -877,7 +883,7 @@ function ContextPane({ thread, messages, threads, onOpen, onShowClient, onOpenOr
           {others.map((t) => (
             <button key={t.id} type="button" className="of-tpl-row" onClick={() => onOpen(t)} style={{ padding: "7px 6px" }}>
               <span style={{ display: "block", fontSize: 13, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{threadTitle(t)}</span>
-              <span style={{ display: "block", fontSize: 11.5, color: "#5f5f5b" }}>{sourceOf(t) === "app" ? "App" : "Site"} · {shortFmt.format(new Date(t.lastMessageAt))} · {queueOf(t) === "resolved" ? "réglée" : queueOf(t) === "todo" ? "à répondre" : "en attente"}</span>
+              <span style={{ display: "block", fontSize: 11.5, color: "var(--mute, #5f5f5b)" }}>{sourceOf(t) === "app" ? "App" : "Site"} · {shortFmt.format(new Date(t.lastMessageAt))} · {queueOf(t) === "resolved" ? "réglée" : queueOf(t) === "todo" ? "à répondre" : "en attente"}</span>
             </button>
           ))}
         </div>
