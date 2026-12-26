@@ -121,7 +121,9 @@ const TreasuryPanel = () => {
       <p style={{ margin: "18px 0 0", fontSize: 15, lineHeight: 1.9, color: C.t2 }}>
         Stock en {open.length > 1 ? <Opts value={asset} options={open.map((a) => ({ v: a.id, label: a.symbol }))} onChange={(v) => setAsset(v as StockRow["asset"])} /> : <b style={{ color: C.t1, fontWeight: 600 }}>{SYM[asset]}</b>}
       </p>
-      {err && <div style={{ marginTop: 16 }}><Notice tone="err">{err}</Notice></div>}
+      {err && <div style={{ marginTop: 16 }}><Notice tone="warn">{rows?.length
+        ? `Le stock n'a pas pu être relu pour l'instant : les chiffres affichés datent du relevé ${ago(lastAt)}. Nouvel essai dans une minute.`
+        : "Le stock n'a pas pu être lu pour l'instant. Nouvel essai dans une minute."}</Notice></div>}
       {low.length > 0 && (
         <p style={{ margin: "18px 0 0", fontSize: 14, color: C.t2 }}>
           <span style={{ color: C.coral }}>À recharger :</span> {low.map((r) => `${NET_NAME[r.network] ?? r.network} (${nfUsdt.format(r.available ?? 0)} ${SYM[asset]})`).join(", ")}.
