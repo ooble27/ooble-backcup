@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FINTRAC_MSB_NUMBER } from "@/lib/legal";
+import { ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER } from "@/lib/legal";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, FileText, Landmark, ShieldCheck, Wallet } from "lucide-react";
 import Header from "@/components/Header";
@@ -78,8 +78,8 @@ const FAQ: { q: Bi; a: Bi }[] = [
   {
     q: { fr: "Pourquoi demander l'origine des fonds ?", en: "Why ask for the source of funds?" },
     a: {
-      fr: `Entreprise de services monétaires inscrite auprès de CANAFE (n° ${FINTRAC_MSB_NUMBER}), nous vérifions l'identité de nos clients et l'origine des fonds, et déclarons à CANAFE les opérations prévues par la loi.`,
-      en: `As a money services business registered with FINTRAC (no. ${FINTRAC_MSB_NUMBER}), we verify our clients' identity and the source of funds, and report to FINTRAC the transactions required by law.`,
+      fr: `Entreprise de services monétaires inscrite auprès de CANAFE (n° ${FINTRAC_MSB_NUMBER}) et titulaire du permis de Revenu Québec (n° ${ESM_PERMIT_NUMBER}), nous vérifions l'identité de nos clients et l'origine des fonds, et déclarons à CANAFE les opérations prévues par la loi.`,
+      en: `As a money services business registered with FINTRAC (no. ${FINTRAC_MSB_NUMBER}) and licensed by Revenu Québec (no. ${ESM_PERMIT_NUMBER}), we verify our clients' identity and the source of funds, and report to FINTRAC the transactions required by law.`,
     },
   },
 ];
@@ -243,8 +243,8 @@ const OTC = () => {
                 <H2 className="mt-4">{L({ fr: "Ce qu'il faut préparer.", en: "What to prepare." })}</H2>
                 <p className="mt-6 max-w-[360px] text-[13.5px] leading-[1.7] text-muted-foreground">
                   {L({
-                    fr: `Entreprise de services monétaires inscrite auprès de CANAFE (n° ${FINTRAC_MSB_NUMBER}), nous vérifions l'identité et l'origine des fonds, et déclarons à CANAFE les opérations prévues par la loi.`,
-                    en: `As a money services business registered with FINTRAC (no. ${FINTRAC_MSB_NUMBER}), we verify identity and the source of funds, and report to FINTRAC the transactions required by law.`,
+                    fr: `Entreprise de services monétaires inscrite auprès de CANAFE (n° ${FINTRAC_MSB_NUMBER}) et titulaire du permis de Revenu Québec (n° ${ESM_PERMIT_NUMBER}), nous vérifions l'identité et l'origine des fonds, et déclarons à CANAFE les opérations prévues par la loi.`,
+                    en: `As a money services business registered with FINTRAC (no. ${FINTRAC_MSB_NUMBER}) and licensed by Revenu Québec (no. ${ESM_PERMIT_NUMBER}), we verify identity and the source of funds, and report to FINTRAC the transactions required by law.`,
                   })}
                 </p>
               </Reveal>

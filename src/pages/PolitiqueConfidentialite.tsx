@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { FINTRAC_MSB_NUMBER } from "@/lib/legal";
+import { ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER } from "@/lib/legal";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { supportEmail } from "@/lib/config";
@@ -78,7 +78,8 @@ const PARTS: Part[] = [
           </P>
           <P>
             En tant qu'entreprise de services monétaires (EMSC) inscrite auprès de CANAFE sous le
-            numéro {FINTRAC_MSB_NUMBER}, Ooble est également assujettie à la{" "}
+            numéro {FINTRAC_MSB_NUMBER} et titulaire du permis d'entreprise de services monétaires
+            n° {ESM_PERMIT_NUMBER} délivré par Revenu Québec, Ooble est également assujettie à la{" "}
             <em>Loi sur le recyclage des produits de la criminalité et le financement des activités
             terroristes</em> (LRPCFAT), qui impose des obligations spécifiques de collecte, de
             vérification d'identité et de conservation de dossiers, détaillées dans nos{" "}
@@ -99,7 +100,8 @@ const PARTS: Part[] = [
           </P>
           <P>
             As a money services business (MSB) registered with FINTRAC under number{" "}
-            {FINTRAC_MSB_NUMBER}, Ooble is also subject to the{" "}
+            {FINTRAC_MSB_NUMBER} and holder of money services business licence no. {ESM_PERMIT_NUMBER}{" "}
+            issued by Revenu Québec, Ooble is also subject to the{" "}
             <em>Proceeds of Crime (Money Laundering) and Terrorist Financing Act</em> (PCMLTFA), which
             imposes specific obligations regarding collection, identity verification, and
             record-keeping, detailed in our{" "}

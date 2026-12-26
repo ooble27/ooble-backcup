@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { FINTRAC_MSB_NUMBER, FINTRAC_REGISTRY_URL } from "@/lib/legal";
+import { ESM_PERMIT_CATEGORY, ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER, FINTRAC_REGISTRY_URL } from "@/lib/legal";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { rateLockMinutes } from "@/lib/rates";
@@ -92,6 +92,16 @@ const PARTS: Part[] = [
             l'ensemble des obligations d'identification, de tenue de dossiers, de déclaration et de
             programme de conformité qui en découlent.
           </P>
+          <P>
+            <strong className="text-foreground/80">
+              Permis de Revenu Québec : Ooble est titulaire du permis d'entreprise de services
+              monétaires n° {ESM_PERMIT_NUMBER}
+            </strong>
+            , délivré par Revenu Québec en vertu de la <em>Loi sur les entreprises de services
+            monétaires</em> (RLRQ, c. E-12.000001), catégorie « {ESM_PERMIT_CATEGORY} ». Ce permis
+            peut être vérifié dans le registre des entreprises de services monétaires accessible sur
+            revenuquebec.ca.
+          </P>
         </>
       ),
       en: (
@@ -131,6 +141,15 @@ const PARTS: Part[] = [
             Ooble has met the registration requirements set out in the law. Ooble applies all the
             resulting identification, record-keeping, reporting, and compliance program
             obligations.
+          </P>
+          <P>
+            <strong className="text-foreground/80">
+              Revenu Québec licence: Ooble holds money services business licence
+              no. {ESM_PERMIT_NUMBER}
+            </strong>
+            , issued by Revenu Québec under the <em>Money-Services Businesses Act</em> (CQLR,
+            c. E-12.000001), category "Funds transfer." This licence can be verified in the money
+            services business registry available at revenuquebec.ca.
           </P>
         </>
       ),

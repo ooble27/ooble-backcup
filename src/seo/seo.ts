@@ -1,5 +1,5 @@
 import { FAQ_CATEGORIES } from "@/lib/faq";
-import { COMPANY_ADDRESS, COMPANY_LEGAL_NAME, FINTRAC_MSB_NUMBER } from "@/lib/legal";
+import { COMPANY_ADDRESS, COMPANY_LEGAL_NAME, ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER } from "@/lib/legal";
 import { GUIDES, guideKey, guideMedia } from "@/lib/guides";
 import { t } from "@/lib/translations";
 import { withEn, type Lang } from "@/lib/i18n";
@@ -180,7 +180,10 @@ const ORG: Json = {
     addressCountry: "CA",
   },
   // Inscription CANAFE (entreprise de services monétaires).
-  identifier: { "@type": "PropertyValue", propertyID: "FINTRAC MSB registration number", value: FINTRAC_MSB_NUMBER },
+  identifier: [
+    { "@type": "PropertyValue", propertyID: "FINTRAC MSB registration number", value: FINTRAC_MSB_NUMBER },
+    { "@type": "PropertyValue", propertyID: "Revenu Québec money services business licence", value: ESM_PERMIT_NUMBER },
+  ],
 };
 
 const crumbs = (lang: Lang, items: [string, string][]): Json => ({
