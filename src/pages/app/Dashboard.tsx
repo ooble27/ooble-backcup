@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { getMyProfile, peekMyProfile, type MyProfile } from "@/lib/profile";
+import { getMyKyc, peekMyKyc } from "@/lib/kyc";
 import { businessBlocked } from "@/components/app/BusinessGate";
 import InAppMessage from "@/components/app/InAppMessage";
 import { openAssets, primaryAsset } from "@/lib/assets";
@@ -147,6 +148,26 @@ const Dashboard = () => {
   const [profile, setProfile] = useState<MyProfile | null>(() => peekMyProfile(user?.id) ?? null);
   useEffect(() => { getMyProfile().then(setProfile); }, []);
   const kybPending = profile?.businessStatus === "pending";
+
+  // Un client qui n'a pas encore vérifié son identité arrive directement sur la vérification
+  // (une fois par visite : en revenant à l'accueil, il peut regarder l'app).
+  const go = useNavigate();
+  const verificationOpen = settings.verificationEnabled;
+  useEffect(() => {
+    if (isStaff || !user || !verificationOpen || !profile || profile.accountType === "business") return;
+    const key = `ooble.kyc.sent:${user.id}`;
+    try { if (sessionStorage.getItem(key)) return; } catch { /* stockage indisponible */ }
+    const check = (status: string | undefined) => {
+      if (status && status !== "not_started") return;
+      try { sessionStorage.setItem(key, "1"); } catch { /* stockage indisponible */ }
+      go("/app/verification");
+    };
+    const cached = peekMyKyc(user.id);
+    if (cached !== undefined) return check(cached?.status);
+    let on = true;
+    getMyKyc().then((k) => { if (on) check(k?.status); }).catch(() => undefined);
+    return () => { on = false; };
+  }, [isStaff, user, verificationOpen, profile, go]);
   const firstName = user?.name?.trim().split(/\s+/)[0] ?? "";
 
   const greeting = (() => {
