@@ -780,78 +780,56 @@ const guideInterac: CampaignTemplate = {
 const relanceKyc: CampaignTemplate = {
   id: "relance-kyc",
   name: "Relance vérification",
-  description: "Lettre personnelle avec barre de progression. Pour les clients inscrits qui n'ont pas vérifié leur identité.",
+  description: "Style du lancement (noir et jaune, grosses cartes). Pour les clients inscrits qui n'ont pas vérifié leur identité.",
   category: "Relance",
-  swatch: ["#ffffff", K.forest],
-  fields: [
-    F.subject, F.preheader,
-    { key: "greeting", label: "Salutation", kind: "text" },
-    F.headline, F.intro,
-    { key: "needs", label: "Ce qu'il faut", kind: "lines", hint: "Deux lignes : Titre | description" },
-    F.cta, F.ctaUrl,
-    { key: "note", label: "Note sous le bouton", kind: "text" },
-  ],
+  swatch: ["#141414", "#ffc94d"],
+  fields: lancement.fields,
   copy: {
     fr: {
-      subject: "{{prenom}}, il ne vous manque qu'une étape",
-      preheader: "Vérifiez votre identité en environ 5 minutes, une seule fois, pour passer votre premier achat.",
-      greeting: "Bonjour {{prenom}},",
-      headline: "Il ne vous manque qu'une étape avant votre premier achat.",
-      intro: "Votre compte Ooble est créé. Pour acheter ou vendre des USDC, la loi canadienne nous demande de vérifier votre identité, une seule fois. Ça prend environ 5 minutes.",
-      needs: [
-        "Une pièce d'identité | Passeport, permis de conduire ou carte d'identité, en cours de validité.",
-        "Un selfie | Pris en direct avec votre téléphone, pour confirmer que c'est bien vous.",
-        "Une preuve d'adresse | Facture ou relevé de moins de 3 mois, à votre nom, avec votre adresse au Canada.",
-      ].join("\n"),
+      subject: "{{prenom}}, votre compte Ooble vous attend",
+      preheader: "Une seule étape avant votre premier achat d'USDC : vérifier votre identité, en 5 minutes.",
+      eyebrow: "Plus qu'une étape",
+      headline: "{{prenom}}, votre compte est prêt.",
+      highlight: "Il ne manque que vous.",
+      intro: "Pour acheter ou vendre des USDC, la loi canadienne nous demande de vérifier votre identité. C'est fait une seule fois, en environ 5 minutes, depuis votre téléphone.",
+      image: "vis:verified",
       cta: "Vérifier mon identité",
       ctaUrl: "/app/verification",
-      note: "Vos documents sont chiffrés et conservés selon les règles du CANAFE.",
+      sectionTitle: "Ce qu'il vous faut",
+      cards: [
+        "Une pièce d'identité | Passeport, permis de conduire ou carte d'identité, en cours de validité. | Commencer | iso:idcard",
+        "Un selfie | Pris en direct avec votre téléphone, pour confirmer que c'est bien vous. | Commencer | iso:profile",
+        "Une preuve d'adresse | Facture ou relevé de moins de 3 mois, à votre nom, avec votre adresse au Canada. | Commencer | iso:address",
+      ].join("\n"),
+      stats: ["5 min | Pour tout envoyer", "1 fois | Pour toujours", "CANAFE | Ooble y est inscrite"].join("\n"),
+      closingTitle: "Votre premier achat est à 5\u00a0minutes.",
+      closing: "Vérifiez votre identité maintenant, puis achetez vos USDC par Interac. Vos documents sont chiffrés et vérifiés par notre équipe.",
+      cta2: "Vérifier mon identité",
     },
     en: {
-      subject: "{{prenom}}, you're one step away",
-      preheader: "Verify your identity in about 5 minutes, just once, to make your first purchase.",
-      greeting: "Hi {{prenom}},",
-      headline: "You're one step away from your first purchase.",
-      intro: "Your Ooble account is ready. To buy or sell USDC, Canadian law requires us to verify your identity, just once. It takes about 5 minutes.",
-      needs: [
-        "A photo ID | Passport, driver's licence or ID card, currently valid.",
-        "A selfie | Taken live with your phone, to confirm it's really you.",
-        "A proof of address | A bill or statement under 3 months old, in your name, showing your address in Canada.",
-      ].join("\n"),
+      subject: "{{prenom}}, your Ooble account is waiting",
+      preheader: "One step before your first USDC purchase: verify your identity in 5 minutes.",
+      eyebrow: "One step left",
+      headline: "{{prenom}}, your account is ready.",
+      highlight: "All it needs is you.",
+      intro: "To buy or sell USDC, Canadian law requires us to verify your identity. You do it once, in about 5 minutes, from your phone.",
+      image: "vis:verified",
       cta: "Verify my identity",
       ctaUrl: "/app/verification",
-      note: "Your documents are encrypted and kept according to FINTRAC rules.",
+      sectionTitle: "What you'll need",
+      cards: [
+        "A photo ID | Passport, driver's licence or ID card, currently valid. | Get started | iso:idcard",
+        "A selfie | Taken live with your phone, to confirm it's really you. | Get started | iso:profile",
+        "A proof of address | A bill or statement under 3 months old, in your name, showing your address in Canada. | Get started | iso:address",
+      ].join("\n"),
+      stats: ["5 min | To send it all", "Once | For good", "FINTRAC | Ooble is registered"].join("\n"),
+      closingTitle: "Your first purchase is 5\u00a0minutes away.",
+      closing: "Verify your identity now, then buy your USDC with Interac. Your documents are encrypted and reviewed by our team.",
+      cta2: "Verify my identity",
     },
   },
-  body: (v, ctx) => {
-    const step = (dotHtml: string, label: string, state: string, labelStyle: string, stateColor: string) =>
-      `<tr><td style="padding:7px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-        <td width="30">${dotHtml}</td>
-        <td style="padding-left:14px;font-family:${FONT};font-size:15px;${labelStyle}">${label}</td>
-        <td align="right" style="font-family:${FONT};font-size:12.5px;font-weight:600;color:${stateColor};">${state}</td>
-      </tr></table></td></tr>`;
-    const needs = lines(v.needs).map(([t, d]) => box(
-      `<p style="margin:0 0 6px;font-family:${FONT};font-size:14.5px;font-weight:600;color:${K.ink};">${esc(t ?? "")}</p>
-       <p style="margin:0;font-family:${FONT};font-size:13px;line-height:1.5;color:${K.body};">${rich(d, ctx)}</p>`,
-      "#ffffff", { border: K.line, pad: "18px" },
-    ));
-    return [
-      P("28px 40px 0", brand(K.ink)),
-      P("34px 40px 8px", `${para(rich(v.greeting, ctx), K.body, 16, "0 0 16px")}${h1(rich(v.headline, ctx), K.ink, 34)}${para(rich(v.intro, ctx), K.body, 16, "18px 0 0")}`),
-      P("22px 40px 0", box(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-        ${step(dot("&#10003;", K.forest, K.cream, 30), tr("Compte créé", "Account created"), tr("Fait", "Done"), `color:${K.ink};`, K.forest)}
-        ${step(dot("2", K.coral, K.ink, 30), tr("Vérifier votre identité", "Verify your identity"), tr("À faire", "To do"), `color:${K.ink};font-weight:600;`, K.coralDeep)}
-        ${step(dot("3", "#e9e3d7", "#8a8379", 30), tr("Premier achat de USDC", "First USDC purchase"), "", "color:#8a8379;", "#8a8379")}
-      </table>`, K.cream, { pad: "16px 22px", radius: 18 })),
-      P("24px 40px 0", grid(needs, 1, 10)),
-      `<tr><td class="px" align="center" style="padding:16px 40px 8px;">${btn(v.cta, v.ctaUrl, K.forest, K.cream, { block: true, size: 16, radius: 14 })}${para(rich(v.note, ctx), "#8a8379", 13, "14px 0 0")}</td></tr>`,
-      P("26px 40px 34px", `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-        <td width="44">${dot("O", K.mint, K.forest, 44, { fontSize: 15 })}</td>
-        <td style="padding-left:14px;"><p style="margin:0;font-family:${FONT};font-size:14.5px;font-weight:600;color:${K.ink};">${tr("L'équipe Ooble", "The Ooble team")}</p><p style="margin:2px 0 0;font-family:${FONT};font-size:13px;color:${K.body};">${tr("Une question ? Répondez simplement à ce courriel.", "A question? Just reply to this email.")}</p></td>
-      </tr></table>`),
-      footer(ctx, { bg: "#ffffff", color: "#8a8379", link: K.forest, top: K.line }),
-    ].join("");
-  },
+  cardBg: "#fff3cf",
+  body: (v, ctx) => lancement.body(v, ctx),
 };
 
 const reseaux: CampaignTemplate = {
