@@ -542,57 +542,133 @@ const STEPS_HINT = "Une étape par ligne : Titre | description";
 const lancement: CampaignTemplate = {
   id: "lancement",
   name: "Lancement",
-  description: "Affiche orange et verte : la fenêtre qui s'ouvre en grand, un titre géant, une phrase, un gros bouton. Pour annoncer l'ouverture : le bouton mène à la vérification d'identité.",
+  description: "Courriel long en sections : en-tête noir, la fenêtre qui s'ouvre, cartes à bord épais, chiffres, appel final avec la mascotte. Pour annoncer l'ouverture : les boutons mènent à la vérification d'identité.",
   category: "Lancement",
-  swatch: ["#ff7900", "#0e6047"],
+  swatch: ["#ffc94d", "#141414"],
   fields: [
     F.subject, F.preheader,
-    { key: "headline", label: "Titre géant", kind: "text" },
-    { key: "highlight", label: "Sous-titre", kind: "text" },
+    { key: "eyebrow", label: "Petit titre", kind: "text" },
+    { key: "headline", label: "Titre", kind: "text" },
+    { key: "highlight", label: "Titre, suite en jaune", kind: "text" },
+    F.intro,
     { key: "image", label: "Image", kind: "image" },
-    F.intro, F.cta, F.ctaUrl,
+    F.cta, F.ctaUrl,
+    { key: "sectionTitle", label: "Titre des cartes", kind: "text" },
+    { key: "cards", label: "Cartes", kind: "lines", hint: "Une carte par ligne : Étiquette | Texte | Bouton | image (iso:exchange…)" },
+    { key: "stats", label: "Chiffres", kind: "lines", hint: "Trois lignes : Chiffre | Légende" },
+    { key: "closingTitle", label: "Titre final", kind: "text" },
+    { key: "closing", label: "Texte final", kind: "text" },
+    { key: "cta2", label: "Bouton final", kind: "text" },
   ],
   copy: {
     fr: {
-      subject: "C'est ouvert.",
-      preheader: "Achetez et vendez des USDC par Interac. Il ne vous reste qu'à vérifier votre identité.",
-      headline: "C'est ouvert.",
+      subject: "C'est ouvert : achetez vos USDC par Interac",
+      preheader: "Votre compte est prêt. Il ne reste qu'à vérifier votre identité.",
+      eyebrow: "C'est officiel",
+      headline: "Ooble est ouvert.",
       highlight: "Vos USDC en dollars canadiens.",
+      intro: "Bonjour {{prenom}}, votre compte est prêt. Vérifiez votre identité une seule fois, puis achetez et vendez des USDC par virement Interac.",
       image: "vis:welcome",
-      intro: "{{prenom}}, votre compte est prêt. Il ne reste qu'à vérifier votre identité.",
       cta: "Vérifier mon identité",
       ctaUrl: "/app/verification",
+      sectionTitle: "Tout ce que vous pouvez faire",
+      cards: [
+        "Acheter des USDC | Payez par Interac, recevez vos USDC dans votre wallet en quelques minutes. | Acheter | iso:exchange",
+        "Vendre des USDC | Envoyez vos USDC, recevez des dollars canadiens par Interac. | Vendre | iso:transfer",
+        "Desk OTC | Pour les montants à partir de 10 000 $, un conseiller s'occupe de tout. | Découvrir | iso:otc",
+        "Vérification | Une pièce d'identité et un selfie, environ deux minutes. Une seule fois. | Vérifier | iso:idcard",
+      ].join("\n"),
+      stats: ["4 | Blockchains", "15 min | Taux garanti", "2 min | Vérification"].join("\n"),
+      closingTitle: "Il ne vous reste qu'une étape.",
+      closing: "Vérifiez votre identité maintenant : c'est la loi canadienne, et c'est fait une seule fois.",
+      cta2: "Vérifier mon identité",
     },
     en: {
-      subject: "We're open.",
-      preheader: "Buy and sell USDC with Interac. All that's left is to verify your identity.",
-      headline: "We're open.",
+      subject: "We're open: buy your USDC with Interac",
+      preheader: "Your account is ready. All that's left is to verify your identity.",
+      eyebrow: "It's official",
+      headline: "Ooble is open.",
       highlight: "Your USDC in Canadian dollars.",
+      intro: "Hi {{prenom}}, your account is ready. Verify your identity once, then buy and sell USDC by Interac e-Transfer.",
       image: "vis:welcome",
-      intro: "{{prenom}}, your account is ready. All that's left is to verify your identity.",
       cta: "Verify my identity",
       ctaUrl: "/app/verification",
+      sectionTitle: "Everything you can do",
+      cards: [
+        "Buy USDC | Pay by Interac, receive your USDC in your wallet within minutes. | Buy | iso:exchange",
+        "Sell USDC | Send your USDC, receive Canadian dollars by Interac. | Sell | iso:transfer",
+        "OTC desk | For amounts from $10,000, an advisor handles everything. | Discover | iso:otc",
+        "Verification | A photo ID and a selfie, about two minutes. Just once. | Verify | iso:idcard",
+      ].join("\n"),
+      stats: ["4 | Blockchains", "15 min | Locked rate", "2 min | Verification"].join("\n"),
+      closingTitle: "Just one step left.",
+      closing: "Verify your identity now: it's Canadian law, and you only do it once.",
+      cta2: "Verify my identity",
     },
   },
-  cardBg: "#0e6047",
-  // Une affiche : la fenêtre qui s'ouvre bord à bord sur l'orange, puis le vert des volets,
-  // un titre géant en blanc et un gros bouton plein largeur.
+  cardBg: "#fff3cf",
+  // Sur le modèle d'un courriel en sections : noir en tête, jaune Ooble pour l'action,
+  // cartes blanches, jaunes ou noires à bord épais, étiquettes surlignées, boutons à flèche.
   body: (v, ctx) => {
-    const OR = "#ff7900", GR = "#0e6047", CREAM = "#fff4e6";
+    const INK = "#141414", YEL = "#ffc94d", SOFT = "#fff3cf", WHITE = "#ffffff";
     const img = image(v.image);
-    const button = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${OR}" style="background:${OR};border-radius:6px;">
-<a href="${href(v.ctaUrl)}" style="display:block;padding:26px 20px;font-family:${FONT};font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-0.01em;color:#ffffff;text-decoration:none;border-radius:6px;">${esc(v.cta)}&nbsp;&nbsp;&rarr;</a></td></tr></table>`;
+    const arrow = (bg: string, fg: string) =>
+      `<td width="34" valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td width="34" height="34" align="center" valign="middle" bgcolor="${bg}" style="width:34px;height:34px;border-radius:99px;background:${bg};color:${fg};font-family:Arial,sans-serif;font-size:17px;font-weight:700;line-height:1;">&#8599;</td></tr></table></td>`;
+    const link = (label: string, url: string, bg: string, fg: string, color: string) =>
+      `<a href="${href(url)}" style="text-decoration:none;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${arrow(bg, fg)}<td valign="middle" style="padding-left:10px;font-family:${FONT};font-size:16px;font-weight:600;color:${color};">${esc(label)}</td></tr></table></a>`;
+    const pill = (label: string, url: string, bg: string, fg: string, abg: string, afg: string) =>
+      `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto;"><tr><td bgcolor="${bg}" style="background:${bg};border-radius:999px;padding:8px 26px 8px 8px;">
+<a href="${href(url)}" style="text-decoration:none;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${arrow(abg, afg)}<td valign="middle" style="padding-left:12px;font-family:${FONT};font-size:17px;font-weight:600;color:${fg};">${esc(label)}</td></tr></table></a></td></tr></table>`;
+    const mark = (text: string, bg: string, fg: string) =>
+      `<span style="background:${bg};color:${fg};padding:2px 8px;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone;line-height:1.55;">${text}</span>`;
+    const THEMES = [
+      { bg: WHITE, fg: INK, mbg: YEL, mfg: INK, abg: INK, afg: YEL },
+      { bg: YEL, fg: INK, mbg: INK, mfg: WHITE, abg: INK, afg: YEL },
+      { bg: INK, fg: WHITE, mbg: WHITE, mfg: INK, abg: WHITE, afg: INK },
+    ];
+    const cards = lines(v.cards).map(([label, text, btnLabel, pic], i) => {
+      const th = THEMES[i % 3];
+      const im = image(pic || "iso:exchange");
+      return `<tr><td style="padding:0 0 18px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${th.bg}" style="background:${th.bg};border:3px solid ${INK};border-bottom-width:8px;border-radius:26px;padding:24px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td class="stack" valign="top" style="padding-right:12px;">
+<p style="margin:0;font-family:${FONT};font-size:25px;font-weight:700;line-height:1.3;letter-spacing:-0.01em;">${mark(esc(label ?? ""), th.mbg, th.mfg)}</p>
+<p style="margin:12px 0 18px;font-family:${FONT};font-size:15px;line-height:1.55;color:${th.fg};">${rich(text, ctx)}</p>
+${link(btnLabel || v.cta, v.ctaUrl, th.abg, th.afg, th.fg)}
+</td>
+<td class="stack" width="170" valign="middle" align="center"><img class="iso-s" src="${im.url}" width="150" alt="${esc(im.alt)}" style="display:block;width:150px;max-width:100%;height:auto;border:0;margin:0 auto;"></td>
+</tr></table></td></tr></table></td></tr>`;
+    }).join("");
+    const stats = lines(v.stats).slice(0, 3).map(([n, l]) =>
+      `<td class="stack" width="33%" align="center" valign="top" style="padding:10px 6px;"><p style="margin:0;font-family:${FONT};font-size:40px;font-weight:700;line-height:1;letter-spacing:-0.03em;color:${YEL};">${esc(n ?? "")}</p><p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:1.4;color:#e8e2cf;">${esc(l ?? "")}</p></td>`,
+    ).join("");
+    const footBtn = (label: string, url: string) =>
+      `<td class="stack" width="50%" style="padding:5px;"><a href="${href(url)}" style="display:block;background:#242424;border-radius:10px;padding:15px 10px;text-align:center;font-family:${FONT};font-size:14px;font-weight:600;color:${WHITE};text-decoration:none;">${esc(label)}</a></td>`;
     return [
-      P("26px 32px 6px", brand("#ffffff"), `background:${OR};`),
-      `<tr><td style="background:${OR};padding:0;line-height:0;font-size:0;"><img class="fluid" src="${img.url}" width="600" alt="${esc(img.alt)}" style="display:block;width:600px;max-width:100%;height:auto;border:0;"></td></tr>`,
-      `<tr><td class="px" bgcolor="${GR}" style="background:${GR};padding:48px 32px 0;">
-        <h1 class="poster" style="margin:0;font-family:${FONT};font-size:80px;line-height:.95;font-weight:800;letter-spacing:-0.05em;color:#ffffff;">${rich(v.headline, ctx)}</h1>
-        <p class="h1" style="margin:18px 0 0;font-family:${FONT};font-size:38px;line-height:1.1;font-weight:600;letter-spacing:-0.025em;color:${OR};">${rich(v.highlight, ctx)}</p>
-        <p style="margin:26px 0 34px;font-family:${FONT};font-size:22px;line-height:1.45;font-weight:400;color:${CREAM};">${rich(v.intro, ctx)}</p>
-        ${button}
+      `<tr><td align="center" bgcolor="${INK}" style="background:${INK};padding:26px 32px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;"><tr><td valign="middle"><img src="${LOGO}" width="30" height="30" alt="" style="display:block;border-radius:8px;"></td><td valign="middle" style="padding-left:10px;font-family:${FONT};font-size:19px;font-weight:600;color:${WHITE};">Ooble</td></tr></table></td></tr>`,
+      `<tr><td class="px" align="center" bgcolor="${INK}" style="background:${INK};padding:30px 32px 0;text-align:center;">
+        ${eyebrow(rich(v.eyebrow, ctx), YEL)}${gap(14)}
+        <h1 class="h1" style="margin:0;font-family:${FONT};font-size:46px;line-height:1.08;font-weight:700;letter-spacing:-0.03em;color:${WHITE};">${rich(v.headline, ctx)}<br><span style="color:${YEL};">${rich(v.highlight, ctx)}</span></h1>
+        ${para(rich(v.intro, ctx), "#d9d6cc", 16, "18px auto 26px")}
+        ${pill(v.cta, v.ctaUrl, YEL, INK, INK, YEL)}${gap(30)}
       </td></tr>`,
-      `<tr><td bgcolor="${GR}" style="background:${GR};height:44px;line-height:44px;font-size:1px;">&nbsp;</td></tr>`,
-      footer(ctx, { bg: "#0a4a37", color: "#b9d6cb", link: "#ffffff" }),
+      `<tr><td bgcolor="${INK}" style="background:${INK};padding:0 32px;"><img class="fluid" src="${img.url}" width="536" alt="${esc(img.alt)}" style="display:block;width:536px;max-width:100%;height:auto;border:0;border-radius:26px 26px 0 0;"></td></tr>`,
+      `<tr><td bgcolor="${INK}" style="background:${INK};padding:0;line-height:0;font-size:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${SOFT}" style="background:${SOFT};height:48px;border-radius:300px 300px 0 0 / 48px 48px 0 0;line-height:48px;font-size:1px;">&nbsp;</td></tr></table></td></tr>`,
+      `<tr><td class="px" bgcolor="${SOFT}" style="background:${SOFT};padding:6px 32px 8px;text-align:center;">${h2(rich(v.sectionTitle, ctx), INK, 34)}${gap(26)}</td></tr>`,
+      `<tr><td class="px" bgcolor="${SOFT}" style="background:${SOFT};padding:0 32px 18px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${cards}</table></td></tr>`,
+      `<tr><td bgcolor="${INK}" style="background:${INK};padding:34px 26px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${stats}</tr></table></td></tr>`,
+      `<tr><td class="px" bgcolor="${SOFT}" style="background:${SOFT};padding:36px 32px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" bgcolor="${YEL}" style="background:${YEL};border:3px solid ${INK};border-bottom-width:8px;border-radius:30px;padding:40px 28px 0;text-align:center;">
+        ${h2(rich(v.closingTitle, ctx), INK, 34)}
+        ${para(rich(v.closing, ctx), INK, 16, "14px auto 24px")}
+        ${pill(v.cta2 || v.cta, v.ctaUrl, INK, WHITE, YEL, INK)}${gap(26)}
+        <img src="${SITE}/email-assets/mascot-peek.png" width="170" height="104" alt="" style="display:block;width:170px;height:104px;border:0;margin:0 auto;">
+      </td></tr></table></td></tr>`,
+      `<tr><td class="px" bgcolor="${INK}" style="background:${INK};padding:30px 27px 8px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${footBtn(tr("Centre d'aide", "Help centre"), "/faq")}${footBtn(tr("Guides vidéo", "Video guides"), "/guide")}</tr><tr>${footBtn(tr("Desk OTC", "OTC desk"), "/otc")}${footBtn(tr("Nous joindre", "Contact us"), "/contact")}</tr></table></td></tr>`,
+      `<tr><td class="px" align="center" bgcolor="${INK}" style="background:${INK};padding:18px 32px 32px;text-align:center;font-family:${FONT};font-size:12px;line-height:1.7;color:#a9a59b;">
+        <p style="margin:0;">${COMPANY_LEGAL_NAME} · ${tr(COMPANY_ADDRESS.fr, COMPANY_ADDRESS.en)}</p>
+        <p style="margin:2px 0 0;">${tr("Inscrite auprès du CANAFE", "Registered with FINTRAC")} ${FINTRAC_MSB_NUMBER}</p>
+        <p style="margin:10px 0 0;">${tr("Vous recevez ce courriel parce que vous êtes inscrit sur ooble.ca.", "You're receiving this email because you signed up at ooble.ca.")} <a href="${esc(ctx.unsubscribeUrl)}" style="color:#e8e2cf;text-decoration:underline;">${tr("Se désabonner", "Unsubscribe")}</a></p>
+      </td></tr>`,
     ].join("");
   },
 };
