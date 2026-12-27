@@ -794,13 +794,14 @@ const relanceKyc: CampaignTemplate = {
   copy: {
     fr: {
       subject: "{{prenom}}, il ne vous manque qu'une étape",
-      preheader: "Vérifiez votre identité en deux minutes pour passer votre premier ordre.",
+      preheader: "Vérifiez votre identité en environ 5 minutes, une seule fois, pour passer votre premier achat.",
       greeting: "Bonjour {{prenom}},",
       headline: "Il ne vous manque qu'une étape avant votre premier achat.",
-      intro: "Votre compte Ooble est créé. Pour acheter ou vendre des USDC, la loi canadienne nous demande de vérifier votre identité, une seule fois. Ça prend environ deux minutes.",
+      intro: "Votre compte Ooble est créé. Pour acheter ou vendre des USDC, la loi canadienne nous demande de vérifier votre identité, une seule fois. Ça prend environ 5 minutes.",
       needs: [
         "Une pièce d'identité | Passeport, permis de conduire ou carte d'identité, en cours de validité.",
         "Un selfie | Pris en direct avec votre téléphone, pour confirmer que c'est bien vous.",
+        "Une preuve d'adresse | Facture ou relevé de moins de 3 mois, à votre nom, avec votre adresse au Canada.",
       ].join("\n"),
       cta: "Vérifier mon identité",
       ctaUrl: "/app/verification",
@@ -808,13 +809,14 @@ const relanceKyc: CampaignTemplate = {
     },
     en: {
       subject: "{{prenom}}, you're one step away",
-      preheader: "Verify your identity in two minutes to place your first order.",
+      preheader: "Verify your identity in about 5 minutes, just once, to make your first purchase.",
       greeting: "Hi {{prenom}},",
       headline: "You're one step away from your first purchase.",
-      intro: "Your Ooble account is ready. To buy or sell USDC, Canadian law requires us to verify your identity, just once. It takes about two minutes.",
+      intro: "Your Ooble account is ready. To buy or sell USDC, Canadian law requires us to verify your identity, just once. It takes about 5 minutes.",
       needs: [
         "A photo ID | Passport, driver's licence or ID card, currently valid.",
         "A selfie | Taken live with your phone, to confirm it's really you.",
+        "A proof of address | A bill or statement under 3 months old, in your name, showing your address in Canada.",
       ].join("\n"),
       cta: "Verify my identity",
       ctaUrl: "/app/verification",
@@ -839,9 +841,9 @@ const relanceKyc: CampaignTemplate = {
       P("22px 40px 0", box(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
         ${step(dot("&#10003;", K.forest, K.cream, 30), tr("Compte créé", "Account created"), tr("Fait", "Done"), `color:${K.ink};`, K.forest)}
         ${step(dot("2", K.coral, K.ink, 30), tr("Vérifier votre identité", "Verify your identity"), tr("À faire", "To do"), `color:${K.ink};font-weight:600;`, K.coralDeep)}
-        ${step(dot("3", "#ffffff", "#8a8379", 30, { border: "#cfc8bb" }), tr("Premier achat de USDC", "First USDC purchase"), "", "color:#8a8379;", "#8a8379")}
+        ${step(dot("3", "#e9e3d7", "#8a8379", 30), tr("Premier achat de USDC", "First USDC purchase"), "", "color:#8a8379;", "#8a8379")}
       </table>`, K.cream, { pad: "16px 22px", radius: 18 })),
-      P("24px 40px 0", grid(needs, 2)),
+      P("24px 40px 0", grid(needs, 1, 10)),
       `<tr><td class="px" align="center" style="padding:16px 40px 8px;">${btn(v.cta, v.ctaUrl, K.forest, K.cream, { block: true, size: 16, radius: 14 })}${para(rich(v.note, ctx), "#8a8379", 13, "14px 0 0")}</td></tr>`,
       P("26px 40px 34px", `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
         <td width="44">${dot("O", K.mint, K.forest, 44, { fontSize: 15 })}</td>
