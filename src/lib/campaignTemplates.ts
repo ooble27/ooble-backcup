@@ -542,9 +542,9 @@ const STEPS_HINT = "Une étape par ligne : Titre | description";
 const lancement: CampaignTemplate = {
   id: "lancement",
   name: "Lancement",
-  description: "Affiche jaune : la porte qui s'ouvre en grand, un titre géant, une phrase, un bouton. Pour annoncer l'ouverture : le bouton mène à la vérification d'identité.",
+  description: "Affiche orange et verte : la fenêtre qui s'ouvre en grand, un titre géant, une phrase, un gros bouton. Pour annoncer l'ouverture : le bouton mène à la vérification d'identité.",
   category: "Lancement",
-  swatch: ["#ffe08a", "#2a2a29"],
+  swatch: ["#ff7900", "#0e6047"],
   fields: [
     F.subject, F.preheader,
     { key: "headline", label: "Titre géant", kind: "text" },
@@ -558,8 +558,8 @@ const lancement: CampaignTemplate = {
       preheader: "Achetez et vendez des USDC par Interac. Il ne vous reste qu'à vérifier votre identité.",
       headline: "C'est ouvert.",
       highlight: "Vos USDC en dollars canadiens.",
-      image: "vis:door",
-      intro: "{{prenom}}, votre compte est prêt. Vérifiez votre identité une seule fois, puis achetez et vendez par Interac.",
+      image: "vis:welcome",
+      intro: "{{prenom}}, votre compte est prêt. Il ne reste qu'à vérifier votre identité.",
       cta: "Vérifier mon identité",
       ctaUrl: "/app/verification",
     },
@@ -568,28 +568,31 @@ const lancement: CampaignTemplate = {
       preheader: "Buy and sell USDC with Interac. All that's left is to verify your identity.",
       headline: "We're open.",
       highlight: "Your USDC in Canadian dollars.",
-      image: "vis:door",
-      intro: "{{prenom}}, your account is ready. Verify your identity once, then buy and sell with Interac.",
+      image: "vis:welcome",
+      intro: "{{prenom}}, your account is ready. All that's left is to verify your identity.",
       cta: "Verify my identity",
       ctaUrl: "/app/verification",
     },
   },
-  cardBg: "#ffe08a",
-  // Une affiche : titre géant, la porte qui s'ouvre bord à bord, une phrase, un bouton.
+  cardBg: "#0e6047",
+  // Une affiche : la fenêtre qui s'ouvre bord à bord sur l'orange, puis le vert des volets,
+  // un titre géant en blanc et un gros bouton plein largeur.
   body: (v, ctx) => {
-    const INK = "#2a2a29", BG = "#ffe08a";
+    const OR = "#ff7900", GR = "#0e6047", CREAM = "#fff4e6";
     const img = image(v.image);
-    const button = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" bgcolor="${INK}" style="border-radius:999px;background:${INK};">
-<a href="${href(v.ctaUrl)}" style="display:inline-block;padding:20px 36px;font-family:${FONT};font-size:18px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:999px;">${esc(v.cta)}&nbsp;&nbsp;&rarr;</a></td></tr></table>`;
+    const button = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${OR}" style="background:${OR};border-radius:6px;">
+<a href="${href(v.ctaUrl)}" style="display:block;padding:26px 20px;font-family:${FONT};font-size:24px;font-weight:700;line-height:1.2;letter-spacing:-0.01em;color:#ffffff;text-decoration:none;border-radius:6px;">${esc(v.cta)}&nbsp;&nbsp;&rarr;</a></td></tr></table>`;
     return [
-      P("28px 32px 0", brand(INK), `background:${BG};`),
-      P("40px 32px 0", `<h1 class="poster" style="margin:0;font-family:${FONT};font-size:84px;line-height:.98;font-weight:700;letter-spacing:-0.045em;color:${INK};">${rich(v.headline, ctx)}</h1>
-        <p class="h1" style="margin:14px 0 0;font-family:${FONT};font-size:34px;line-height:1.12;font-weight:400;letter-spacing:-0.02em;color:${INK};">${rich(v.highlight, ctx)}</p>`, `background:${BG};`),
-      `<tr><td style="background:${BG};padding:26px 0 0;line-height:0;font-size:0;"><img class="fluid" src="${img.url}" width="600" alt="${esc(img.alt)}" style="display:block;width:600px;max-width:100%;height:auto;border:0;"></td></tr>`,
-      `<tr><td class="px" bgcolor="#ffd04d" style="background:#ffd04d;padding:34px 32px 44px;">
-        ${para(rich(v.intro, ctx), INK, 20, "0 0 26px")}${button}
+      P("26px 32px 6px", brand("#ffffff"), `background:${OR};`),
+      `<tr><td style="background:${OR};padding:0;line-height:0;font-size:0;"><img class="fluid" src="${img.url}" width="600" alt="${esc(img.alt)}" style="display:block;width:600px;max-width:100%;height:auto;border:0;"></td></tr>`,
+      `<tr><td class="px" bgcolor="${GR}" style="background:${GR};padding:48px 32px 0;">
+        <h1 class="poster" style="margin:0;font-family:${FONT};font-size:80px;line-height:.95;font-weight:800;letter-spacing:-0.05em;color:#ffffff;">${rich(v.headline, ctx)}</h1>
+        <p class="h1" style="margin:18px 0 0;font-family:${FONT};font-size:38px;line-height:1.1;font-weight:600;letter-spacing:-0.025em;color:${OR};">${rich(v.highlight, ctx)}</p>
+        <p style="margin:26px 0 34px;font-family:${FONT};font-size:22px;line-height:1.45;font-weight:400;color:${CREAM};">${rich(v.intro, ctx)}</p>
+        ${button}
       </td></tr>`,
-      footer(ctx, { bg: BG, color: "#5c5340", link: INK }),
+      `<tr><td bgcolor="${GR}" style="background:${GR};height:44px;line-height:44px;font-size:1px;">&nbsp;</td></tr>`,
+      footer(ctx, { bg: "#0a4a37", color: "#b9d6cb", link: "#ffffff" }),
     ].join("");
   },
 };
