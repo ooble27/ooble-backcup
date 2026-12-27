@@ -4,7 +4,8 @@ import { ArrowRight, Hand, Inbox, Loader2 } from "lucide-react";
 import { CURRENT_OPERATOR, nfCad, nfUsdt, type AdminOrder } from "@/lib/adminOrders";
 import { C } from "./adminTheme";
 import { Button } from "./ui";
-import { Avatar, DataTable, EmptyState, Tabs, TwoLine, type Column } from "./layout";
+import { EmptyState, Tabs } from "./layout";
+import { NETWORKS, type NetId } from "@/components/app/networks";
 import { QueueWait } from "./viz";
 import { OrderChannel, OrderStatusPill, ageShort, typeLabel } from "./orderBits";
 import { assetSymbol } from "@/lib/assets";
@@ -61,19 +62,10 @@ const OrdersQueue = ({ orders, onOpen, onPatch }: Props) => {
     </span>
   );
 
-  const columns: Column<AdminOrder>[] = [
-    { key: "client", header: "Client", render: (o) => <TwoLine lead={<Avatar name={o.clientName} />} primary={o.clientName} secondary={o.ref} />, sort: (o) => o.clientName },
-    { key: "type", header: "Opération", render: (o) => <TwoLine primary={typeLabel(o)} secondary={<OrderChannel order={o} />} />, hideBelow: 900 },
-    { key: "status", header: "Statut", render: (o) => <OrderStatusPill status={o.status} />, sort: (o) => o.status },
-    { key: "amount", header: "Montant", align: "right", sort: (o) => o.cad,
-      render: (o) => <TwoLine primary={`${nfCad.format(o.cad)} $`} secondary={`${nfUsdt.format(o.usdt)} ${assetSymbol(o.asset)}`} /> },
-    { key: "age", header: "Attente", align: "right", sort: (o) => o.createdMinsAgo, hideBelow: 760,
-      render: (o) => <span style={{ color: o.status === "recu" && o.createdMinsAgo > 30 ? C.warnText : C.t2 }}>{ageShort(o.createdMinsAgo)}</span> },
-    { key: "action", header: "", align: "right", render: action },
-  ];
 
   return (
     <div>
+      <style>{QUEUE_CSS}</style>
       <QueueWait orders={active} onOpen={onOpen} mine={mine.length} unassigned={unassigned.length} />
 
       <MyDay orders={orders} active={active} claimable={claimable}
@@ -92,24 +84,46 @@ const OrdersQueue = ({ orders, onOpen, onPatch }: Props) => {
         { id: "others", label: "Par l'équipe", count: others.length },
       ]} />
 
-      <DataTable
-        rows={list}
-        columns={columns}
-        rowKey={(o) => o.id}
-        onRowClick={onOpen}
-        onRowIntent={(o) => prefetchOrder(o.id, o.userId)}
-        initialSort={{ key: "age", dir: "desc" }}
-        empty={<EmptyState icon={Inbox} title="Rien ici" text={empty} />}
-        mobile={(o) => (
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <TwoLine primary={<>{o.clientName} <span style={{ color: C.t3 }}>· {typeLabel(o)}</span></>} secondary={<>{nfCad.format(o.cad)} $ · {ageShort(o.createdMinsAgo)}</>} />
-              <div style={{ marginTop: 6 }}><OrderStatusPill status={o.status} /></div>
-            </div>
-            {action(o)}
-          </div>
-        )}
-      />
+      {list.length === 0 ? (
+        <div style={{ marginTop: 18 }}><EmptyState icon={Inbox} title="Rien ici" text={empty} /></div>
+      ) : (
+        <div className="oq-grid">
+          {[...list].sort((a, b) => b.createdMinsAgo - a.createdMinsAgo).map((o) => {
+            const hot = o.status === "recu" && !o.autoSending;
+            const sell = o.type === "sell";
+            const sym = assetSymbol(o.asset);
+            const net = NETWORKS.find((n) => n.id === o.network);
+            return (
+              <div key={o.id} role="button" tabIndex={0} className={`oq-card oq-item${hot ? " hot" : ""}`}
+                onClick={() => onOpen(o)} onMouseEnter={() => prefetchOrder(o.id, o.userId)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(o); } }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <QAvatar name={o.clientName} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.clientName}</div>
+                    <div style={{ fontSize: 12, color: C.t3 }}>{typeLabel(o)} · {o.ref}{o.isTest ? " · test" : ""}</div>
+                  </div>
+                  <QRing step={STEP[o.status] ?? 0} hot={hot} />
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 18 }}>
+                  <QCoin asset={o.asset} net={net?.id} />
+                  <div style={{ minWidth: 0 }}>
+                    <QMoney v={sell ? o.usdt : o.cad} cur={sell ? sym : "$"} />
+                    <div style={{ fontSize: 12, color: C.t3 }}>
+                      {sell ? `${nfCad.format(o.cad)} $ par Interac` : `${nfUsdt.format(o.usdt)} ${sym}${net ? ` · ${net.name}` : ""}`}
+                    </div>
+                  </div>
+                </div>
+                <div className="oq-foot">
+                  <OrderStatusPill status={o.status} />
+                  <span style={{ marginLeft: "auto", fontSize: 12, color: o.status === "recu" && o.createdMinsAgo > 30 ? C.warnText : C.t3 }}>{ageShort(o.createdMinsAgo)}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>{action(o)}</div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };
@@ -144,8 +158,6 @@ function MyDay({ orders, active, claimable, onTake, onSells }: {
 
   return (
     <section aria-label="Ma journée" style={{ marginTop: 26 }}>
-      <style>{`.oq-card { background: var(--a-l1); border-radius: 22px; padding: 20px 22px; min-width: 0; display: flex; flex-direction: column; }
-.dark .oq-card.hot { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--a-coral) 45%, transparent); }`}</style>
       <p style={{ margin: "0 0 12px", fontSize: 13, color: C.t2 }}>
         Ma journée <span style={{ color: C.t3 }}>· {dayFmt.format(new Date())}</span>
       </p>
@@ -163,6 +175,71 @@ function MyDay({ orders, active, claimable, onTake, onSells }: {
           doneToday.length ? <>Dont {mineToday.length} par vous · {nfCad.format(doneToday.reduce((n, o) => n + o.cad, 0))} $ échangés.</> : "Aucune commande terminée pour l'instant.")}
       </div>
     </section>
+  );
+}
+
+/** Étapes franchies sur 4 : créée, payée, envoi, terminée. */
+const STEP: Partial<Record<AdminOrder["status"], number>> = { attente: 1, recu: 2, cours: 3, termine: 4 };
+const nf2 = new Intl.NumberFormat("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+
+const QUEUE_CSS = `
+.oq-card { background: var(--a-l1); border-radius: 22px; padding: 20px 22px; min-width: 0; display: flex; flex-direction: column; }
+.dark .oq-card.hot { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--a-coral) 45%, transparent); }
+.oq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; margin-top: 18px; }
+.oq-item { padding: 18px; cursor: pointer; transition: transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s; }
+.oq-item:hover { transform: translateY(-3px); box-shadow: ${C.shadowHeavy}; }
+.dark .oq-item.hot:hover { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--a-coral) 60%, transparent), ${C.shadowHeavy}; }
+.oq-item:focus-visible { outline: 2px solid ${C.accent}; outline-offset: 3px; }
+.oq-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding-top: 13px; border-top: 1px solid ${C.bds}; font-size: 13px; }
+.oq-av { border-radius: 99px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-weight: 600;
+  background: hsl(var(--h) 55% 92%); color: hsl(var(--h) 45% 30%); }
+.dark .oq-av { background: hsl(var(--h) 30% 24%); color: hsl(var(--h) 45% 80%); }
+@media (prefers-reduced-motion: reduce) { .oq-item { transition: none; } }
+`;
+
+function QAvatar({ name, size = 36 }: { name: string; size?: number }) {
+  const ini = name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
+  return <span aria-hidden className="oq-av" style={{ width: size, height: size, fontSize: size * 0.36, ["--h" as string]: hue(name) }}>{ini}</span>;
+}
+
+/** Montant : partie entière en gras, décimales et devise plus discrètes. */
+function QMoney({ v, cur, size = 24 }: { v: number; cur: string; size?: number }) {
+  const [a, b] = nf2.format(v).split(",");
+  return (
+    <span style={{ whiteSpace: "nowrap", letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>
+      <span style={{ fontSize: size, fontWeight: 600 }}>{a}</span>
+      <span style={{ fontSize: size * 0.68, opacity: 0.45, fontWeight: 500 }}>,{b}</span>
+      <span style={{ fontSize: size * 0.68, fontWeight: 500, opacity: 0.8, marginLeft: 5 }}>{cur}</span>
+    </span>
+  );
+}
+
+/** Icône de la cryptomonnaie avec le logo du réseau posé dessus. */
+function QCoin({ asset, net, size = 34 }: { asset?: string; net?: NetId; size?: number }) {
+  return (
+    <span style={{ position: "relative", width: size, height: size, flexShrink: 0, display: "inline-block" }}>
+      <img src={`/coins/${asset === "usdt" ? "usdt" : "usdc"}.svg`} alt="" width={size} height={size} style={{ display: "block", borderRadius: 99 }} draggable={false} />
+      {net && <img src={`/coins/${net}.svg`} alt="" width={size * 0.5} height={size * 0.5} draggable={false}
+        style={{ position: "absolute", right: -4, bottom: -3, borderRadius: 99, boxShadow: `0 0 0 2px ${C.l1}` }} />}
+    </span>
+  );
+}
+
+/** Anneau en 4 segments : étapes franchies, étape en cours (corail si l'équipe doit agir). */
+function QRing({ step, hot, size = 40 }: { step: number; hot: boolean; size?: number }) {
+  const r = size / 2 - 3, c = 2 * Math.PI * r, seg = c / 4;
+  return (
+    <span style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
+      <svg width={size} height={size} style={{ transform: "rotate(-90deg)", display: "block" }} aria-hidden>
+        {[0, 1, 2, 3].map((i) => (
+          <circle key={i} cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={3} strokeLinecap="round"
+            stroke={i < step ? C.brand : i === step && step < 4 ? (hot ? C.coral : C.t3) : C.l3}
+            strokeDasharray={`${seg - 5} ${c - seg + 5}`} strokeDashoffset={-i * seg - 2.5} />
+        ))}
+      </svg>
+      <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: C.t2, fontVariantNumeric: "tabular-nums" }}>{step}/4</span>
+    </span>
   );
 }
 
