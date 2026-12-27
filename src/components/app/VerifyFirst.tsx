@@ -67,8 +67,8 @@ export const VerifyFirst = ({ title, children }: { title: string; children: Reac
     : biz
       ? en ? "Before your first order, your business must be verified. It only takes a few minutes."
            : "Avant votre première commande, votre entreprise doit être vérifiée. Cela ne prend que quelques minutes."
-      : en ? "Before your first order, verify your identity: a photo ID and a selfie, about two minutes. You only do it once."
-           : "Avant votre première commande, vérifiez votre identité : une pièce d'identité et un selfie, environ deux minutes. C'est fait une seule fois.";
+      : en ? "Before your first order, verify your identity: a photo ID, a selfie and a proof of address. You only do it once."
+           : "Avant votre première commande, vérifiez votre identité : une pièce d'identité, un selfie et une preuve d'adresse. C'est fait une seule fois.";
 
   return (
     <AppShell center>
