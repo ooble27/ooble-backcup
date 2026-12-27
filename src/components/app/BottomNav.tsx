@@ -10,15 +10,15 @@ import { useT } from "@/lib/i18n";
  */
 
 const CSS = `
-.bn { position: relative; display: grid; grid-template-columns: 1fr 96px 1fr; align-items: center; width: 100%; max-width: 380px; height: 64px; border-radius: 26px; background: #fff; border: 3px solid #111; }
-.bn-side { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 100%; font-size: 11.5px; font-weight: 500; color: #666; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: color .2s; }
+.bn { position: relative; display: grid; grid-template-columns: 1fr 96px 1fr; align-items: center; width: 100%; max-width: 380px; height: 64px; border-radius: 26px; background: var(--paper); border: 3px solid var(--ink); }
+.bn-side { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 100%; font-size: 11.5px; font-weight: 500; color: var(--t4); text-decoration: none; -webkit-tap-highlight-color: transparent; transition: color .2s; }
 .bn-side svg { transition: transform .2s; }
-.bn-side.on { color: #111; font-weight: 600; }
+.bn-side.on { color: var(--ink); font-weight: 600; }
 .bn-side.on svg { transform: scale(1.12); }
-.bn-mid { justify-self: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 78px; height: 78px; margin-top: -46px; border-radius: 999px; background: #111; border: 3px solid #111; color: #fff; font-size: 11.5px; font-weight: 600; text-decoration: none; box-shadow: 0 4px 0 #111; -webkit-tap-highlight-color: transparent; transition: transform .15s, box-shadow .15s, background-color .25s; }
-.bn-mid.on { background: #fff; color: #111; }
-.bn-mid:active { transform: translateY(3px); box-shadow: 0 1px 0 #111; }
-.bn a:focus-visible { outline: 2.5px solid #111; outline-offset: 3px; border-radius: 18px; }
+.bn-mid { justify-self: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 78px; height: 78px; margin-top: -46px; border-radius: 999px; background: var(--ink); border: 3px solid var(--ink); color: var(--paper); font-size: 11.5px; font-weight: 600; text-decoration: none; box-shadow: 0 4px 0 var(--ink); -webkit-tap-highlight-color: transparent; transition: transform .15s, box-shadow .15s, background-color .25s; }
+.bn-mid.on { background: var(--paper); color: var(--ink); }
+.bn-mid:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.bn a:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 3px; border-radius: 18px; }
 @media (prefers-reduced-motion: reduce) { .bn *, .bn-mid { transition: none; } }
 `;
 

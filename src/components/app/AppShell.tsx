@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { LayoutGrid, User } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,13 +12,14 @@ import { claimStoredReferral } from "@/lib/growth";
 import { useNoZoom } from "@/lib/noZoom";
 import { trackPushOpen } from "@/lib/appMessages";
 import { FLAT_CSS } from "./flat";
-import { pageColor, paintPage, useLightTheme } from "@/lib/installed";
+import { pageColor, paintPage } from "@/lib/installed";
+import { onThemeChange } from "@/lib/theme";
 import { PeekMascot, PLAY_CSS } from "@/components/launch/PlayLogin";
 
 /**
  * Nouveau design : chaque page de l'app a sa couleur pleine (accueil jaune, acheter lavande, vendre corail…),
  * peinte aussi sur <html>, <body> et la barre d'état, pour qu'aucune bande d'une autre couleur n'apparaisse.
- * L'app est toujours en clair.
+ * L'app suit le thème choisi (clair, ou sombre en gris).
  */
 function useAppScope(color: string) {
   useEffect(() => {
@@ -26,7 +27,6 @@ function useAppScope(color: string) {
     html.classList.add("app-scope");
     return () => html.classList.remove("app-scope");
   }, []);
-  useLightTheme();
   useEffect(() => paintPage(color), [color]);
 }
 
@@ -56,7 +56,8 @@ interface AppShellProps {
  */
 const AppShell = ({ children, header, wide, wider, center, bare, lead, className }: AppShellProps) => {
   const { pathname } = useLocation();
-  const color = pageColor();
+  const [color, setColor] = useState(pageColor);
+  useEffect(() => onThemeChange(() => setColor(pageColor())), []);
   useAppScope(color);
   // Pas de zoom dans l'app, comme dans le back-office (ordinateur et téléphone).
   useNoZoom();

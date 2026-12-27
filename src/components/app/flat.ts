@@ -83,12 +83,22 @@ export const FLAT_CSS = `
 
 /* ───────── Nouveau design (couleurs pleines, trait noir, pastilles noires) ─────────
    Mêmes classes que ci-dessus : toutes les pages de l'app changent ensemble. */
-.app-surface { color-scheme: light; color: #111;
+/* Couleurs de l'app : encre, papier et gris. En sombre, l'encre devient claire et le papier gris (jamais noir). */
+html.app-scope, .app-surface { color-scheme: light; --ink: #111; --ink-rgb: 17,17,17; --paper: #fff; --mute: #f3f3f0; --page: #f5f5f3;
+  --t2: #444; --t3: #555; --t4: #666; --t5: #6f6f6b; --soft: #a9a9a5; }
+html.app-scope.dark, .dark .app-surface { --ink: #f1f1ee; --ink-rgb: 241,241,238; --paper: #363634; --mute: #40403d; --page: #2a2a29;
+  --t2: #c9c9c4; --t3: #bdbdb8; --t4: #a8a8a3; --t5: #a3a39e; --soft: #6b6b67; }
+.app-surface { color: var(--ink);
   --background: 0 0% 100%; --foreground: 0 0% 7%; --card: 0 0% 100%; --card-foreground: 0 0% 7%;
   --popover: 0 0% 100%; --popover-foreground: 0 0% 7%; --primary: 0 0% 7%; --primary-foreground: 0 0% 100%;
   --secondary: 46 90% 94%; --secondary-foreground: 0 0% 7%; --muted: 46 60% 95%; --muted-foreground: 0 0% 32%;
   --accent: 16 100% 62%; --accent-foreground: 0 0% 7%; --border: 40 8% 84%; --input: 0 0% 7%; --ring: 0 0% 7%; }
-.ap-card { position: relative; z-index: 2; background: #fff; border: 3px solid #111; border-radius: 28px; padding: 20px 18px 22px; }
+.dark .app-surface, html.app-scope.dark { color-scheme: dark;
+  --background: 60 1% 16%; --foreground: 60 9% 94%; --card: 60 1% 21%; --card-foreground: 60 9% 94%;
+  --popover: 60 1% 21%; --popover-foreground: 60 9% 94%; --primary: 60 9% 94%; --primary-foreground: 60 1% 16%;
+  --secondary: 60 2% 25%; --secondary-foreground: 60 9% 94%; --muted: 60 2% 25%; --muted-foreground: 60 3% 72%;
+  --accent: 16 100% 62%; --accent-foreground: 0 0% 7%; --border: 60 2% 32%; --input: 60 9% 94%; --ring: 60 9% 94%; }
+.ap-card { position: relative; z-index: 2; background: var(--paper); border: 3px solid var(--ink); border-radius: 28px; padding: 20px 18px 22px; }
 /* Parcours plus courts : moins d'espace entre les blocs, lignes resserrées. */
 .ap-card .mb-8 { margin-bottom: 18px; }
 .ap-card .mt-10 { margin-top: 22px; }
@@ -98,33 +108,33 @@ export const FLAT_CSS = `
 .ac-row { padding: 10px 0; }
 @media (min-width: 768px) { .ap-card { padding: 36px 36px 40px; } }
 .app-surface .pl-mascot { margin-top: 2px; animation: none; }
-.ap-ic { width: 42px; height: 42px; border-radius: 999px; background: #fff; border: 2.5px solid #111; display: flex; align-items: center; justify-content: center; color: #111; transition: transform .15s; }
+.ap-ic { width: 42px; height: 42px; border-radius: 999px; background: var(--paper); border: 2.5px solid var(--ink); display: flex; align-items: center; justify-content: center; color: var(--ink); transition: transform .15s; }
 .ap-ic:active { transform: scale(.94); }
-.ac-title, .ac-name { font-weight: 500; font-size: clamp(26px, 6.8vw, 36px); line-height: 1.12; letter-spacing: -0.035em; color: #111; }
-.ac-gt, .ac-todo-t { font-weight: 500; color: #111; }
-.ac-k { color: #111; opacity: .62; letter-spacing: .1em; }
-.ac-sub, .ac-meta, .ac-gs, .ac-d, .ac-help, .ac-todo-s, .ac-v, .ac-kv > span:first-child { color: #444; }
-.ac-ico, .ac-go, .ac-link, .ac-back, .ac-n { color: #111; }
+.ac-title, .ac-name { font-weight: 500; font-size: clamp(26px, 6.8vw, 36px); line-height: 1.12; letter-spacing: -0.035em; color: var(--ink); }
+.ac-gt, .ac-todo-t { font-weight: 500; color: var(--ink); }
+.ac-k { color: var(--ink); opacity: .62; letter-spacing: .1em; }
+.ac-sub, .ac-meta, .ac-gs, .ac-d, .ac-help, .ac-todo-s, .ac-v, .ac-kv > span:first-child { color: var(--t2); }
+.ac-ico, .ac-go, .ac-link, .ac-back, .ac-n { color: var(--ink); }
 .ac-back { font-weight: 500; }
-.ac-lines > * + * { border-top: 1.5px solid rgba(17,17,17,.12); }
-.ac-todo { border: 2.5px solid #111; border-radius: 20px; padding: 16px 18px; background: #f3f3f0; }
-.ac-todo-c { color: #111; }
+.ac-lines > * + * { border-top: 1.5px solid rgba(var(--ink-rgb),.12); }
+.ac-todo { border: 2.5px solid var(--ink); border-radius: 20px; padding: 16px 18px; background: var(--mute); }
+.ac-todo-c { color: var(--ink); }
 /* Action principale : la grande pastille noire avec la flèche, comme sur l'accueil. */
-.ac-act:not(.quiet) { flex: 1 1 100%; width: 100%; height: 54px; justify-content: space-between; padding: 0 24px; border-radius: 999px; background: #111; color: #fff; text-decoration: none; font-size: 16px; font-weight: 500; transition: transform .15s, opacity .2s; }
+.ac-act:not(.quiet) { flex: 1 1 100%; width: 100%; height: 54px; justify-content: space-between; padding: 0 24px; border-radius: 999px; background: var(--ink); color: var(--paper); text-decoration: none; font-size: 16px; font-weight: 500; transition: transform .15s, opacity .2s; }
 .ac-act:not(.quiet):not(:disabled):active { transform: scale(.97); }
-.ac-act.quiet { color: #111; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
+.ac-act.quiet { color: var(--ink); text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
 /* Champs : contour noir épais, fond jaune pâle à la saisie. */
-.ac-in { border: 2px solid #111; border-radius: 16px; padding: 12px 14px; background: #fff; transition: background-color .2s; }
-.ac-in:focus { background: #f3f3f0; }
+.ac-in { border: 2px solid var(--ink); border-radius: 16px; padding: 12px 14px; background: var(--paper); transition: background-color .2s; }
+.ac-in:focus { background: var(--mute); }
 .ac-amount { padding: 10px 112px 10px 16px; }
-.ac-amount + span { right: 16px !important; bottom: 50% !important; transform: translateY(50%); color: #111 !important; }
+.ac-amount + span { right: 16px !important; bottom: 50% !important; transform: translateY(50%); color: var(--ink) !important; }
 /* Choix en pastilles : contour noir, la pastille choisie en noir. */
 .ac-opts { gap: 8px; }
-.ac-opts button { border: 2px solid #111; border-radius: 999px; padding: 5px 13px; color: #111; font-size: 13px; font-weight: 500; text-decoration: none !important; }
-.ac-opts button[aria-pressed="true"] { background: #111; color: #fff; }
-.ac-row.pick .ac-n { color: #555; }
-.ac-row.pick.on .ac-n { color: #111; font-weight: 600; }
-.ac-note { color: #111; }
+.ac-opts button { border: 2px solid var(--ink); border-radius: 999px; padding: 5px 13px; color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none !important; }
+.ac-opts button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.ac-row.pick .ac-n { color: var(--t3); }
+.ac-row.pick.on .ac-n { color: var(--ink); font-weight: 600; }
+.ac-note { color: var(--ink); }
 
 /* ───────── Parcours Acheter et Vendre (variante A) ───────── */
 /* Le haut, posé sur la couleur : retour, barre d'étapes, titre. */
@@ -137,32 +147,32 @@ export const FLAT_CSS = `
 .ap-lead + .pl-mascot svg { width: 136px; height: 88px; }
 .ap-lead .ac-title, .ap-lead .ac-sub { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .ac-steps { display: flex; gap: 5px; margin: 4px 0 14px; }
-.ac-steps span { flex: 1; height: 7px; border-radius: 9px; background: rgba(17,17,17,.18); }
-.ac-steps span.on { background: #111; }
-.ac-steps span.cur { background: #fff; box-shadow: inset 0 0 0 1.8px #111; }
+.ac-steps span { flex: 1; height: 7px; border-radius: 9px; background: rgba(var(--ink-rgb),.18); }
+.ac-steps span.on { background: var(--ink); }
+.ac-steps span.cur { background: var(--paper); box-shadow: inset 0 0 0 1.8px var(--ink); }
 /* CAD / USDC : un interrupteur en pastille. */
-.ac-seg { gap: 2px; padding: 2px; border: 2px solid #111; border-radius: 999px; background: #fff; }
+.ac-seg { gap: 2px; padding: 2px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); }
 .ac-seg button { border: none; padding: 3px 12px; font-size: 12px; font-weight: 600; }
 /* Le montant en très grand, sans contour : la carte est le champ. */
 .ac-in.ac-amount { border: none; border-radius: 0; background: transparent; padding: 2px 96px 2px 0; font-size: clamp(46px, 12vw, 60px); font-weight: 500; letter-spacing: -0.05em; }
 .ac-in.ac-amount:focus { background: transparent; }
 .ac-amount + span { right: 0 !important; font-size: 20px; }
-.ac-pill { display: inline-flex; align-items: center; min-height: 30px; padding: 4px 13px; border-radius: 999px; background: #111; color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.3; }
+.ac-pill { display: inline-flex; align-items: center; min-height: 30px; padding: 4px 13px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 12.5px; font-weight: 500; line-height: 1.3; }
 /* La conversion, bien en vue : ce qu'on reçoit (ou paie), en grand, dans un encadré jaune pâle. */
-.ac-result { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; padding: 10px 14px; border: 2.5px solid #111; border-radius: 18px; background: #111; color: #fff; }
-.ac-result-k { font-size: 12.5px; font-weight: 500; color: #a9a9a5; }
-.ac-result-v { display: flex; align-items: center; gap: 8px; font-size: clamp(26px, 7.4vw, 32px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; color: #fff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ac-result-r { font-size: 12px; color: #a9a9a5; }
+.ac-result { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; padding: 10px 14px; border: 2.5px solid var(--ink); border-radius: 18px; background: var(--ink); color: var(--paper); }
+.ac-result-k { font-size: 12.5px; font-weight: 500; color: var(--soft); }
+.ac-result-v { display: flex; align-items: center; gap: 8px; font-size: clamp(26px, 7.4vw, 32px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; color: var(--paper); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ac-result-r { font-size: 12px; color: var(--soft); }
 /* Min et Max. */
 .ac-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
-.ac-chips button { height: 34px; padding: 0 13px; border: 2px solid #111; border-radius: 999px; background: #fff; color: #111; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: transform .12s; }
-.ac-chips button[aria-pressed="true"] { background: #111; color: #fff; }
+.ac-chips button { height: 34px; padding: 0 13px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: transform .12s; }
+.ac-chips button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .ac-chips button:active { transform: scale(.95); }
 /* Les choses à copier, numérotées. */
-.ac-copy { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 2.5px solid #111; border-radius: 18px; background: #fff; font: inherit; color: #111; cursor: pointer; transition: transform .12s; }
+.ac-copy { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 2.5px solid var(--ink); border-radius: 18px; background: var(--paper); font: inherit; color: var(--ink); cursor: pointer; transition: transform .12s; }
 .ac-copy + .ac-copy { margin-top: 8px; }
-.ac-copy.mark { background: #f3f3f0; }
+.ac-copy.mark { background: var(--mute); }
 .ac-copy:active { transform: scale(.98); }
-.ac-copy-n { width: 26px; height: 26px; flex-shrink: 0; border-radius: 999px; background: #111; color: #fff; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
-.ac-timer { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 2px solid #111; border-radius: 999px; background: #f3f3f0; color: #111; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ac-copy-n { width: 26px; height: 26px; flex-shrink: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 12.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.ac-timer { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 999px; background: var(--mute); color: var(--ink); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 `;

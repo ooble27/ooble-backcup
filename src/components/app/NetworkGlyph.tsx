@@ -6,7 +6,7 @@ import type { NetId } from "@/components/app/networks";
 export default function NetworkGlyph({ id, size = 52 }: { id: NetId; size?: number }) {
   return (
     <span
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border-[2.5px] border-[#111] bg-white"
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border-[2.5px] border-[var(--ink)] bg-white"
       style={{ width: size, height: size }}
       aria-hidden
     >

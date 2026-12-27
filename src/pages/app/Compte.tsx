@@ -1,7 +1,7 @@
 import { ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER } from "@/lib/legal";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Building2, Check, ChevronRight, Copy, Gauge, Gift, Globe, Handshake, HelpCircle, KeyRound, LayoutGrid, Link2, Lock, LogOut, Mail, Share2, Trash2, MessageCircle } from "lucide-react";
+import { ArrowLeft, Building2, Check, ChevronRight, Copy, Gauge, Gift, Globe, Handshake, HelpCircle, KeyRound, LayoutGrid, Link2, Lock, LogOut, Mail, Moon, Share2, Trash2, MessageCircle } from "lucide-react";
 import { useOtcVisible } from "@/lib/otc";
 import { useAppSettings } from "@/lib/settings";
 import { useSupportUnread } from "@/lib/support";
@@ -13,6 +13,7 @@ import { useLang, useT } from "@/lib/i18n";
 import type { TKey } from "@/lib/translations";
 import { bpsText, myReferral, referralLink, type MyReferral } from "@/lib/growth";
 import { PeekMascot } from "@/components/launch/PlayLogin";
+import { getTheme, setTheme, type Theme } from "@/lib/theme";
 
 /*
  * Mon compte (nouveau design, variante C) : la mascotte dépasse d'une carte de profil où l'identité à vérifier
@@ -24,23 +25,23 @@ type View = "securite" | "interac" | "parrainage" | "entreprise";
 
 const ACC_CSS = `
 .acc-profile { position: relative; z-index: 2; text-align: center; padding: 20px 18px 16px; }
-.acc-id { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 10px 10px 10px 14px; border: 2.5px solid #111; border-radius: 18px; background: #f3f3f0; text-align: left; color: #111; text-decoration: none; }
+.acc-id { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 10px 10px 10px 14px; border: 2.5px solid var(--ink); border-radius: 18px; background: var(--mute); text-align: left; color: var(--ink); text-decoration: none; }
 .acc-id + .acc-id { margin-top: 8px; }
 .acc-id b { display: block; font-size: 14px; font-weight: 500; }
-.acc-id span.s { font-size: 12.5px; color: #333; }
-.acc-go { flex-shrink: 0; display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 999px; background: #111; color: #fff; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.acc-id span.s { font-size: 12.5px; color: var(--t2); }
+.acc-go { flex-shrink: 0; display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .acc-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .acc-span { grid-column: 1 / -1; }
-.acc-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 128px; padding: 14px; border: 3px solid #111; border-radius: 24px; color: #111; text-decoration: none; transition: transform .15s; }
+.acc-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 128px; padding: 14px; border: 3px solid var(--ink); border-radius: 24px; color: var(--ink); text-decoration: none; transition: transform .15s; }
 .acc-tile:active { transform: scale(.97); }
 @media (hover: hover) { .acc-tile:hover { transform: translateY(-2px); } }
-.acc-tile-ic { width: 40px; height: 40px; border-radius: 999px; background: #111; color: #fff; display: flex; align-items: center; justify-content: center; }
-.acc-tile.dk { color: #fff; }
-.acc-tile.dk .acc-tile-ic { background: #fff; color: #111; }
+.acc-tile-ic { width: 40px; height: 40px; border-radius: 999px; background: var(--ink); color: var(--paper); display: flex; align-items: center; justify-content: center; }
+.acc-tile.dk { color: var(--paper); }
+.acc-tile.dk .acc-tile-ic { background: var(--paper); color: var(--ink); }
 .acc-tile b { display: block; font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
 .acc-tile span.s { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; }
 .acc-lang { margin-top: 12px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.acc-out { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; width: 100%; height: 54px; padding: 0 22px; border: none; border-radius: 999px; background: #111; color: #fff; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.acc-out { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; width: 100%; height: 54px; padding: 0 22px; border: none; border-radius: 999px; background: var(--ink); color: var(--paper); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
 .acc-out:active { transform: scale(.98); }
 .acc-desk { display: none; }
 .acc-tiles .acc-tile { height: 100%; }
@@ -60,7 +61,7 @@ const ACC_CSS = `
 `;
 
 const Tile = ({ to, icon: Icon, title, sub, bg }: { to: string; icon: React.ElementType; title: string; sub?: string; bg: string }) => (
-  <Link to={to} className={bg === "#111" ? "acc-tile dk" : "acc-tile"} style={{ background: bg }}>
+  <Link to={to} className={bg === "var(--ink)" ? "acc-tile dk" : "acc-tile"} style={{ background: bg }}>
     <span className="acc-tile-ic"><Icon className="h-[19px] w-[19px]" strokeWidth={2} /></span>
     <span><b>{title}</b>{sub && <span className="s">{sub}</span>}</span>
   </Link>
@@ -142,6 +143,8 @@ const Compte = () => {
   const otc = useOtcVisible();
   const { verificationEnabled } = useAppSettings();
   const [lang, setLang] = useLang();
+  const [theme, setThemeState] = useState<Theme>(getTheme);
+  const pickTheme = (v: Theme) => { setTheme(v); setThemeState(v); };
   // Données déjà chargées (préchargement de l'app) : affichées tout de suite, puis relues en arrière-plan.
   const [profile, setProfile] = useState<MyProfile | null>(() => peekMyProfile(user?.id) ?? null);
   const [kyc, setKyc] = useState<KycDbStatus | null>(() => {
@@ -234,14 +237,14 @@ const Compte = () => {
 
   // Les tuiles : toujours Sécurité, Support et Limites ; Interac, Parrainage, Entreprise, OTC et Back-office quand ils existent.
   const tiles: { to: string; icon: React.ElementType; title: string; sub?: string; bg: string }[] = [
-    { to: "/app/compte?v=securite", icon: Lock, title: t("acct.tSecurity"), sub: t("acct.tSecuritySub"), bg: "#ffffff" },
-    { to: "/app/support", icon: MessageCircle, title: t("support.title"), sub: supportUnread ? t("support.tileNew") : t("support.tileSub"), bg: "#ffffff" },
-    ...(interacOk ? [{ to: "/app/compte?v=interac", icon: Mail, title: "Interac", sub: t("acct.tInteracSub"), bg: "#ffffff" }] : []),
-    { to: "/app/limites", icon: Gauge, title: t("acct.limits"), sub: t("acct.limitsSub"), bg: "#ffffff" },
-    ...(refOk ? [{ to: "/app/compte?v=parrainage", icon: Gift, title: t("acct.refTitle"), sub: t("acct.tRefSub"), bg: "#ffffff" }] : []),
-    ...(bizOk ? [{ to: "/app/compte?v=entreprise", icon: Building2, title: t("acct.business"), sub: t("acct.tBizSub"), bg: "#ffffff" }] : []),
-    ...(otc ? [{ to: "/app/otc", icon: Handshake, title: t("nav.otc"), sub: t("dash.otcSub"), bg: "#ffffff" }] : []),
-    ...(isStaff ? [{ to: "/admin", icon: LayoutGrid, title: t("acct.backoffice"), sub: t("acct.tStaffSub"), bg: "#ffffff" }] : []),
+    { to: "/app/compte?v=securite", icon: Lock, title: t("acct.tSecurity"), sub: t("acct.tSecuritySub"), bg: "var(--paper)" },
+    { to: "/app/support", icon: MessageCircle, title: t("support.title"), sub: supportUnread ? t("support.tileNew") : t("support.tileSub"), bg: "var(--paper)" },
+    ...(interacOk ? [{ to: "/app/compte?v=interac", icon: Mail, title: "Interac", sub: t("acct.tInteracSub"), bg: "var(--paper)" }] : []),
+    { to: "/app/limites", icon: Gauge, title: t("acct.limits"), sub: t("acct.limitsSub"), bg: "var(--paper)" },
+    ...(refOk ? [{ to: "/app/compte?v=parrainage", icon: Gift, title: t("acct.refTitle"), sub: t("acct.tRefSub"), bg: "var(--paper)" }] : []),
+    ...(bizOk ? [{ to: "/app/compte?v=entreprise", icon: Building2, title: t("acct.business"), sub: t("acct.tBizSub"), bg: "var(--paper)" }] : []),
+    ...(otc ? [{ to: "/app/otc", icon: Handshake, title: t("nav.otc"), sub: t("dash.otcSub"), bg: "var(--paper)" }] : []),
+    ...(isStaff ? [{ to: "/admin", icon: LayoutGrid, title: t("acct.backoffice"), sub: t("acct.tStaffSub"), bg: "var(--paper)" }] : []),
   ];
 
   // Ce que montre la ligne d'identité : le statut, et le bouton (vérifier, ou ouvrir le dossier).
@@ -256,15 +259,19 @@ const Compte = () => {
   const prefs = (
     <>
       <div className="ap-card acc-lang">
-        <span className="flex items-center gap-2 text-[14px] font-medium text-[#111]"><Globe className="h-[18px] w-[18px]" strokeWidth={1.9} />{t("acct.language")}</span>
+        <span className="flex items-center gap-2 text-[14px] font-medium text-[var(--ink)]"><Globe className="h-[18px] w-[18px]" strokeWidth={1.9} />{t("acct.language")}</span>
         <Opts label={t("acct.language")} value={lang} options={[{ v: "fr", label: "Français" }, { v: "en", label: "English" }]} onChange={setLang} />
+      </div>
+      <div className="ap-card acc-lang">
+        <span className="flex items-center gap-2 text-[14px] font-medium text-[var(--ink)]"><Moon className="h-[18px] w-[18px]" strokeWidth={1.9} />{lang === "en" ? "Appearance" : "Apparence"}</span>
+        <Opts label={lang === "en" ? "Appearance" : "Apparence"} value={theme} options={[{ v: "light", label: lang === "en" ? "Light" : "Clair" }, { v: "dark", label: lang === "en" ? "Dark" : "Sombre" }]} onChange={pickTheme} />
       </div>
       <button type="button" className="acc-out" onClick={logout}>
         <span className="flex items-center gap-2.5"><LogOut className="h-[18px] w-[18px]" strokeWidth={2} />{t("acct.logout")}</span>
         <span aria-hidden className="text-[20px]">»</span>
       </button>
       {/* Mentions réglementaires (LESM art. 22.1 : numéro de permis dans l'application, une fois délivré). */}
-      <p className="px-1 text-[11.5px] leading-relaxed text-[#6f6f6b]">
+      <p className="px-1 text-[11.5px] leading-relaxed text-[var(--t5)]">
         {t("acct.legal")} · {FINTRAC_MSB_NUMBER}
         {ESM_PERMIT_NUMBER && <> · {t("footer.esmPermit")} {ESM_PERMIT_NUMBER}</>}
       </p>

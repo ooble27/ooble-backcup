@@ -51,9 +51,12 @@ export const PAGE_COLORS = {
   sky: "#bfe0ff",
 } as const;
 
+/** Fond de l'app en mode sombre : un gris, jamais noir. */
+export const PAGE_DARK = "#2a2a29";
+
 export function pageColor(): string {
   // Toutes les pages de l'app ont le même fond neutre (le jaune et les couleurs pleines restent à l'entrée).
-  return PAGE_COLORS.neutral;
+  return document.documentElement.classList.contains("dark") ? PAGE_DARK : PAGE_COLORS.neutral;
 }
 
 /** Le nouveau design est toujours clair : la classe « dark » est retirée tant que l'écran est affiché. */

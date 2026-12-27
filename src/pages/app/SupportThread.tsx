@@ -17,19 +17,19 @@ import { useLang, useT } from "@/lib/i18n";
  */
 
 const FRAME_CSS = `
-.sp-screen { position: fixed; left: 0; right: 0; z-index: 60; background: #f5f5f3; display: flex; flex-direction: column; }
+.sp-screen { position: fixed; left: 0; right: 0; z-index: 60; background: var(--page); display: flex; flex-direction: column; }
 .sp-inner { flex: 1; min-height: 0; width: 100%; max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; padding: 0 16px; }
 .sp-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 0 12px; }
-.sp-back { width: 42px; height: 42px; flex: none; border-radius: 999px; border: 2.5px solid #111; background: #fff; color: #111; display: flex; align-items: center; justify-content: center; }
-.sp-back:focus-visible { outline: 2.5px solid #111; outline-offset: 2px; }
+.sp-back { width: 42px; height: 42px; flex: none; border-radius: 999px; border: 2.5px solid var(--ink); background: var(--paper); color: var(--ink); display: flex; align-items: center; justify-content: center; }
+.sp-back:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 2px; }
 .sp-title { min-width: 0; flex: 1; }
-.sp-title b { display: block; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; color: #111; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sp-title span { display: block; font-size: 12.5px; color: #555; }
-.sp-frame { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #fff; border: 3px solid #111; border-radius: 28px; overflow: hidden; }
+.sp-title b { display: block; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-title span { display: block; font-size: 12.5px; color: var(--t3); }
+.sp-frame { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--paper); border: 3px solid var(--ink); border-radius: 28px; overflow: hidden; }
 .sp-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px 16px 12px; }
-.sp-foot { flex: none; padding: 10px 12px 12px; border-top: 1.5px solid rgba(17,17,17,.1); background: #fff; }
+.sp-foot { flex: none; padding: 10px 12px 12px; border-top: 1.5px solid rgba(var(--ink-rgb),.1); background: var(--paper); }
 .sp-foot .sp-note, .sp-foot .sp-err { margin: 8px 6px 0; }
-.sp-jump { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; height: 34px; padding: 0 14px; border-radius: 999px; border: 2px solid #111; background: #fff; color: #111; font-size: 12.5px; font-weight: 600; }
+.sp-jump { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; height: 34px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); font-size: 12.5px; font-weight: 600; }
 `;
 
 const SupportThread = () => {
@@ -169,17 +169,17 @@ const SupportThread = () => {
       <div className="sp-frame" style={{ position: "relative" }}>
         {missing ? (
           <div className="sp-scroll">
-            <p className="text-[15px] font-medium text-[#111]">{t("support.missing")}</p>
+            <p className="text-[15px] font-medium text-[var(--ink)]">{t("support.missing")}</p>
             <Link to="/app/support" className="sp-link mt-3 inline-block">{t("support.backHub")}</Link>
           </div>
         ) : !conv ? (
           <div className="sp-scroll flex items-center justify-center">
             {loadFail ? (
               <div className="text-center">
-                <p className="text-[15px] font-medium text-[#111]">{t("support.loadFail")}</p>
+                <p className="text-[15px] font-medium text-[var(--ink)]">{t("support.loadFail")}</p>
                 <button type="button" className="sp-link mt-3" onClick={load}>{t("support.retry")}</button>
               </div>
-            ) : <Loader2 className="h-6 w-6 animate-spin text-[#111]" aria-label={t("support.loading")} />}
+            ) : <Loader2 className="h-6 w-6 animate-spin text-[var(--ink)]" aria-label={t("support.loading")} />}
           </div>
         ) : (
           <>

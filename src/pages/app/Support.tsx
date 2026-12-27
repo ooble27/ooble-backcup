@@ -41,11 +41,11 @@ const Support = () => {
       <style>{SUPPORT_CSS}</style>
 
       {threads === null && !failed && (
-        <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-[#111]" aria-label={t("support.loading")} /></div>
+        <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-[var(--ink)]" aria-label={t("support.loading")} /></div>
       )}
       {threads === null && failed && (
         <div className="py-4">
-          <p className="text-[15px] font-medium text-[#111]">{t("support.loadFail")}</p>
+          <p className="text-[15px] font-medium text-[var(--ink)]">{t("support.loadFail")}</p>
           <button type="button" className="sp-link mt-3" onClick={load}>{t("support.retry")}</button>
         </div>
       )}

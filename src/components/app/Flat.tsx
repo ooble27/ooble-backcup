@@ -115,8 +115,8 @@ export const NumberedCopy = ({ n, label, value, mono, mark }: { n: number; label
     <button type="button" className={cn("ac-copy", mark && "mark")} onClick={copy} aria-label={`${t("misc.copy")} ${label}`}>
       <span className="ac-copy-n">{n}</span>
       <span className="min-w-0 flex-1 text-left">
-        <span className="block text-[12px] text-[#555]">{label}</span>
-        <span className={cn("block truncate text-[16px] font-medium text-[#111]", mono && "font-mono text-[15px]")}>{value}</span>
+        <span className="block text-[12px] text-[var(--t3)]">{label}</span>
+        <span className={cn("block truncate text-[16px] font-medium text-[var(--ink)]", mono && "font-mono text-[15px]")}>{value}</span>
       </span>
       {done ? <Check className="h-[18px] w-[18px] shrink-0" strokeWidth={2.4} /> : <Copy className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />}
     </button>

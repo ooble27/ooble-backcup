@@ -100,20 +100,20 @@ const Trade = ({ to, icon: Icon, name, open, solid }: { to: string; icon: React.
 );
 
 const DASH_CSS = `
-.dash-card { position: relative; margin-top: 64px; padding: 22px 18px 18px; border-radius: 30px; background: #111; color: #fff; }
+.dash-card { position: relative; margin-top: 64px; padding: 22px 18px 18px; border-radius: 30px; background: var(--ink); color: var(--paper); }
 .dash-peek { position: absolute; right: 16px; top: -78px; width: 124px; height: 80px; }
 .dash-peek .pl-mascot { margin: 0; width: 124px; height: 80px; }
 .dash-peek .pl-mascot svg { width: 124px; height: 80px; }
-.dash-k { margin: 0; font-size: 11.5px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: #a9a9a5; }
+.dash-k { margin: 0; font-size: 11.5px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
 .dash-rate { margin-top: 8px; font-size: clamp(54px, 16vw, 72px); font-weight: 500; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
 .dash-rate small { font-size: 20px; letter-spacing: 0; }
-.dash-cap { margin: 8px 0 0; font-size: 14px; color: #a9a9a5; font-variant-numeric: tabular-nums; }
+.dash-cap { margin: 8px 0 0; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .dash-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
-.dash-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 54px; border-radius: 999px; border: 2.5px solid #fff; color: #fff; font-size: 16px; font-weight: 500; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: transform .15s; }
-.dash-btn.solid { background: #fff; color: #111; }
+.dash-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 54px; border-radius: 999px; border: 2.5px solid var(--paper); color: var(--paper); font-size: 16px; font-weight: 500; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: transform .15s; }
+.dash-btn.solid { background: var(--paper); color: var(--ink); }
 .dash-btn:active { transform: scale(.97); }
 @media (hover: hover) { .dash-btn:hover { transform: translateY(-1px); } }
-.dash-btn:focus-visible { outline: 2.5px solid #fff; outline-offset: 3px; }
+.dash-btn:focus-visible { outline: 2.5px solid var(--paper); outline-offset: 3px; }
 .dash-act { margin-top: 12px; padding: 14px 18px 8px; }
 @media (min-width: 768px) {
   .dash-card { padding: 28px 26px 24px; border-radius: 34px; }
@@ -129,7 +129,7 @@ const DASH_CSS = `
 }
 .dash-nets { margin-top: 12px; padding: 14px 16px 16px; }
 .dash-nets-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
-.dash-net { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; color: #111; text-align: center; }
+.dash-net { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500; color: var(--ink); text-align: center; }
 `;
 
 const Dashboard = () => {
@@ -206,7 +206,7 @@ const Dashboard = () => {
           </div>
         </section>
         {!tradingEnabled && !isStaff && !profile?.testAccount && (
-          <p className="mt-3 text-[13px] text-[#111]">{t("dash.tradingSuspended")}</p>
+          <p className="mt-3 text-[13px] text-[var(--ink)]">{t("dash.tradingSuspended")}</p>
         )}
         </div>
 

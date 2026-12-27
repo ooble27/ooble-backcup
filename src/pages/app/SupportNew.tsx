@@ -66,7 +66,7 @@ const SupportNew = () => {
     <AppShell header={<StepHeader title={t("support.new")} sub={t("support.newSub")} onBack={() => navigate("/app/support")} />}>
       <style>{SUPPORT_CSS}</style>
       {checking ? (
-        <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-[#111]" aria-label={t("support.loading")} /></div>
+        <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-[var(--ink)]" aria-label={t("support.loading")} /></div>
       ) : (
         <>
           <p className="sp-k">{t("support.qTopic")}</p>
@@ -83,7 +83,7 @@ const SupportNew = () => {
           {topic === "order" && (
             <section className="mt-7">
               <p className="sp-k">{t("support.qOrder")}</p>
-              {orders === null && <Loader2 className="h-5 w-5 animate-spin text-[#111]" aria-label={t("support.loading")} />}
+              {orders === null && <Loader2 className="h-5 w-5 animate-spin text-[var(--ink)]" aria-label={t("support.loading")} />}
               {orders && (
                 <div role="radiogroup" aria-label={t("support.qOrder")}>
                   {orders.map((o) => {

@@ -62,21 +62,21 @@ export const ActivityRow = ({ o, onClick }: { o: OrderRow; onClick?: () => void 
       className={cn("flex w-full items-center gap-3 py-3 text-left", onClick && "ac-row")}
     >
       <span
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#111]"
-        style={{ background: buy ? "#fff" : "#111" }}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[var(--ink)]"
+        style={{ background: buy ? "var(--paper)" : "var(--ink)" }}
         aria-hidden
       >
-        {buy ? <ArrowDown className="h-4 w-4 text-[#111]" strokeWidth={2.6} /> : <ArrowUp className="h-4 w-4 text-white" strokeWidth={2.6} />}
+        {buy ? <ArrowDown className="h-4 w-4 text-[var(--ink)]" strokeWidth={2.6} /> : <ArrowUp className="h-4 w-4 text-[var(--paper)]" strokeWidth={2.6} />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14.5px] font-medium text-[#111]">
+        <span className="block truncate text-[14.5px] font-medium text-[var(--ink)]">
           {buy ? t("act.buyShort") : t("act.sellShort")} · {nfUsdt.format(Number(o.usdt_amount))} {assetSymbol(o.asset)}
         </span>
-        <span className="block truncate text-[12.5px] text-[#555]">
+        <span className="block truncate text-[12.5px] text-[var(--t3)]">
           {nf.format(Number(o.cad_amount))} $ · {today ? t("act.today") : dateShort(d)}
         </span>
       </span>
-      <span className="shrink-0 text-right text-[12.5px] font-medium text-[#111]">{t(statusKey(o))}</span>
+      <span className="shrink-0 text-right text-[12.5px] font-medium text-[var(--ink)]">{t(statusKey(o))}</span>
     </button>
   );
 };
