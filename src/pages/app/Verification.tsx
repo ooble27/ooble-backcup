@@ -296,8 +296,9 @@ const Verification = () => {
 
   if (step === "intro") {
     const m = STATUS_META[status ?? "not_started"];
-    // L'équipe peut renvoyer ses documents à volonté, pour essayer le parcours de bout en bout.
-    const verified = status === "approved" && !isStaff;
+    // Dossier approuvé : c'est fini. Dossier en cours d'examen : on attend la réponse,
+    // sans nouvel envoi possible. Seul un refus permet de recommencer.
+    const verified = status === "approved";
     const inReview = status === "pending";
 
     return (
@@ -314,7 +315,11 @@ const Verification = () => {
           </div>
         )}
 
-        {!verified && (
+        {inReview && (
+          <Actions><Action quiet onClick={() => navigate("/app/compte")}>{t("kyc.backToAccount")}</Action></Actions>
+        )}
+
+        {!verified && !inReview && (
           <>
             {/* Avant de commencer */}
             <p className="ac-k mt-10 mb-4">{t("kyc.before")}</p>
@@ -350,10 +355,9 @@ const Verification = () => {
             </div>
 
             {/* CTA */}
-            {isStaff && <p className="ac-help mt-6">Compte de l'équipe : vous pouvez envoyer de nouveaux documents autant de fois que vous voulez, pour tester.</p>}
             <Actions>
               <Action disabled={!verificationEnabled && !isStaff} onClick={() => setStep("info")}>
-                {isStaff && status !== "not_started" ? "Nouvel envoi" : inReview ? t("kyc.resume") : t("kyc.start")}
+                {t("kyc.start")}
               </Action>
             </Actions>
           </>

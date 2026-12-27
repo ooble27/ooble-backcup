@@ -52,7 +52,9 @@ const REASONS = [
 ];
 
 const dayFmt = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short", year: "numeric" });
-const day = (iso?: string | null) => (iso ? dayFmt.format(new Date(iso)) : "");
+// Une date seule (« 2002-04-27 », date de naissance) se lit à midi, heure locale :
+// lue comme minuit UTC, elle s'affichait la veille au Québec.
+const day = (iso?: string | null) => (iso ? dayFmt.format(new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00` : iso)) : "");
 const ordinal = (n: number) => (n === 1 ? "Premier envoi" : `${n}e envoi`);
 const ageYears = (iso: string) => {
   const b = new Date(`${iso}T12:00:00`), n = new Date();
