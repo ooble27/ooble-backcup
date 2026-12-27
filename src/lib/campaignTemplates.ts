@@ -4290,7 +4290,8 @@ const SERIE_3: CampaignTemplate[] = [
   nouvelAn, compteSecurise, annonceCourte, pointDuMois, mobile, entreprisesVille, enLigne,
 ];
 
-const usdcUsdt: CampaignTemplate = {
+// Retiré des modèles : Ooble ne mentionne plus l'USDT.
+export const usdcUsdtRetire: CampaignTemplate = {
   id: "usdc-usdt",
   name: "USDC ou USDT ?",
   description: "Les deux pièces côte à côte et un tableau simple : même valeur, même usage, et pourquoi Ooble propose l'USDC.",
@@ -5096,7 +5097,7 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
   ...SIGNATURE,
   accueil1, accueil2, accueil3,
   ...SERIE_5, ...SERIE_4, ...SERIE_3,
-  usdcUsdt, lancement, bienvenue, verifie, relanceKyc, retour, premierAchat, guideInterac, vendre,
+  lancement, bienvenue, verifie, relanceKyc, retour, premierAchat, guideInterac, vendre,
   reseaux, otc, entreprises, affiche, quoiDeNeuf, nouveaute, lettre, fondateur,
   faq, appli, securite, alerte, avis, conditions, evenement, sondage, fetes,
 ];

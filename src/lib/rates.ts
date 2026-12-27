@@ -29,5 +29,5 @@ export function formatUsdt(amount: number): string {
   return `${new Intl.NumberFormat("fr-CA", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount)} USDT`;
+  }).format(amount)} USDC`;
 }

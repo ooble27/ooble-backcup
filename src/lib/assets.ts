@@ -1,5 +1,6 @@
 /**
- * Cryptomonnaies proposées : USDT (Tether) et USDC (Circle), deux dollars américains numériques.
+ * Cryptomonnaie proposée : l'USDC (Circle). L'USDT n'est plus proposé nulle part ; son nom reste connu
+ * seulement pour lire d'anciennes lignes.
  * Chacune s'ouvre ou se ferme dans Back-office › Réglages › Cryptomonnaies ; la base refuse une commande
  * sur un actif fermé, ou sur un réseau où il n'existe pas.
  */
@@ -12,12 +13,12 @@ export interface AssetMeta { id: AssetId; symbol: string; name: string; issuer: 
 
 export const ASSETS: AssetMeta[] = [
   { id: "usdc", symbol: "USDC", name: "USD Coin", issuer: "Circle", logo: "/coins/usdc.svg" },
-  { id: "usdt", symbol: "USDT", name: "Tether USD", issuer: "Tether", logo: "/coins/usdt.svg" },
 ];
-export const ASSET_BY_ID: Record<AssetId, AssetMeta> = Object.fromEntries(ASSETS.map((a) => [a.id, a])) as Record<AssetId, AssetMeta>;
+const LEGACY: AssetMeta = { id: "usdt", symbol: "USDT", name: "Tether USD", issuer: "Tether", logo: "/coins/usdt.svg" };
+export const ASSET_BY_ID: Record<AssetId, AssetMeta> = { usdc: ASSETS[0], usdt: LEGACY };
 
 /** Symbole affiché d'un actif (USDT par défaut pour les commandes d'avant les deux actifs). */
-export const assetSymbol = (a: string | null | undefined) => ASSET_BY_ID[(a ?? "usdt") as AssetId]?.symbol ?? "USDT";
+export const assetSymbol = (a: string | null | undefined) => ASSET_BY_ID[(a ?? "usdc") as AssetId]?.symbol ?? "USDC";
 
 /** L'USDC n'existe pas sur Tron (sur BNB Chain : version reliée, émise par un tiers). */
 const USDC_NETS: NetId[] = ["eth", "matic", "sol", "avax", "bnb"];
@@ -26,7 +27,7 @@ export const assetOnNetwork = (asset: AssetId, net: NetId) => asset === "usdt" |
 /** Actifs ouverts (USDC d'abord) ; au moins un, pour que les écrans aient toujours de quoi s'afficher. */
 export function openAssets(s: Pick<AppSettings, "assets">): AssetMeta[] {
   const open = ASSETS.filter((a) => s.assets[a.id]);
-  return open.length ? open : [ASSET_BY_ID.usdt];
+  return open.length ? open : [ASSET_BY_ID.usdc];
 }
 
 /** L'actif « par défaut » des textes généraux : le seul ouvert, sinon l'USDC s'il l'est. */

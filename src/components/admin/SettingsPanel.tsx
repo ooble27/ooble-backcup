@@ -376,7 +376,7 @@ export default function SettingsPanel({ onTab }: { onTab?: (id: "team" | "announ
       title: "Cryptomonnaies et réseaux",
       desc: "Ce que les clients achètent et vendent, et sur quelles blockchains.",
       rows: [
-        { id: "cryptos", icon: Coins, name: "Cryptomonnaies", desc: "Proposées ou non aux clients.", value: [s.assets.usdc && "USDC", s.assets.usdt && "USDT"].filter(Boolean).join(" · ") || "Aucune", onOpen: () => go("cryptos") },
+        { id: "cryptos", icon: Coins, name: "Cryptomonnaies", desc: "Proposées ou non aux clients.", value: s.assets.usdc ? "USDC" : "Aucune", onOpen: () => go("cryptos") },
         { id: "reseaux", icon: Network, name: "Réseaux", desc: "Ouverts ou fermés, à l'achat et à la vente.", value: `${netOpen("buy")} à l'achat · ${netOpen("sell")} à la vente`, onOpen: () => go("reseaux") },
         { id: "adresses", icon: QrCode, name: "Adresses de dépôt", desc: "Où les clients envoient leur cryptomonnaie, par réseau.", value: addrCount == null ? null : <span style={{ color: addrCount < 3 ? C.coral : undefined }}>{addrCount} sur 3</span>, onOpen: () => go("adresses") },
         ...ext("settlement", { icon: Send, name: "Règlement automatique", desc: "Envoi automatique de la cryptomonnaie, plafonds, portefeuille d'envoi." }),

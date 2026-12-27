@@ -95,8 +95,7 @@ export function NetworksPage({ onBack }: { onBack: () => void }) {
 
 /* ─── 1 bis. Cryptomonnaies ─── */
 const ASSET_ROWS: { id: AssetId; symbol: string; name: string; nets: string }[] = [
-  { id: "usdc", symbol: "USDC", name: "USD Coin, émis par Circle", nets: "Ethereum, Polygon, Avalanche, Solana et BNB Chain (version reliée, émise par un tiers) ; pas sur Tron" },
-  { id: "usdt", symbol: "USDT", name: "Tether USD", nets: "Tous les réseaux ouverts" },
+  { id: "usdc", symbol: "USDC", name: "USD Coin, émis par Circle", nets: "BNB Chain, Polygon, Solana et Avalanche" },
 ];
 export function AssetsPage({ onBack }: { onBack: () => void }) {
   const s = useAppSettings();
@@ -112,9 +111,8 @@ export function AssetsPage({ onBack }: { onBack: () => void }) {
   };
   return (
     <SettingsPage onBack={onBack}
-      title={<>{openList.length === 2 ? <><span style={{ color: C.sage }}>USDC et USDT</span> <span className="mute">proposés.</span></>
-        : <><span style={{ color: C.sage }}>{openList[0]?.symbol ?? "Aucune"}</span> <span className="mute">seulement.</span></>}</>}
-      desc="Une cryptomonnaie fermée n'est plus proposée aux clients, et la base refuse toute nouvelle commande dessus. Rien n'est supprimé : vous la rouvrez d'un clic. Quand plusieurs sont ouvertes, le client choisit la sienne à l'achat comme à la vente.">
+      title={<><span style={{ color: C.sage }}>{openList[0]?.symbol ?? "Aucune"}</span> <span className="mute">{openList.length ? "proposé." : "proposée."}</span></>}
+      desc="Une cryptomonnaie fermée n'est plus proposée aux clients, et la base refuse toute nouvelle commande dessus. Rien n'est supprimé : vous la rouvrez d'un clic. Ooble propose l'USDC.">
       <div className="st-rows">
         {ASSET_ROWS.map((a) => (
           <Row key={a.id} label={<span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}><img src={`/coins/${a.id}.svg`} alt="" width={22} height={22} />{a.symbol}</span>}
