@@ -504,11 +504,15 @@ a{text-decoration:none;}
   .hide-m{display:none!important;}
   img.fluid{width:100%!important;height:auto!important;}
   img.iso{width:170px!important;max-width:60%!important;height:auto!important;margin:0 auto!important;}
-  .lc-c{width:104px!important;}
-  img.lc-img{width:100px!important;height:auto!important;}
-  .lc-t{font-size:19px!important;}
-  .lc-p{font-size:14px!important;}
-  .lc-n{font-size:27px!important;}
+  .lc-card{padding:16px 16px 14px!important;border-radius:20px!important;}
+  .lc-c{width:84px!important;}
+  img.lc-img{width:84px!important;height:auto!important;}
+  .lc-t{font-size:16px!important;}
+  .lc-p{font-size:12.5px!important;margin:8px 0 12px!important;}
+  .lc-l{font-size:13px!important;}
+  .lc-h2 h2{font-size:24px!important;}
+  .lc-n{font-size:26px!important;}
+  .lc-fin{padding:28px 18px 0!important;}
   img.iso-s{width:110px!important;max-width:100%!important;height:auto!important;margin:0 auto!important;}
   .sg-art{padding:22px 12px!important;}
   .sg-t{font-size:17px!important;}
@@ -620,7 +624,7 @@ const lancement: CampaignTemplate = {
     const arrow = (bg: string, fg: string) =>
       `<td width="34" valign="middle"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td width="34" height="34" align="center" valign="middle" bgcolor="${bg}" style="width:34px;height:34px;border-radius:99px;background:${bg};color:${fg};font-family:Arial,sans-serif;font-size:17px;font-weight:700;line-height:1;">&#8599;</td></tr></table></td>`;
     const link = (label: string, url: string, bg: string, fg: string, color: string) =>
-      `<a href="${href(url)}" style="text-decoration:none;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${arrow(bg, fg)}<td valign="middle" style="padding-left:10px;font-family:${FONT};font-size:16px;font-weight:600;color:${color};">${esc(label)}</td></tr></table></a>`;
+      `<a href="${href(url)}" style="text-decoration:none;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${arrow(bg, fg)}<td class="lc-l" valign="middle" style="padding-left:10px;font-family:${FONT};font-size:16px;font-weight:600;color:${color};">${esc(label)}</td></tr></table></a>`;
     const pill = (label: string, url: string, bg: string, fg: string, abg: string, afg: string) =>
       `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto;"><tr><td bgcolor="${bg}" style="background:${bg};border-radius:999px;padding:8px 26px 8px 8px;">
 <a href="${href(url)}" style="text-decoration:none;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>${arrow(abg, afg)}<td valign="middle" style="padding-left:12px;font-family:${FONT};font-size:17px;font-weight:600;color:${fg};">${esc(label)}</td></tr></table></a></td></tr></table>`;
@@ -634,7 +638,7 @@ const lancement: CampaignTemplate = {
     const cards = lines(v.cards).map(([label, text, btnLabel, pic], i) => {
       const th = THEMES[i % 3];
       const im = image(pic || "iso:exchange");
-      return `<tr><td style="padding:0 0 18px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${th.bg}" style="background:${th.bg};border:3px solid ${INK};border-bottom-width:8px;border-radius:26px;padding:24px;">
+      return `<tr><td style="padding:0 0 18px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${th.bg}" style="background:${th.bg};border:3px solid ${INK};border-bottom-width:8px;border-radius:26px;padding:24px;" class="lc-card">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td valign="top" style="padding-right:12px;">
 <p class="lc-t" style="margin:0;font-family:${FONT};font-size:25px;font-weight:700;line-height:1.3;letter-spacing:-0.01em;">${mark(esc(label ?? ""), th.mbg, th.mfg)}</p>
@@ -648,7 +652,7 @@ ${link(btnLabel || v.cta, v.ctaUrl, th.abg, th.afg, th.fg)}
       `<td width="33%" align="center" valign="top" style="padding:10px 4px;"><p class="lc-n" style="margin:0;font-family:${FONT};font-size:40px;white-space:nowrap;font-weight:700;line-height:1;letter-spacing:-0.03em;color:${YEL};">${esc(n ?? "")}</p><p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:1.4;color:#e8e2cf;">${esc(l ?? "")}</p></td>`,
     ).join("");
     const footBtn = (label: string, url: string) =>
-      `<td class="stack" width="50%" style="padding:5px;"><a href="${href(url)}" style="display:block;background:#242424;border-radius:10px;padding:15px 10px;text-align:center;font-family:${FONT};font-size:14px;font-weight:600;color:${WHITE};text-decoration:none;">${esc(label)}</a></td>`;
+      `<td width="50%" style="padding:5px;"><a href="${href(url)}" style="display:block;background:#242424;border-radius:10px;padding:15px 8px;text-align:center;font-family:${FONT};font-size:14px;font-weight:600;color:${WHITE};text-decoration:none;">${esc(label)}</a></td>`;
     return [
       `<tr><td align="center" bgcolor="${INK}" style="background:${INK};padding:26px 32px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;"><tr><td valign="middle"><img src="${LOGO}" width="30" height="30" alt="" style="display:block;border-radius:8px;"></td><td valign="middle" style="padding-left:10px;font-family:${FONT};font-size:19px;font-weight:600;color:${WHITE};">Ooble</td></tr></table></td></tr>`,
       `<tr><td class="px" align="center" bgcolor="${INK}" style="background:${INK};padding:30px 32px 0;text-align:center;">
@@ -659,10 +663,10 @@ ${link(btnLabel || v.cta, v.ctaUrl, th.abg, th.afg, th.fg)}
       </td></tr>`,
       `<tr><td bgcolor="${INK}" style="background:${INK};padding:0 32px;"><img class="fluid" src="${img.url}" width="536" alt="${esc(img.alt)}" style="display:block;width:536px;max-width:100%;height:auto;border:0;border-radius:26px 26px 0 0;"></td></tr>`,
       `<tr><td bgcolor="${INK}" style="background:${INK};padding:0;line-height:0;font-size:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${SOFT}" style="background:${SOFT};height:48px;border-radius:300px 300px 0 0 / 48px 48px 0 0;line-height:48px;font-size:1px;">&nbsp;</td></tr></table></td></tr>`,
-      `<tr><td class="px" bgcolor="${SOFT}" style="background:${SOFT};padding:6px 32px 8px;text-align:center;">${h2(rich(v.sectionTitle, ctx), INK, 34)}${gap(26)}</td></tr>`,
+      `<tr><td bgcolor="${SOFT}" class="px lc-h2" style="background:${SOFT};padding:6px 32px 8px;text-align:center;">${h2(rich(v.sectionTitle, ctx), INK, 34)}${gap(26)}</td></tr>`,
       `<tr><td class="px" bgcolor="${SOFT}" style="background:${SOFT};padding:0 32px 18px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${cards}</table></td></tr>`,
       `<tr><td bgcolor="${INK}" style="background:${INK};padding:34px 26px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${stats}</tr></table></td></tr>`,
-      `<tr><td class="px" bgcolor="${SOFT}" style="background:${SOFT};padding:36px 32px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" bgcolor="${YEL}" style="background:${YEL};border:3px solid ${INK};border-bottom-width:8px;border-radius:30px;padding:40px 28px 0;text-align:center;">
+      `<tr><td class="px" bgcolor="${SOFT}" style="background:${SOFT};padding:36px 32px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" bgcolor="${YEL}" style="background:${YEL};border:3px solid ${INK};border-bottom-width:8px;border-radius:30px;padding:40px 28px 0;text-align:center;" class="lc-h2 lc-fin">
         ${h2(rich(v.closingTitle, ctx), INK, 34)}
         ${para(rich(v.closing, ctx), INK, 16, "14px auto 24px")}
         ${pill(v.cta2 || v.cta, v.ctaUrl, INK, WHITE, YEL, INK)}${gap(26)}
