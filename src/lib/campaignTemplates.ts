@@ -504,6 +504,11 @@ a{text-decoration:none;}
   .hide-m{display:none!important;}
   img.fluid{width:100%!important;height:auto!important;}
   img.iso{width:170px!important;max-width:60%!important;height:auto!important;margin:0 auto!important;}
+  .lc-c{width:104px!important;}
+  img.lc-img{width:100px!important;height:auto!important;}
+  .lc-t{font-size:19px!important;}
+  .lc-p{font-size:14px!important;}
+  .lc-n{font-size:27px!important;}
   img.iso-s{width:110px!important;max-width:100%!important;height:auto!important;margin:0 auto!important;}
   .sg-art{padding:22px 12px!important;}
   .sg-t{font-size:17px!important;}
@@ -631,16 +636,16 @@ const lancement: CampaignTemplate = {
       const im = image(pic || "iso:exchange");
       return `<tr><td style="padding:0 0 18px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${th.bg}" style="background:${th.bg};border:3px solid ${INK};border-bottom-width:8px;border-radius:26px;padding:24px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-<td class="stack" valign="top" style="padding-right:12px;">
-<p style="margin:0;font-family:${FONT};font-size:25px;font-weight:700;line-height:1.3;letter-spacing:-0.01em;">${mark(esc(label ?? ""), th.mbg, th.mfg)}</p>
-<p style="margin:12px 0 18px;font-family:${FONT};font-size:15px;line-height:1.55;color:${th.fg};">${rich(text, ctx)}</p>
+<td valign="top" style="padding-right:12px;">
+<p class="lc-t" style="margin:0;font-family:${FONT};font-size:25px;font-weight:700;line-height:1.3;letter-spacing:-0.01em;">${mark(esc(label ?? ""), th.mbg, th.mfg)}</p>
+<p class="lc-p" style="margin:12px 0 18px;font-family:${FONT};font-size:15px;line-height:1.55;color:${th.fg};">${rich(text, ctx)}</p>
 ${link(btnLabel || v.cta, v.ctaUrl, th.abg, th.afg, th.fg)}
 </td>
-<td class="stack" width="170" valign="middle" align="center"><img class="iso-s" src="${im.url}" width="150" alt="${esc(im.alt)}" style="display:block;width:150px;max-width:100%;height:auto;border:0;margin:0 auto;"></td>
+<td class="lc-c" width="170" valign="middle" align="center"><img class="lc-img" src="${im.url}" width="150" alt="${esc(im.alt)}" style="display:block;width:150px;max-width:100%;height:auto;border:0;margin:0 auto;"></td>
 </tr></table></td></tr></table></td></tr>`;
     }).join("");
     const stats = lines(v.stats).slice(0, 3).map(([n, l]) =>
-      `<td class="stack" width="33%" align="center" valign="top" style="padding:10px 6px;"><p style="margin:0;font-family:${FONT};font-size:40px;font-weight:700;line-height:1;letter-spacing:-0.03em;color:${YEL};">${esc(n ?? "")}</p><p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:1.4;color:#e8e2cf;">${esc(l ?? "")}</p></td>`,
+      `<td width="33%" align="center" valign="top" style="padding:10px 4px;"><p class="lc-n" style="margin:0;font-family:${FONT};font-size:40px;white-space:nowrap;font-weight:700;line-height:1;letter-spacing:-0.03em;color:${YEL};">${esc(n ?? "")}</p><p style="margin:8px 0 0;font-family:${FONT};font-size:14px;line-height:1.4;color:#e8e2cf;">${esc(l ?? "")}</p></td>`,
     ).join("");
     const footBtn = (label: string, url: string) =>
       `<td class="stack" width="50%" style="padding:5px;"><a href="${href(url)}" style="display:block;background:#242424;border-radius:10px;padding:15px 10px;text-align:center;font-family:${FONT};font-size:14px;font-weight:600;color:${WHITE};text-decoration:none;">${esc(label)}</a></td>`;
