@@ -13,7 +13,7 @@ import { useNoZoom } from "@/lib/noZoom";
 import { trackPushOpen } from "@/lib/appMessages";
 import { FLAT_CSS } from "./flat";
 import { pageColor, paintPage } from "@/lib/installed";
-import { onThemeChange } from "@/lib/theme";
+import { applyResolved, applyTheme, getAppTheme, getTheme, onSystemThemeChange, onThemeChange } from "@/lib/theme";
 import { PeekMascot, PLAY_CSS } from "@/components/launch/PlayLogin";
 
 /**
@@ -25,7 +25,10 @@ function useAppScope(color: string) {
   useEffect(() => {
     const html = document.documentElement;
     html.classList.add("app-scope");
-    return () => html.classList.remove("app-scope");
+    // L'app suit le choix de Mon compte › Apparence ; sans choix, le téléphone (automatique).
+    if (html.classList.contains("dark") !== (getAppTheme() === "dark")) applyResolved(getAppTheme());
+    const off = onSystemThemeChange(() => applyResolved(getAppTheme()));
+    return () => { off(); html.classList.remove("app-scope"); applyTheme(getTheme()); };
   }, []);
   useEffect(() => paintPage(color), [color]);
 }
@@ -56,7 +59,7 @@ interface AppShellProps {
  */
 const AppShell = ({ children, header, wide, wider, center, bare, lead, className }: AppShellProps) => {
   const { pathname } = useLocation();
-  const [color, setColor] = useState(pageColor);
+  const [color, setColor] = useState(() => { applyTheme(getAppTheme()); return pageColor(); });
   useEffect(() => onThemeChange(() => setColor(pageColor())), []);
   useAppScope(color);
   // Pas de zoom dans l'app, comme dans le back-office (ordinateur et téléphone).

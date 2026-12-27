@@ -9,7 +9,10 @@
       // Avant l'affichage : thème sombre, et version anglaise si c'est la langue choisie.
       try {
         var h = document.documentElement, p = location.pathname;
-        var dark = localStorage.getItem("ooble.theme") === "dark";
+        var st = localStorage.getItem("ooble.theme"), sys = matchMedia("(prefers-color-scheme: dark)").matches;
+        var dark = st === "dark" || (st === "auto" && sys);
+        // L'app client : automatique (comme le téléphone) tant que rien n'est choisi.
+        if (/^\/app(\/|$)/.test(location.pathname) && !st) dark = sys;
         if (dark) h.classList.add("dark");
         // iPhone / iPad (iOS 26) : la barre d'état prend la couleur du tout premier affichage et ne la
         // change plus. On fixe donc tout de suite le thème d'Ooble (et non celui du téléphone) et la

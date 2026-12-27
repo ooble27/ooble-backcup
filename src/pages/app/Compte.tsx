@@ -13,7 +13,7 @@ import { useLang, useT } from "@/lib/i18n";
 import type { TKey } from "@/lib/translations";
 import { bpsText, myReferral, referralLink, type MyReferral } from "@/lib/growth";
 import { PeekMascot } from "@/components/launch/PlayLogin";
-import { getTheme, setTheme, type Theme } from "@/lib/theme";
+import { getThemePref, setThemePref, type ThemePref } from "@/lib/theme";
 
 /*
  * Mon compte (nouveau design, variante C) : la mascotte dépasse d'une carte de profil où l'identité à vérifier
@@ -143,8 +143,8 @@ const Compte = () => {
   const otc = useOtcVisible();
   const { verificationEnabled } = useAppSettings();
   const [lang, setLang] = useLang();
-  const [theme, setThemeState] = useState<Theme>(getTheme);
-  const pickTheme = (v: Theme) => { setTheme(v); setThemeState(v); };
+  const [theme, setThemeState] = useState<ThemePref>(() => getThemePref() ?? "auto");
+  const pickTheme = (v: ThemePref) => { setThemePref(v); setThemeState(v); };
   // Données déjà chargées (préchargement de l'app) : affichées tout de suite, puis relues en arrière-plan.
   const [profile, setProfile] = useState<MyProfile | null>(() => peekMyProfile(user?.id) ?? null);
   const [kyc, setKyc] = useState<KycDbStatus | null>(() => {
@@ -264,7 +264,7 @@ const Compte = () => {
       </div>
       <div className="ap-card acc-lang">
         <span className="flex items-center gap-2 text-[14px] font-medium text-[var(--ink)]"><Moon className="h-[18px] w-[18px]" strokeWidth={1.9} />{lang === "en" ? "Appearance" : "Apparence"}</span>
-        <Opts label={lang === "en" ? "Appearance" : "Apparence"} value={theme} options={[{ v: "light", label: lang === "en" ? "Light" : "Clair" }, { v: "dark", label: lang === "en" ? "Dark" : "Sombre" }]} onChange={pickTheme} />
+        <Opts label={lang === "en" ? "Appearance" : "Apparence"} value={theme} options={[{ v: "light", label: lang === "en" ? "Light" : "Clair" }, { v: "dark", label: lang === "en" ? "Dark" : "Sombre" }, { v: "auto", label: "Auto" }]} onChange={pickTheme} />
       </div>
       <button type="button" className="acc-out" onClick={logout}>
         <span className="flex items-center gap-2.5"><LogOut className="h-[18px] w-[18px]" strokeWidth={2} />{t("acct.logout")}</span>
