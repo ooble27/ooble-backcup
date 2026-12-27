@@ -20,10 +20,10 @@ type Look = { bg: string; ink: string; soft: string };
 function look(): Look {
   let authed = true;
   try { authed = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch { /* stockage indisponible */ }
-  if (!authed || /\/connexion$/.test(window.location.pathname)) return { bg: "#fdd94e", ink: "#111", soft: "rgba(17,17,17,.65)" };
+  if (!authed || /\/connexion$/.test(window.location.pathname)) return { bg: "#fdd94e", ink: "#2a2a29", soft: "rgba(42,42,41,.65)" };
   return document.documentElement.classList.contains("dark")
     ? { bg: "#2a2a29", ink: "#fff", soft: "rgba(255,255,255,.6)" }
-    : { bg: "#f5f5f3", ink: "#111", soft: "rgba(17,17,17,.6)" };
+    : { bg: "#f5f5f3", ink: "#2a2a29", soft: "rgba(42,42,41,.6)" };
 }
 
 function shouldShow() {
@@ -71,26 +71,26 @@ function Mascot() {
   return (
     <svg width="200" height="200" viewBox="0 0 200 200" aria-hidden>
       <defs>
-        <pattern id="ls-dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.15" fill="#111" /></pattern>
+        <pattern id="ls-dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.15" fill="#2a2a29" /></pattern>
         <clipPath id="ls-clip"><path d={BODY} /></clipPath>
       </defs>
       <path d={BODY} fill="#fff" />
       <g clipPath="url(#ls-clip)"><path d="M150 40C190 90 170 170 90 185L190 200 200 40Z" fill="url(#ls-dots)" /></g>
-      <path d={BODY} fill="none" stroke="#111" strokeWidth="4" strokeLinejoin="round" />
-      <path d="M44 52c4-8 10-14 18-18" fill="none" stroke="#111" strokeWidth="3" strokeLinecap="round" />
+      <path d={BODY} fill="none" stroke="#2a2a29" strokeWidth="4" strokeLinejoin="round" />
+      <path d="M44 52c4-8 10-14 18-18" fill="none" stroke="#2a2a29" strokeWidth="3" strokeLinecap="round" />
       {/* Yeux : le droit fait un clin d'œil */}
       <g>
-        <ellipse cx="76" cy="92" rx="10" ry="12" fill="#fff" stroke="#111" strokeWidth="3" />
-        <circle cx="77" cy="94" r="5.5" fill="#111" /><circle cx="79" cy="91.5" r="1.7" fill="#fff" />
+        <ellipse cx="76" cy="92" rx="10" ry="12" fill="#fff" stroke="#2a2a29" strokeWidth="3" />
+        <circle cx="77" cy="94" r="5.5" fill="#2a2a29" /><circle cx="79" cy="91.5" r="1.7" fill="#fff" />
       </g>
       <g className="ls-wink">
-        <ellipse cx="120" cy="92" rx="10" ry="12" fill="#fff" stroke="#111" strokeWidth="3" />
-        <circle cx="121" cy="94" r="5.5" fill="#111" /><circle cx="123" cy="91.5" r="1.7" fill="#fff" />
+        <ellipse cx="120" cy="92" rx="10" ry="12" fill="#fff" stroke="#2a2a29" strokeWidth="3" />
+        <circle cx="121" cy="94" r="5.5" fill="#2a2a29" /><circle cx="123" cy="91.5" r="1.7" fill="#fff" />
       </g>
       <circle cx="60" cy="116" r="5" fill="#ff6a3d" opacity=".55" /><circle cx="138" cy="116" r="5" fill="#ff6a3d" opacity=".55" />
       {/* Bouche : un petit « o » pendant la chute, un sourire à l'arrivée */}
-      <ellipse className="ls-o" cx="98" cy="122" rx="5" ry="6" fill="none" stroke="#111" strokeWidth="3" />
-      <path className="ls-smile" d="M84 118q14 13 28 0" fill="none" stroke="#111" strokeWidth="3.2" strokeLinecap="round" />
+      <ellipse className="ls-o" cx="98" cy="122" rx="5" ry="6" fill="none" stroke="#2a2a29" strokeWidth="3" />
+      <path className="ls-smile" d="M84 118q14 13 28 0" fill="none" stroke="#2a2a29" strokeWidth="3.2" strokeLinecap="round" />
     </svg>
   );
 }
