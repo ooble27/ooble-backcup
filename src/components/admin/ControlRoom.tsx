@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { isSoundOn, onSoundChange, setSoundOn } from "@/lib/adminSound";
 import { createPortal } from "react-dom";
 import { Maximize2, Minimize2, Volume2, VolumeX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,7 +29,6 @@ const createdAt = (o: AdminOrder, now: number) => now - o.createdMinsAgo * 60_00
 const SIDE: Record<string, string> = { buy: "Achat", sell: "Vente", transfer: "Envoi" };
 const nfRate = new Intl.NumberFormat("fr-CA", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 const nfInt = new Intl.NumberFormat("fr-CA");
-const SOUND_KEY = "ooble.admin.control.sound";
 // Les commandes notent le réseau par son logo (trx, matic…) ; la trésorerie par son code (trc20, polygon…).
 const NAME_BY_SLUG: Record<string, string> = Object.fromEntries(Object.entries(NET_LOGO).map(([k, slug]) => [slug, NET_NAME[k] ?? k]));
 /** Délai visé pour traiter une commande : l'anneau autour du réseau se remplit jusque-là. */
@@ -374,21 +374,6 @@ function Ring({ size, ratio, stroke = 4, dim, children }: { size: number; ratio:
 }
 
 /** Petit carillon (deux notes douces), seulement si le son est activé. */
-function chime() {
-  try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
-    [[880, 0], [1320, 0.12]].forEach(([f, t]) => {
-      const o = ctx.createOscillator(), gn = ctx.createGain();
-      o.type = "sine"; o.frequency.value = f;
-      gn.gain.setValueAtTime(0.0001, ctx.currentTime + t);
-      gn.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + t + 0.02);
-      gn.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.5);
-      o.connect(gn).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.55);
-    });
-    window.setTimeout(() => void ctx.close(), 1200);
-  } catch { /* son indisponible */ }
-}
 
 type Stage = "wait" | "take" | "work" | "done";
 const STAGES: { id: Stage; label: string; empty: string }[] = [
@@ -399,6 +384,10 @@ const STAGES: { id: Stage; label: string; empty: string }[] = [
 ];
 const stageOf = (o: AdminOrder): Stage | null =>
   o.status === "attente" ? "wait" : o.status === "recu" ? (o.assignedId || o.autoSending ? "work" : "take") : o.status === "cours" ? "work" : o.status === "termine" ? "done" : null;
+
+/** USDC seulement, et seulement les réseaux ouverts (BNB Chain, Polygon, Solana, Avalanche). */
+const OPEN_NETS = new Set(["bep20", "polygon", "spl", "avalanche"]);
+const openStock = (rows: StockRow[] | null | undefined) => rows?.filter((x) => x.asset === "usdc" && OPEN_NETS.has(x.network));
 
 export default function ControlRoom({ orders, canStock }: { orders: AdminOrder[]; canStock: boolean }) {
   const rate = useUsdtRate({ live: true });
@@ -421,11 +410,11 @@ export default function ControlRoom({ orders, canStock }: { orders: AdminOrder[]
   }, []);
 
   // Stock par réseau, relu chaque minute.
-  const [stock, setStock] = useState<StockRow[] | null>(() => (canStock ? peekTreasury()?.filter((x) => x.asset === (getAppSettingsNow().assets.usdc ? "usdc" : "usdt")) ?? null : null));
+  const [stock, setStock] = useState<StockRow[] | null>(() => (canStock ? openStock(peekTreasury()) ?? null : null));
   useEffect(() => {
     if (!canStock) return;
-    // Le stock de l'actif principal (USDC s'il est ouvert, sinon USDT).
-    const load = () => { loadTreasury().then((r) => setStock(r.filter((x) => x.asset === (getAppSettingsNow().assets.usdc ? "usdc" : "usdt")))).catch(() => undefined); };
+    // Le stock en USDC, sur les réseaux ouverts seulement.
+    const load = () => { loadTreasury().then((r) => setStock(openStock(r)!)).catch(() => undefined); };
     load();
     const t = window.setInterval(load, 60_000);
     return () => window.clearInterval(t);
@@ -438,8 +427,10 @@ export default function ControlRoom({ orders, canStock }: { orders: AdminOrder[]
   useEffect(() => { loadFeed(); }, [orders, loadFeed]);
 
   // Son et plein écran.
-  const [sound, setSound] = useState(() => { try { return localStorage.getItem(SOUND_KEY) === "on"; } catch { return false; } });
-  const toggleSound = () => setSound((v) => { try { localStorage.setItem(SOUND_KEY, v ? "off" : "on"); } catch { /* stockage indisponible */ } if (!v) chime(); return !v; });
+  // Le son est joué par le back-office (toutes les pages) ; ici, seulement le bouton.
+  const [sound, setSound] = useState(isSoundOn);
+  useEffect(() => onSoundChange(setSound), []);
+  const toggleSound = () => setSoundOn(!sound);
   const [tv, setTv] = useState(() => new URLSearchParams(window.location.search).get("tv") === "1");
   const enterTv = () => {
     setTv(true);
@@ -505,15 +496,15 @@ export default function ControlRoom({ orders, canStock }: { orders: AdminOrder[]
   }, [orders, today]);
   const inProgress = columns.wait.length + columns.take.length + columns.work.length;
 
-  // Nouvelles commandes : une entrée remarquée (et le carillon si activé).
+  // Nouvelles commandes : une entrée remarquée.
   const seen = useRef<Set<string> | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   useEffect(() => {
     if (!seen.current) { seen.current = new Set(orders.map((o) => o.id)); return; }
     const added = orders.filter((o) => !seen.current!.has(o.id)).map((o) => o.id);
     added.forEach((id) => seen.current!.add(id));
-    if (added.length) { setFresh((s) => new Set([...s, ...added])); if (sound) chime(); }
-  }, [orders, sound]);
+    if (added.length) setFresh((s) => new Set([...s, ...added]));
+  }, [orders]);
 
   // Une commande qui change d'étape glisse jusqu'à sa nouvelle place (positions relatives au pipeline).
   const pipeRef = useRef<HTMLDivElement>(null);

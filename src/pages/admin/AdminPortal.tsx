@@ -4,7 +4,7 @@ import { refreshPush } from "@/lib/pushNotifications";
 import { prefetchTeamSpace } from "@/lib/teamSpace";
 import { setPendingDraft } from "@/lib/mailDraft";
 import { Link } from "react-router-dom";
-import { Search, ChevronRight, ChevronLeft, type LucideIcon } from "lucide-react";
+import { Search, ChevronRight, ChevronLeft, Volume2, VolumeX, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { homeFor, roleLabel, sortRoles, tabsFor, type TabId } from "@/lib/roles";
 import { useNoZoom } from "@/lib/noZoom";
@@ -41,6 +41,7 @@ import { LAYOUT_CSS, PageHeader, Section } from "@/components/admin/layout";
 import { VIZ_CSS } from "@/components/admin/viz";
 import { HERO_CSS } from "@/components/admin/heroes";
 import { getTheme, onThemeChange, setTheme, type Theme } from "@/lib/theme";
+import { isSoundOn, onSoundChange, playNewOrderSound, setSoundOn, unlockSoundOnFirstTouch } from "@/lib/adminSound";
 import { NI } from "@/components/admin/navIcons";
 import { useTeamLive } from "@/components/admin/TeamViews";
 import { TeamNotesView } from "@/components/admin/TeamNotes";
@@ -121,7 +122,10 @@ function useOtcTodo(on: boolean) {
     const get = () => (supabase.from as any)("otc_requests").select("id", { count: "exact", head: true }).in("status", ["submitted", "client_paid", "received"])
       .then(({ count }: { count: number | null }) => setN(count ?? 0));
     get();
-    const ch = supabase.channel("otc-todo").on("postgres_changes", { event: "*", schema: "public", table: "otc_requests" }, get).subscribe();
+    const ch = supabase.channel("otc-todo").on("postgres_changes", { event: "*", schema: "public", table: "otc_requests" }, (p: { eventType?: string }) => {
+      get();
+      if (p.eventType === "INSERT") playNewOrderSound(); // nouvelle demande au Desk OTC
+    }).subscribe();
     const t = window.setInterval(get, 120_000);
     return () => { void supabase.removeChannel(ch); window.clearInterval(t); };
   }, [on]);
@@ -218,6 +222,19 @@ function SideThemeButton() {
     <button type="button" className="sh-icon" onClick={() => { const next: Theme = dark ? "light" : "dark"; setTheme(next); setThemeState(next); }} aria-label={label} title={label}
       style={{ width: 34, height: 38, flexShrink: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", color: C.t2, padding: 0 }}>
       <Icon style={{ width: 19, height: 19 }} />
+    </button>
+  );
+}
+
+/** Son des nouvelles commandes : haut-parleur dans la barre, à côté du thème. */
+function SideSoundButton() {
+  const [on, setOn] = useState(isSoundOn);
+  useEffect(() => onSoundChange(setOn), []);
+  const label = on ? "Couper le son des nouvelles commandes" : "Activer le son des nouvelles commandes";
+  return (
+    <button type="button" className="sh-icon" onClick={() => setSoundOn(!on)} aria-label={label} title={label} aria-pressed={on}
+      style={{ width: 34, height: 38, flexShrink: 0, border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", color: on ? C.t2 : C.t3, padding: 0 }}>
+      {on ? <Volume2 style={{ width: 19, height: 19 }} /> : <VolumeX style={{ width: 19, height: 19 }} />}
     </button>
   );
 }
@@ -356,6 +373,18 @@ const AdminPortal = () => {
   useTeamLive(refreshTeam, ["team_notes", "team_note_replies", "team_tasks"]);
   // Profils de l'équipe (avatar, couleur, statut) : l'annuaire se met à jour quand l'un change.
   useTeamLive(() => { if (roles.length) void loadMembers().catch(() => undefined); }, ["team_profiles"]);
+
+  // Nouvelle commande (toutes les pages) : le son « Victoire ». Les commandes déjà là au
+  // chargement ne sonnent pas ; une commande vieille de plus de 15 minutes non plus.
+  const seenOrders = useRef<Set<string> | null>(null);
+  useEffect(() => unlockSoundOnFirstTouch(), []);
+  useEffect(() => {
+    if (loading) return;
+    if (!seenOrders.current) { seenOrders.current = new Set(orders.map((o) => o.id)); return; }
+    const added = orders.filter((o) => !seenOrders.current!.has(o.id));
+    added.forEach((o) => seenOrders.current!.add(o.id));
+    if (added.some((o) => o.createdMinsAgo <= 15)) playNewOrderSound();
+  }, [orders, loading]);
 
   const refresh = () => fetchCached("orders", fetchAdminOrders).then((rows) => {
     setOrders(rows);
@@ -517,6 +546,7 @@ const AdminPortal = () => {
             ))}
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: "8px 0 calc(14px + env(safe-area-inset-bottom, 0px))", flexShrink: 0 }}>
+            <SideSoundButton />
             <SideThemeButton />
             {namesToggle}
             <SideIdentity compact role={roleText} hint={user?.email ?? ""} />
@@ -568,7 +598,8 @@ const AdminPortal = () => {
               </button>
             );
           })}
-          <SideThemeButton />
+          <SideSoundButton />
+            <SideThemeButton />
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 0 calc(12px + env(safe-area-inset-bottom, 0px))", flexShrink: 0 }}>
           <div style={{ flex: 1, minWidth: 0 }}><SideIdentity compact={false} role={roleText} hint={`${user?.email ?? ""}\nVersion du ${versionLabel()}`} /></div>
