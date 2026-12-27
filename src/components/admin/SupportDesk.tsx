@@ -182,6 +182,12 @@ export const F_CSS = `
 
 .dark .of { --ink: #f2efe9; --paper: #252321; --ground: #1a1918; --mute: #a7a198; --soft2: #8a857d; --on: #14110f; --dim: rgba(20,17,15,.18); color-scheme: dark; }
 .dark .of-b.me { color: var(--on); }
+/* Surfaces de couleur (modèles, chiffres) : encre foncée fixe, quel que soit le thème. */
+.of .tinted, .of .tinted *, .of .of-av { color: #141413 !important; }
+.of .tinted .t-soft { color: #3f3f3b !important; }
+.of .tinted .of-btn.dk { background: #141413; border-color: #141413; color: #fff !important; }
+.of .tinted .of-btn.dk * { color: #fff !important; }
+.dark .of .tinted { border-color: transparent; }
 `;
 
 /* ─────────── Le poste ─────────── */

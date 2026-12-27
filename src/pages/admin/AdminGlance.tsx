@@ -148,11 +148,16 @@ const AdminGlance = () => {
     const prevMf = mf?.getAttribute("href") ?? "/manifest.json", prevAppTitle = appTitle?.getAttribute("content") ?? "Ooble";
     mf?.setAttribute("href", "/manifest-coup-d-oeil.json");
     appTitle?.setAttribute("content", "Coup d'œil");
-    const sync = () => { const bg = html.classList.contains("dark") ? ADMIN_BG.dark : ADMIN_BG.light; html.style.backgroundColor = bg; body.style.backgroundColor = bg; };
+    // Coup d'œil est toujours en mode sombre, quel que soit le thème de l'appareil ou du back-office.
+    const hadDark = html.classList.contains("dark");
+    const sync = () => {
+      if (!html.classList.contains("dark")) { html.classList.add("dark"); html.classList.remove("light"); }
+      html.style.backgroundColor = ADMIN_BG.dark; body.style.backgroundColor = ADMIN_BG.dark; html.style.colorScheme = "dark";
+    };
     sync();
     const obs = new MutationObserver(sync);
     obs.observe(html, { attributes: true, attributeFilter: ["class"] });
-    return () => { obs.disconnect(); document.head.removeChild(style); document.title = prevTitle; mf?.setAttribute("href", prevMf); appTitle?.setAttribute("content", prevAppTitle); html.style.backgroundColor = ""; body.style.backgroundColor = ""; };
+    return () => { obs.disconnect(); document.head.removeChild(style); document.title = prevTitle; mf?.setAttribute("href", prevMf); appTitle?.setAttribute("content", prevAppTitle); html.style.backgroundColor = ""; body.style.backgroundColor = ""; html.style.colorScheme = ""; if (!hadDark) html.classList.remove("dark"); };
   }, []);
 
   const refresh = useCallback(async () => {

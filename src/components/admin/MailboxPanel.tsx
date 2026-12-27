@@ -1340,11 +1340,11 @@ function SnippetsView({ onLoad }: { onLoad: (s: Snippet) => void }) {
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(260px, 100%), 1fr))", gap: 12 }}>
             {list.map((s, i) => (
-              <button key={s.id} type="button" onClick={() => onLoad(s)} className="of-card"
+              <button key={s.id} type="button" onClick={() => onLoad(s)} className="of-card tinted"
                 style={{ flexDirection: "column", alignItems: "stretch", gap: 10, padding: 16, borderRadius: 24, background: TINTS[i % TINTS.length], textAlign: "left" }}>
                 <span style={{ fontSize: 15.5, fontWeight: 600, lineHeight: 1.25 }}>{s.name}</span>
                 <span style={{ fontSize: 12.5, lineHeight: 1.5, flex: 1 }}>{s.description}</span>
-                <span style={{ fontSize: 11.5, color: "#3f3f3b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Objet : {s.subject}</span>
+                <span className="t-soft" style={{ fontSize: 11.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Objet : {s.subject}</span>
                 <span className="of-btn dk" style={{ alignSelf: "flex-start", height: 34, fontSize: 12.5 }}>Utiliser <ChevronRight style={{ width: 14, height: 14 }} /></span>
               </button>
             ))}

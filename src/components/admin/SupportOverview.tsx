@@ -151,9 +151,9 @@ export function SupportOverview({ threads, loading, onOpen, onCompose }: {
         </div>
 
         <div className="ov-kpis">
-          <div className="ov-kpi" style={{ background: "var(--ink, #111)", color: "var(--on, #fff)" }}><span>Première réponse</span><b>{msgs ? duration(stats.firstReply) : "…"}</b><small style={{ color: "#bbb" }}>médiane, 30 jours</small></div>
-          <div className="ov-kpi" style={{ background: "#dccaff" }}><span>Conversations ouvertes</span><b>{stats.opened}</b><small>30 jours, app et site</small></div>
-          <div className="ov-kpi" style={{ background: "#bfe8c8" }}><span>Réglées</span><b>{stats.resolved}</b><small>{stats.opened ? `${Math.round((stats.resolved / stats.opened) * 100)} % des conversations ouvertes` : "30 jours"}</small></div>
+          <div className="ov-kpi"><span>Première réponse</span><b>{msgs ? duration(stats.firstReply) : "…"}</b><small>médiane, 30 jours</small></div>
+          <div className="ov-kpi tinted" style={{ background: "#dccaff" }}><span>Conversations ouvertes</span><b>{stats.opened}</b><small>30 jours, app et site</small></div>
+          <div className="ov-kpi tinted" style={{ background: "#bfe8c8" }}><span>Réglées</span><b>{stats.resolved}</b><small>{stats.opened ? `${Math.round((stats.resolved / stats.opened) * 100)} % des conversations ouvertes` : "30 jours"}</small></div>
           <div className="ov-kpi"><span>Réponses envoyées</span><b>{msgs ? stats.replies : "…"}</b><small>30 jours</small></div>
         </div>
 
