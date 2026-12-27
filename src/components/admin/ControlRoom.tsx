@@ -102,8 +102,9 @@ const CR_CSS = `
 .cr-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 18px; border-top: 1px solid var(--a-bds) }
 .cr-trio > div { padding: 16px 0 0; min-width: 0 } .cr-trio > div + div { padding-left: 16px; border-left: 1px solid var(--a-bds) }
 .cr-trio p { margin: 0 }
-.cr-trio .v { margin-top: 8px; font-size: 30px; letter-spacing: -0.04em; white-space: nowrap }
-.cr-trio .h { margin-top: 6px; font-size: 12px; color: var(--a-t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cr-trio .cr-eyebrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.08em }
+.cr-trio .v { margin-top: 8px; font-size: clamp(22px, 1.9vw, 30px); letter-spacing: -0.04em; white-space: nowrap }
+.cr-trio .h { margin-top: 6px; font-size: 12px; line-height: 1.35; color: var(--a-t3); overflow-wrap: anywhere }
 
 /* Pipeline : chaque commande avance de colonne en colonne. */
 .cr-pipe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px }
@@ -626,8 +627,8 @@ export default function ControlRoom({ orders, canStock }: { orders: AdminOrder[]
           <p className="cr-big"><Roll text={nfInt.format(Math.round(stats.volume))} /><small>$</small></p>
           <Hours byHour={stats.byHour} current={curHour} />
           <div className="cr-trio">
-            <div><p className="cr-eyebrow">Commandes</p><p className="v"><Roll text={String(stats.count)} /></p><p className="h">{stats.buys} achats · {stats.count - stats.buys} ventes</p></div>
-            <div><p className="cr-eyebrow">Délai moyen</p><p className="v">{stats.avg != null ? dur(stats.avg) : "–"}</p><p className="h">{stats.avgY != null ? `hier ${dur(stats.avgY)}` : "jusqu'à l'envoi"}</p></div>
+            <div><p className="cr-eyebrow">Commandes</p><p className="v"><Roll text={String(stats.count)} /></p><p className="h">{stats.buys} achat{stats.buys > 1 ? "s" : ""} · {stats.count - stats.buys} vente{stats.count - stats.buys > 1 ? "s" : ""}</p></div>
+            <div><p className="cr-eyebrow" title="Délai moyen">Délai</p><p className="v">{stats.avg != null ? dur(stats.avg) : "–"}</p><p className="h">{stats.avgY != null ? `moyen · hier ${dur(stats.avgY)}` : "moyen, jusqu'à l'envoi"}</p></div>
             <div><p className="cr-eyebrow">En cours</p><p className="v"><Roll text={String(inProgress)} /></p><p className="h">{columns.take.length ? `${columns.take.length} à prendre` : "toutes prises"}</p></div>
           </div>
         </section>
