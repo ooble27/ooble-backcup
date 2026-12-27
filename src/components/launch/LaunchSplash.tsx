@@ -22,7 +22,7 @@ function look(): Look {
   try { authed = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch { /* stockage indisponible */ }
   if (!authed || /\/connexion$/.test(window.location.pathname)) return { bg: "#fdd94e", ink: "#2a2a29", soft: "rgba(42,42,41,.65)" };
   return document.documentElement.classList.contains("dark")
-    ? { bg: "#2a2a29", ink: "#fff", soft: "rgba(255,255,255,.6)" }
+    ? { bg: "#1a1a1a", ink: "#fff", soft: "rgba(255,255,255,.6)" }
     : { bg: "#f5f5f3", ink: "#2a2a29", soft: "rgba(42,42,41,.6)" };
 }
 

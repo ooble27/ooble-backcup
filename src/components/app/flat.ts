@@ -86,17 +86,17 @@ export const FLAT_CSS = `
 /* Couleurs de l'app : encre, papier et gris. En sombre, l'encre devient claire et le papier gris (jamais noir). */
 html.app-scope, .app-surface { color-scheme: light; --ink: #2a2a29; --ink-rgb: 42,42,41; --paper: #fff; --mute: #f3f3f0; --page: #f5f5f3;
   --t2: #444; --t3: #555; --t4: #666; --t5: #6f6f6b; --soft: #a9a9a5; }
-html.app-scope.dark, .dark .app-surface { --ink: #f1f1ee; --ink-rgb: 241,241,238; --paper: #363634; --mute: #40403d; --page: #2a2a29;
-  --t2: #c9c9c4; --t3: #bdbdb8; --t4: #a8a8a3; --t5: #a3a39e; --soft: #6b6b67; }
+html.app-scope.dark, .dark .app-surface { --ink: #f1f1ee; --ink-rgb: 241,241,238; --paper: #212121; --mute: #2b2b2b; --page: #1a1a1a;
+  --t2: #c9c9c4; --t3: #bdbdb8; --t4: #a8a8a3; --t5: #a3a39e; --soft: #4a4a4a; }
 .app-surface { color: var(--ink);
   --background: 0 0% 100%; --foreground: 60 1% 16%; --card: 0 0% 100%; --card-foreground: 60 1% 16%;
   --popover: 0 0% 100%; --popover-foreground: 60 1% 16%; --primary: 60 1% 16%; --primary-foreground: 0 0% 100%;
   --secondary: 46 90% 94%; --secondary-foreground: 60 1% 16%; --muted: 46 60% 95%; --muted-foreground: 0 0% 32%;
   --accent: 16 100% 62%; --accent-foreground: 60 1% 16%; --border: 40 8% 84%; --input: 60 1% 16%; --ring: 60 1% 16%; }
 .dark .app-surface, html.app-scope.dark { color-scheme: dark;
-  --background: 60 1% 16%; --foreground: 60 9% 94%; --card: 60 1% 21%; --card-foreground: 60 9% 94%;
+  --background: 0 0% 10%; --foreground: 60 9% 94%; --card: 0 0% 13%; --card-foreground: 60 9% 94%;
   --popover: 60 1% 21%; --popover-foreground: 60 9% 94%; --primary: 60 9% 94%; --primary-foreground: 60 1% 16%;
-  --secondary: 60 2% 25%; --secondary-foreground: 60 9% 94%; --muted: 60 2% 25%; --muted-foreground: 60 3% 72%;
+  --secondary: 0 0% 17%; --secondary-foreground: 60 9% 94%; --muted: 0 0% 17%; --muted-foreground: 60 3% 72%;
   --accent: 16 100% 62%; --accent-foreground: 0 0% 7%; --border: 60 2% 32%; --input: 60 9% 94%; --ring: 60 9% 94%; }
 .ap-card { position: relative; z-index: 2; background: var(--paper); border: 3px solid var(--ink); border-radius: 28px; padding: 20px 18px 22px; }
 /* Parcours plus courts : moins d'espace entre les blocs, lignes resserrées. */

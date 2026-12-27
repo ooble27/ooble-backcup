@@ -52,7 +52,7 @@ export const PAGE_COLORS = {
 } as const;
 
 /** Fond de l'app en mode sombre : un gris, jamais noir. */
-export const PAGE_DARK = "#2a2a29";
+export const PAGE_DARK = "#1a1a1a";
 
 export function pageColor(): string {
   // Toutes les pages de l'app ont le même fond neutre (le jaune et les couleurs pleines restent à l'entrée).
