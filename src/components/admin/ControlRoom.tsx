@@ -111,15 +111,26 @@ const CR_CSS = `
 .cr-col-h { display: flex; align-items: center; gap: 10px; padding: 0 0 6px; font-size: 13.5px; color: var(--a-t2); white-space: nowrap }
 .cr-col-h b { font-weight: 500; color: var(--a-t1); font-size: 13px; min-width: 26px; height: 24px; padding: 0 8px; border-radius: 99px; background: var(--a-l3); display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums }
 .cr-col-h .bar { flex: 1; height: 1px; background: var(--a-bds) }
-.cr-stack { display: flex; flex-direction: column }
-.cr-card { padding: 16px 0 15px; border-bottom: 1px solid var(--a-bds); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 14px; align-items: center }
+.cr-stack { display: flex; flex-direction: column; gap: 12px; padding-top: 10px }
+/* Une carte par commande, comme au Desk OTC et dans la File d'attente. */
+.cr-card { background: var(--a-l2); border-radius: 20px; padding: 16px; min-width: 0 }
 .cr-card[data-done="true"] { opacity: .72 }
+.dark .cr-card[data-hot="true"] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--a-coral) 45%, transparent) }
 .cr-card p { margin: 0 }
-.cr-card .amt { font-size: 17px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.cr-card .side { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--a-t3) }
-.cr-card .t { font-size: 12.5px; color: var(--a-t2); font-variant-numeric: tabular-nums; white-space: nowrap; align-self: start }
-.cr-card .sub { grid-column: 2 / 4; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--a-t3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden }
-.cr-ghost { padding: 18px 0; border-bottom: 1px solid var(--a-bds); font-size: 13px; color: var(--a-t3) }
+.cr-card .top { display: flex; align-items: center; gap: 10px }
+.cr-card .who { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cr-card .side { font-size: 12px; color: var(--a-t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cr-card .amt { margin-top: 16px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cr-card .amt b { font-size: 24px; font-weight: 600 }
+.cr-card .amt span { font-size: 16px; font-weight: 500; opacity: .5 }
+.cr-card .usd { font-size: 12px; color: var(--a-t3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.cr-card .foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--a-bds); font-size: 12.5px; color: var(--a-t2); white-space: nowrap }
+.cr-card .foot .t { margin-left: auto; color: var(--a-t3); font-variant-numeric: tabular-nums }
+.cr-card[data-hot="true"] .foot .t { color: var(--a-coral) }
+.cr-av { width: 34px; height: 34px; border-radius: 99px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600;
+  background: hsl(var(--h) 55% 92%); color: hsl(var(--h) 45% 30%) }
+.dark .cr-av { background: hsl(var(--h) 30% 24%); color: hsl(var(--h) 45% 80%) }
+.cr-ghost { padding: 22px 16px; border-radius: 20px; border: 1.5px dashed var(--a-bds); font-size: 13px; color: var(--a-t3) }
 .cr-more { margin: 0; font-size: 12.5px; color: var(--a-t3); padding: 12px 0 0 }
 .cr-new { animation: cr-in 1s cubic-bezier(.22,1,.36,1) both }
 @keyframes cr-in { 0% { opacity: 0; transform: translateY(-12px); background: var(--a-hover4) } 55% { opacity: 1; transform: none; background: var(--a-hover4) } 100% { background: transparent } }
@@ -553,22 +564,27 @@ export default function ControlRoom({ orders, canStock }: { orders: AdminOrder[]
     const took = o.updatedAt ? mins(new Date(o.updatedAt).getTime() - createdAt(o, now)) : null;
     const m = o.assignedId ? members.find((x) => x.userId === o.assignedId) : undefined;
     const name = m?.name ?? o.assignedTo ?? "";
+    const [whole, cents] = nfCad.format(o.cad).split(",");
+    const ini = o.clientName.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
+    const hue = [...o.clientName].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
     return (
       <div key={o.id} ref={(el) => { if (el) nodes.current.set(o.id, el); else nodes.current.delete(o.id); }}
-        className={`cr-card${fresh.has(o.id) ? " cr-new" : ""}`} data-done={done}>
-        <Ring size={40} ratio={done ? 1 : age / TARGET_MIN} stroke={2.5} dim={done}>
-          {o.network ? <img src={`/coins/${o.network}.svg`} alt={NAME_BY_SLUG[o.network] ?? o.network} width={24} height={24} style={{ borderRadius: 99 }} /> : null}
-        </Ring>
-        <div style={{ minWidth: 0 }}>
-          <p className="side">{SIDE[o.type] ?? o.type}{o.network ? ` · ${NAME_BY_SLUG[o.network] ?? o.network}` : ""}{o.isTest ? " · essai" : ""}</p>
-          <p className="amt" style={{ marginTop: 3 }}>{nfCad.format(o.cad)} $</p>
+        className={`cr-card${fresh.has(o.id) ? " cr-new" : ""}`} data-done={done} data-hot={stage === "take"}>
+        <div className="top">
+          <span className="cr-av" aria-hidden style={{ ["--h" as string]: hue }}>{ini}</span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p className="who">{o.clientName}</p>
+            <p className="side">{SIDE[o.type] ?? o.type} · {o.ref}{o.isTest ? " · essai" : ""}</p>
+          </div>
+          <Ring size={40} ratio={done ? 1 : age / TARGET_MIN} stroke={2.5} dim={done}>
+            {o.network ? <img src={`/coins/${o.network}.svg`} alt={NAME_BY_SLUG[o.network] ?? o.network} width={24} height={24} style={{ borderRadius: 99 }} /> : null}
+          </Ring>
         </div>
-        <span className="t">{done ? (took != null ? `en ${dur(took)}` : "") : dur(age)}</span>
-        <div className="sub">
-          <span>{o.ref}</span><span aria-hidden>·</span><span>{nfUsdt.format(o.usdt)} {assetSymbol(o.asset)}</span>
-          <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, color: "var(--a-t2)" }}>
-            {o.assignedId ? <><TeamAvatar id={o.assignedId} name={name} size={18} />{firstName(name)}</> : o.autoSending || done ? <><OliAvatar size={18} />{oliName()}</> : "À prendre"}
-          </span>
+        <p className="amt"><b>{whole}</b><span>{cents ? `,${cents}` : ""} $</span></p>
+        <p className="usd">{nfUsdt.format(o.usdt)} {assetSymbol(o.asset)}{o.network ? ` · ${NAME_BY_SLUG[o.network] ?? o.network}` : ""}</p>
+        <div className="foot">
+          {o.assignedId ? <><TeamAvatar id={o.assignedId} name={name} size={18} />{firstName(name)}</> : o.autoSending || done ? <><OliAvatar size={18} />{oliName()}</> : "À prendre"}
+          <span className="t">{done ? (took != null ? `en ${dur(took)}` : "") : dur(age)}</span>
         </div>
       </div>
     );
@@ -598,7 +614,7 @@ export default function ControlRoom({ orders, canStock }: { orders: AdminOrder[]
 
       <div className="cr-grid">
         <section className="cr-p s8" aria-label="Taux en direct">
-          <div className="cr-p-h"><p className="cr-eyebrow">Taux USDT · CAD</p><span>Écart {spread.toFixed(2).replace(".", ",")} % · marché {nfRate.format(rate.base)} $</span></div>
+          <div className="cr-p-h"><p className="cr-eyebrow">Taux USDC · CAD</p><span>Écart {spread.toFixed(2).replace(".", ",")} % · marché {nfRate.format(rate.base)} $</span></div>
           <div className="cr-rates">
             <div className="cr-rate">
               <p className="k"><i style={{ background: "var(--cr-buy)" }} />Le client achète à</p>
@@ -646,7 +662,7 @@ export default function ControlRoom({ orders, canStock }: { orders: AdminOrder[]
 
         {canStock && (
           <section className="cr-p s7" aria-label="Stock par réseau">
-            <div className="cr-p-h"><p className="cr-eyebrow">Stock disponible · USDT</p><span>{stock?.[0]?.takenAt ? `relevé à ${hm(stock[0].takenAt)}` : "lecture…"}</span></div>
+            <div className="cr-p-h"><p className="cr-eyebrow">Stock disponible · USDC</p><span>{stock?.[0]?.takenAt ? `relevé à ${hm(stock[0].takenAt)}` : "lecture…"}</span></div>
             <div className="cr-rings">
               {(stock ?? []).map((s) => {
                 const v = s.available ?? s.usdt ?? 0;

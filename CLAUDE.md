@@ -11,7 +11,7 @@ Toujours répondre en **français**.
 - Après chaque partie terminée, publier les **deux** dépôts. Avant de copier un fichier vers la production,
   vérifier qu'il n'y a pas divergé (`git show <commit>:<fichier> | cmp -s - <copie prod>`) ; sinon appliquer
   seulement le correctif (`git diff … | git apply`). `src/pages/admin/AdminPortal.tsx` diffère en production.
-- Le **Centre de contrôle** (`src/components/admin/ControlRoom.tsx`) reste sur la branche, jamais en production.
+- Le **Centre de contrôle** (`src/components/admin/ControlRoom.tsx`) est en production depuis le 27 décembre 2026.
 - **Jamais de code cassé** : `npx tsc --noEmit -p tsconfig.app.json` puis `npm run build` avant chaque envoi.
 - **Publication automatique** : publier les deux dépôts dès qu'une partie est terminée et vérifiée, sans attendre « Publie ». Pour le design, montrer les captures en même temps.
 - Aucun identifiant de modèle dans les commits, le code ou les descriptions.
