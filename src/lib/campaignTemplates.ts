@@ -542,81 +542,54 @@ const STEPS_HINT = "Une étape par ligne : Titre | description";
 const lancement: CampaignTemplate = {
   id: "lancement",
   name: "Lancement",
-  description: "Au style de l'app : carte jaune, mascotte, trois étapes. Pour annoncer l'ouverture aux clients inscrits : le bouton mène à la vérification d'identité.",
+  description: "Affiche jaune : la porte qui s'ouvre en grand, un titre géant, une phrase, un bouton. Pour annoncer l'ouverture : le bouton mène à la vérification d'identité.",
   category: "Lancement",
-  swatch: ["#fdd94e", "#2a2a29"],
+  swatch: ["#ffe08a", "#2a2a29"],
   fields: [
     F.subject, F.preheader,
-    { key: "headline", label: "Titre", kind: "text" },
-    { key: "highlight", label: "Titre, suite en jaune", kind: "text" },
-    F.intro, F.cta, F.ctaUrl,
+    { key: "headline", label: "Titre géant", kind: "text" },
+    { key: "highlight", label: "Sous-titre", kind: "text" },
     { key: "image", label: "Image", kind: "image" },
-    { key: "stepsTitle", label: "Titre des étapes", kind: "text" },
-    { key: "steps", label: "Étapes", kind: "lines", hint: STEPS_HINT },
-    { key: "closing", label: "Phrase finale", kind: "text" },
-    { key: "cta2", label: "Bouton final", kind: "text" },
+    F.intro, F.cta, F.ctaUrl,
   ],
   copy: {
     fr: {
-      subject: "Ooble est ouvert : vos USDC en dollars canadiens",
-      preheader: "Achetez et vendez des USDC par Interac, en quelques minutes.",
-      headline: "Ooble est ouvert.",
+      subject: "C'est ouvert.",
+      preheader: "Achetez et vendez des USDC par Interac. Il ne vous reste qu'à vérifier votre identité.",
+      headline: "C'est ouvert.",
       highlight: "Vos USDC en dollars canadiens.",
-      intro: "Bonjour {{prenom}}, la plateforme est ouverte : achetez et vendez des USDC par virement Interac, en quelques minutes. Votre compte est prêt. Il ne vous reste qu'à vérifier votre identité, une seule fois.",
+      image: "vis:door",
+      intro: "{{prenom}}, votre compte est prêt. Vérifiez votre identité une seule fois, puis achetez et vendez par Interac.",
       cta: "Vérifier mon identité",
       ctaUrl: "/app/verification",
-      image: "vis:phone",
-      stepsTitle: "Trois étapes, et la vérification une seule fois.",
-      steps: [
-        "Connectez-vous | Avec le courriel et le mot de passe de votre compte Ooble.",
-        "Vérifiez votre identité | Une pièce d'identité et un selfie, environ deux minutes. C'est une exigence de la loi canadienne.",
-        "Achetez ou vendez | Payez par Interac, recevez vos USDC dans votre wallet. Le taux affiché est garanti 15 minutes.",
-      ].join("\n"),
-      closing: "Prêt à commencer ?",
-      cta2: "Vérifier mon identité",
     },
     en: {
-      subject: "Ooble is open: your USDC in Canadian dollars",
-      preheader: "Buy and sell USDC with Interac, in minutes.",
-      headline: "Ooble is open.",
+      subject: "We're open.",
+      preheader: "Buy and sell USDC with Interac. All that's left is to verify your identity.",
+      headline: "We're open.",
       highlight: "Your USDC in Canadian dollars.",
-      intro: "Hi {{prenom}}, the platform is open: buy and sell USDC by Interac e-Transfer, in minutes. Your account is ready. All that's left is to verify your identity, just once.",
+      image: "vis:door",
+      intro: "{{prenom}}, your account is ready. Verify your identity once, then buy and sell with Interac.",
       cta: "Verify my identity",
       ctaUrl: "/app/verification",
-      image: "vis:phone",
-      stepsTitle: "Three steps, and verification only once.",
-      steps: [
-        "Sign in | With the email and password of your Ooble account.",
-        "Verify your identity | A photo ID and a selfie, about two minutes. It's required by Canadian law.",
-        "Buy or sell | Pay by Interac, receive your USDC in your wallet. The rate shown is locked for 15 minutes.",
-      ].join("\n"),
-      closing: "Ready to start?",
-      cta2: "Verify my identity",
     },
   },
-  cardBg: "#f5f5f3",
-  // Le style de l'app : jaune Ooble, cartes blanches à bord encre, la mascotte qui dépasse de la carte.
+  cardBg: "#ffe08a",
+  // Une affiche : titre géant, la porte qui s'ouvre bord à bord, une phrase, un bouton.
   body: (v, ctx) => {
-    const INK = "#2a2a29", YEL = "#fdd94e", PAGE = "#f5f5f3";
-    const card = (inner: string, bg: string, pad = "26px 24px") =>
-      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${bg}" style="background:${bg};border:3px solid ${INK};border-radius:28px;padding:${pad};">${inner}</td></tr></table>`;
-    const pillBtn = (label: string, url: string, bg: string, fg: string) =>
-      `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" bgcolor="${bg}" style="border-radius:999px;background:${bg};border:3px solid ${INK};">
-<a href="${href(url)}" style="display:inline-block;padding:15px 30px;font-family:${FONT};font-size:16px;font-weight:600;line-height:1.2;color:${fg};text-decoration:none;border-radius:999px;">${esc(label)}&nbsp;&nbsp;&rarr;</a></td></tr></table>`;
-    const steps = lines(v.steps).map(([t, d], i) =>
-      `<tr><td style="padding:${i ? "16px" : "0"} 0 0;">${numbered(String(i + 1), esc(t ?? ""), rich(d, ctx), { dotBg: INK, dotFg: "#ffffff", size: 38, textColor: "#555555", titleColor: INK })}</td></tr>`,
-    ).join("");
+    const INK = "#2a2a29", BG = "#ffe08a";
+    const img = image(v.image);
+    const button = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" bgcolor="${INK}" style="border-radius:999px;background:${INK};">
+<a href="${href(v.ctaUrl)}" style="display:inline-block;padding:20px 36px;font-family:${FONT};font-size:18px;font-weight:600;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:999px;">${esc(v.cta)}&nbsp;&nbsp;&rarr;</a></td></tr></table>`;
     return [
-      P("26px 24px 18px", brand(INK, tr("Acheter et vendre des USDC au Canada", "Buy and sell USDC in Canada"), "#666666"), `background:${PAGE};`),
-      P("0 24px", card(`${eyebrow(tr("C'est ouvert", "We're open"), INK)}${gap(12)}${h1(`${rich(v.headline, ctx)}<br><span style="font-weight:400;">${rich(v.highlight, ctx)}</span>`, INK, 38)}
-        ${para(rich(v.intro, ctx), INK, 16, "18px 0 24px")}${pillBtn(v.cta, v.ctaUrl, INK, "#ffffff")}`, YEL, "30px 26px"), `background:${PAGE};`),
-      `<tr><td align="center" style="background:${PAGE};padding:30px 24px 0;line-height:0;font-size:0;"><img src="${SITE}/email-assets/mascot-peek.png" width="150" height="92" alt="" style="display:block;width:150px;height:92px;border:0;margin:0 auto -3px;"></td></tr>`,
-      P("0 24px", card(`${h2(rich(v.stepsTitle, ctx), INK, 22)}${gap(20)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${steps}</table>`, "#ffffff"), `background:${PAGE};`),
-      P("14px 24px 0", card(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-        <td valign="middle" style="font-family:${FONT};font-size:14px;font-weight:500;line-height:1.4;color:${INK};">${tr("Vos USDC sur<br>4 blockchains", "Your USDC on<br>4 blockchains")}</td>
-        <td align="right" valign="middle" style="white-space:nowrap;">${networksRow(32)}</td></tr></table>`, "#ffffff", "16px 20px"), `background:${PAGE};`),
-      `<tr><td class="px" align="center" style="background:${PAGE};padding:34px 24px 36px;">${para(`<strong style="color:${INK};font-size:20px;">${rich(v.closing, ctx)}</strong>`, INK, 20, "0 0 18px")}${pillBtn(v.cta2 || v.cta, v.ctaUrl, YEL, INK)}</td></tr>`,
-      footer(ctx, { bg: PAGE, color: "#666666", link: INK, top: "#e2e2dd" }),
+      P("28px 32px 0", brand(INK), `background:${BG};`),
+      P("40px 32px 0", `<h1 class="poster" style="margin:0;font-family:${FONT};font-size:84px;line-height:.98;font-weight:700;letter-spacing:-0.045em;color:${INK};">${rich(v.headline, ctx)}</h1>
+        <p class="h1" style="margin:14px 0 0;font-family:${FONT};font-size:34px;line-height:1.12;font-weight:400;letter-spacing:-0.02em;color:${INK};">${rich(v.highlight, ctx)}</p>`, `background:${BG};`),
+      `<tr><td style="background:${BG};padding:26px 0 0;line-height:0;font-size:0;"><img class="fluid" src="${img.url}" width="600" alt="${esc(img.alt)}" style="display:block;width:600px;max-width:100%;height:auto;border:0;"></td></tr>`,
+      `<tr><td class="px" bgcolor="#ffd04d" style="background:#ffd04d;padding:34px 32px 44px;">
+        ${para(rich(v.intro, ctx), INK, 20, "0 0 26px")}${button}
+      </td></tr>`,
+      footer(ctx, { bg: BG, color: "#5c5340", link: INK }),
     ].join("");
   },
 };
