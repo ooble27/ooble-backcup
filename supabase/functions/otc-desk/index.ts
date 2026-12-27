@@ -408,6 +408,13 @@ Deno.serve(async (req) => {
       const { data: s } = await db.from("app_settings").select("otc_enabled, otc_sell_margin_pct").eq("id", 1).maybeSingle();
       const st = s as { otc_enabled?: boolean; otc_sell_margin_pct?: number } | null;
       if (!st?.otc_enabled && !roles.length) return json({ error: "Le desk OTC n'est pas encore ouvert." }, 403);
+      // Identité (ou entreprise) vérifiée avant toute demande, comme pour les commandes ; l'équipe passe.
+      if (!roles.length) {
+        const { data: me2 } = await db.from("profiles").select("kyc_status, account_type, business_status").eq("id", me.id).maybeSingle();
+        const pf = me2 as { kyc_status?: string; account_type?: string; business_status?: string } | null;
+        const verified = pf?.account_type === "business" ? pf.business_status === "approved" : pf?.kyc_status === "approved";
+        if (!verified) return json({ error: pf?.account_type === "business" ? "Votre entreprise doit être vérifiée avant de faire une demande." : "Votre identité doit être vérifiée avant de faire une demande." }, 403);
+      }
       if (body.side === "sell") return await submitSell(Number(st?.otc_sell_margin_pct ?? 1.2));
       // Accepte aussi les noms internes de l'app (bnb, matic, sol, avax).
       const ALIAS: Record<string, Net> = { bnb: "bep20", matic: "polygon", sol: "spl", avax: "avalanche" };

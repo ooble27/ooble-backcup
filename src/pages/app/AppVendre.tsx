@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Check, Mail, AlertTriangle, MessageSquare, Lock } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import AppShell from "@/components/app/AppShell";
+import { VerifyFirst } from "@/components/app/VerifyFirst";
 import CopyRow from "@/components/app/CopyRow";
 import RecipientBook from "@/components/app/RecipientBook";
 import { Action, Actions, AmountField, AssetPick, ClosedPage, Facts, NetworkPick, NumberedCopy, StepHeader } from "@/components/app/Flat";
@@ -44,7 +45,7 @@ const AppVendre = () => {
     if (rolesLoading || test === null) return null;
     return <ClosedPage title={t("sell.title")} message={t("sell.comingSoonMsg")} />;
   }
-  return <AppVendreForm />;
+  return <VerifyFirst title={t("sell.title")}><AppVendreForm /></VerifyFirst>;
 };
 
 const AppVendreForm = () => {

@@ -3,6 +3,7 @@ import { useAppSettings } from "@/lib/settings";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import AppShell from "@/components/app/AppShell";
+import { VerifyFirst } from "@/components/app/VerifyFirst";
 import RecipientBook from "@/components/app/RecipientBook";
 import { Action, Actions, AmountField, AssetPick, ClosedPage, Countdown, Facts, NetworkPick, NumberedCopy, StepHeader } from "@/components/app/Flat";
 import { ASSET_BY_ID, openAssets, type AssetId } from "@/lib/assets";
@@ -37,7 +38,7 @@ const AppAcheter = () => {
     if (rolesLoading || test === null) return null;
     return <ClosedPage title={t("buy.title")} message={t("buy.comingSoonMsg")} />;
   }
-  return <AppAcheterForm />;
+  return <VerifyFirst title={t("buy.title")}><AppAcheterForm /></VerifyFirst>;
 };
 
 const AppAcheterForm = () => {

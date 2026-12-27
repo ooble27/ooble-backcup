@@ -3,6 +3,7 @@ import { useAppSettings } from "@/lib/settings";
 import { Paperclip } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "@/components/app/AppShell";
+import { VerifyFirst } from "@/components/app/VerifyFirst";
 import RecipientBook from "@/components/app/RecipientBook";
 import { NET_DB, NETWORKS, openNetworks, type NetId } from "@/components/app/networks";
 import { Action, Actions, AmountField, ClosedPage, Facts, NetworkPick, StepHeader } from "@/components/app/Flat";
@@ -52,7 +53,7 @@ const AppOTC = () => {
   const { otcEnabled } = useAppSettings();
   const t = useT();
   const [lang] = useLang();
-  if (otcEnabled || isStaff) return <OtcFlow />;
+  if (otcEnabled || isStaff) return <VerifyFirst title={t("otcApp.title")}><OtcFlow /></VerifyFirst>;
   if (rolesLoading) return <AppShell center>{null}</AppShell>;
   return <ClosedPage title={t("otcApp.title")} message={lang === "en" ? "The OTC desk will be available soon." : "Le desk OTC sera bientôt disponible."} />;
 };
