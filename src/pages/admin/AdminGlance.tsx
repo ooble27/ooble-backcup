@@ -75,6 +75,7 @@ a.gb-t:focus-visible,.gb a:focus-visible,.gb button:focus-visible{outline:2px so
 .gb-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px 0 7px;border-radius:99px;background:var(--coralbg);color:var(--coral);font-size:13px;font-weight:500;align-self:flex-start}
 .gb-pill b{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:99px;background:var(--coral);color:#fff;font-size:10px}
 .gb-pill.ok{background:var(--okbg);color:var(--ok)}.gb-pill.ok b{background:var(--ok)}
+.gb-pill:not(.ok){background:none;padding:0;height:auto}
 .gb-net{display:flex;align-items:center;gap:13px;padding:12px 14px;border-radius:20px;background:var(--well);color:var(--ink);text-decoration:none}
 .gb-net img{width:32px;height:32px;border-radius:99px;flex:none;background:#fff;padding:3px}
 .gb-net .n{flex:1;font-size:15px}
