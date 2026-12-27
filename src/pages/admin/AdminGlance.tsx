@@ -8,7 +8,7 @@ import { useAppSettings } from "@/lib/settings";
 import { networkLive, openAssets } from "@/lib/assets";
 
 /**
- * Coup d'œil : le tableau Ooble à garder dans le Dock du Mac (Safari › Fichier › Ajouter au Dock), en tuiles.
+ * Ooble Widget (ancien « Coup d'œil ») : le tableau Ooble à garder dans le Dock du Mac (Safari › Fichier › Ajouter au Dock), en tuiles.
  * Ce qui est à traiter, le stock et le gaz de chaque réseau, la journée, un résumé et l'état de la plateforme.
  * Lecture seule ; chaque tuile ouvre la page du back-office concernée dans le navigateur.
  * Se met à jour chaque minute et au retour sur la fenêtre. Dans une fenêtre étroite, les tuiles s'empilent.
@@ -143,13 +143,13 @@ const AdminGlance = () => {
     style.textContent = ADMIN_THEME_CSS;
     document.head.appendChild(style);
     const prevTitle = document.title;
-    document.title = "Ooble · Coup d'œil";
+    document.title = "Ooble Widget";
     // Sa propre fiche d'application (aussi posée par index.html au chargement direct) : le Dock ouvre ce tableau.
     const mf = document.querySelector('link[rel="manifest"]'), appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     const prevMf = mf?.getAttribute("href") ?? "/manifest.json", prevAppTitle = appTitle?.getAttribute("content") ?? "Ooble";
     mf?.setAttribute("href", "/manifest-coup-d-oeil.json");
-    appTitle?.setAttribute("content", "Coup d'œil");
-    // Coup d'œil est toujours en mode sombre, quel que soit le thème de l'appareil ou du back-office.
+    appTitle?.setAttribute("content", "Ooble Widget");
+    // Ooble Widget est toujours en mode sombre, quel que soit le thème de l'appareil ou du back-office.
     const hadDark = html.classList.contains("dark");
     const sync = () => {
       if (!html.classList.contains("dark")) { html.classList.add("dark"); html.classList.remove("light"); }

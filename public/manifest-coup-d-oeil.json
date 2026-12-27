@@ -1,7 +1,7 @@
 {
   "id": "/admin/coup-d-oeil",
-  "name": "Ooble · Coup d'œil",
-  "short_name": "Coup d'œil",
+  "name": "Ooble Widget",
+  "short_name": "Ooble Widget",
   "description": "Le tableau de l'équipe Ooble : à traiter, stock, réseaux et journée.",
   "start_url": "/admin/coup-d-oeil",
   "scope": "/",
