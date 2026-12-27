@@ -31,6 +31,7 @@ async function fetchMyKyc(uid: string): Promise<MyKyc | null> {
     .from("kyc_verifications")
     .select("status, created_at, review_note")
     .eq("user_id", uid)
+    .is("hidden_at", null)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();

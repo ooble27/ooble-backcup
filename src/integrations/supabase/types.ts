@@ -1579,6 +1579,7 @@ export type Database = {
           doc_type: string | null
           document_paths: Json | null
           external_reference: string | null
+          hidden_at: string | null
           id: string
           occupation: string | null
           postal_code: string | null
@@ -1603,6 +1604,7 @@ export type Database = {
           doc_type?: string | null
           document_paths?: Json | null
           external_reference?: string | null
+          hidden_at?: string | null
           id?: string
           occupation?: string | null
           postal_code?: string | null
@@ -1627,6 +1629,7 @@ export type Database = {
           doc_type?: string | null
           document_paths?: Json | null
           external_reference?: string | null
+          hidden_at?: string | null
           id?: string
           occupation?: string | null
           postal_code?: string | null

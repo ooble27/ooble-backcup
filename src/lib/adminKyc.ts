@@ -35,6 +35,7 @@ export async function fetchKyc(): Promise<KycRequest[]> {
   const data = await fetchAll((a, b) => supabase
     .from("kyc_verifications")
     .select("*, profiles(full_name, email, created_at)")
+    .is("hidden_at", null) // dossiers masqués : conservés, plus affichés
     .order("created_at", { ascending: false })
     .order("id")
     .range(a, b)).catch(() => null);
