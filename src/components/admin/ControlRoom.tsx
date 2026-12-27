@@ -106,7 +106,7 @@ const CR_CSS = `
 .cr-trio .h { margin-top: 6px; font-size: 12px; color: var(--a-t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 
 /* Pipeline : chaque commande avance de colonne en colonne. */
-.cr-pipe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px }
+.cr-pipe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px }
 .cr-col { min-width: 0 }
 .cr-col-h { display: flex; align-items: center; gap: 10px; padding: 0 0 6px; font-size: 13.5px; color: var(--a-t2); white-space: nowrap }
 .cr-col-h b { font-weight: 500; color: var(--a-t1); font-size: 13px; min-width: 26px; height: 24px; padding: 0 8px; border-radius: 99px; background: var(--a-l3); display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums }
@@ -167,7 +167,7 @@ const CR_CSS = `
   .s8, .s4, .s7, .s5 { grid-column: span 12 }
   .cr-p.s8, .cr-p.s7 { padding-right: 0 } .cr-p.s4, .cr-p.s5 { padding-left: 0 }
   .cr-p.s4::before, .cr-p.s5::before { display: none }
-  .cr-pipe { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .cr-pipe { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px }
 }
 @media (max-width: 640px) {
   .cr-clock { font-size: 48px } .cr-clock small { font-size: 20px }
@@ -644,7 +644,7 @@ export default function ControlRoom({ orders, canStock }: { orders: AdminOrder[]
         <section className="cr-p s12" aria-label="Commandes en direct">
           <div className="cr-p-h"><p className="cr-eyebrow">Commandes en direct</p><span>L'anneau se remplit jusqu'à {TARGET_MIN} min d'attente</span></div>
           <div ref={pipeRef} className="cr-pipe">
-            {STAGES.map((st) => {
+            {STAGES.filter((st) => st.id !== "done").map((st) => {
               const list = columns[st.id];
               const shown = list.slice(0, 4);
               return (
