@@ -469,7 +469,7 @@ function footer(ctx: RenderCtx, o: FooterOpts): string {
 <p style="margin:0 0 10px;">${links}</p>
 ${o.note ? `<p style="margin:0 0 10px;">${o.note}</p>` : ""}
 <p style="margin:0;">${tr("Vous recevez ce courriel parce que vous êtes inscrit sur ooble.ca.", "You're receiving this email because you signed up at ooble.ca.")} <a href="${esc(ctx.unsubscribeUrl)}" style="color:${o.color};text-decoration:underline;">${tr("Se désabonner", "Unsubscribe")}</a></p>
-<p style="margin:6px 0 0;">${COMPANY_LEGAL_NAME} · ${tr(COMPANY_ADDRESS.fr, COMPANY_ADDRESS.en)} · FINTRAC ${FINTRAC_MSB_NUMBER}</p>
+<p style="margin:6px 0 0;">${COMPANY_LEGAL_NAME} · ${tr(COMPANY_ADDRESS.fr, COMPANY_ADDRESS.en)} · ${tr("Inscrite auprès du CANAFE", "Registered with FINTRAC")} ${FINTRAC_MSB_NUMBER}</p>
 </td></tr>`;
 }
 
@@ -542,9 +542,9 @@ const STEPS_HINT = "Une étape par ligne : Titre | description";
 const lancement: CampaignTemplate = {
   id: "lancement",
   name: "Lancement",
-  description: "Grand en-tête vert, illustration, trois étapes. Pour annoncer l'ouverture aux clients inscrits : le bouton mène à la vérification d'identité.",
+  description: "Au style de l'app : carte jaune, mascotte, trois étapes. Pour annoncer l'ouverture aux clients inscrits : le bouton mène à la vérification d'identité.",
   category: "Lancement",
-  swatch: [K.forest, K.sun],
+  swatch: ["#fdd94e", "#2a2a29"],
   fields: [
     F.subject, F.preheader,
     { key: "headline", label: "Titre", kind: "text" },
@@ -594,27 +594,29 @@ const lancement: CampaignTemplate = {
       cta2: "Verify my identity",
     },
   },
+  cardBg: "#f5f5f3",
+  // Le style de l'app : jaune Ooble, cartes blanches à bord encre, la mascotte qui dépasse de la carte.
   body: (v, ctx) => {
-    const img = image(v.image);
+    const INK = "#2a2a29", YEL = "#fdd94e", PAGE = "#f5f5f3";
+    const card = (inner: string, bg: string, pad = "26px 24px") =>
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${bg}" style="background:${bg};border:3px solid ${INK};border-radius:28px;padding:${pad};">${inner}</td></tr></table>`;
+    const pillBtn = (label: string, url: string, bg: string, fg: string) =>
+      `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" bgcolor="${bg}" style="border-radius:999px;background:${bg};border:3px solid ${INK};">
+<a href="${href(url)}" style="display:inline-block;padding:15px 30px;font-family:${FONT};font-size:16px;font-weight:600;line-height:1.2;color:${fg};text-decoration:none;border-radius:999px;">${esc(label)}&nbsp;&nbsp;&rarr;</a></td></tr></table>`;
     const steps = lines(v.steps).map(([t, d], i) =>
-      `<tr><td style="padding-bottom:12px;">${box(numbered(String(i + 1), esc(t ?? ""), rich(d, ctx), { dotBg: K.forest, dotFg: K.cream, square: true }), K.cream, { pad: "18px" })}</td></tr>`,
+      `<tr><td style="padding:${i ? "16px" : "0"} 0 0;">${numbered(String(i + 1), esc(t ?? ""), rich(d, ctx), { dotBg: INK, dotFg: "#ffffff", size: 38, textColor: "#555555", titleColor: INK })}</td></tr>`,
     ).join("");
     return [
-      `<tr><td class="px" bgcolor="${K.forest}" style="background:${K.forest};padding:22px 32px;">${brand(K.cream, `<span class="hide-m">${tr("Acheter et vendre des USDC au Canada", "Buy and sell USDC in Canada")}</span>`, K.mint)}</td></tr>`,
-      `<tr><td class="px" bgcolor="${K.forest}" style="background:${K.forest};padding:14px 32px 0;">
-        ${h1(`${rich(v.headline, ctx)}<br><span style="color:${K.sun};">${rich(v.highlight, ctx)}</span>`, K.cream, 44)}
-        ${para(rich(v.intro, ctx), "#d7eee3", 16, "20px 0 24px")}
-        ${btn(v.cta, v.ctaUrl, K.coral, K.ink)}
-      </td></tr>`,
-      `<tr><td bgcolor="${K.forest}" style="background:${K.forest};padding-top:28px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${K.mint}" style="background:${K.mint};border-radius:160px 160px 0 0;padding:24px 0 0;">
-        ${art(img, 320, 80)}
-      </td></tr></table></td></tr>`,
-      P("40px 32px 8px", `${eyebrow(tr("Comment ça marche", "How it works"), K.forest)}${gap(8)}${h2(rich(v.stepsTitle, ctx), K.ink, 26)}${gap(22)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${steps}</table>`),
-      P("20px 32px 8px", box(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-        <td valign="middle" style="font-family:${FONT};font-size:14px;font-weight:500;line-height:1.4;color:${K.ink};">${tr("Recevez vos USDC<br>sur 4 blockchains", "Receive your USDC<br>on 4 blockchains")}</td>
-        <td align="right" valign="middle" style="white-space:nowrap;">${networksRow(36)}</td></tr></table>`, "#ffffff", { border: K.line, pad: "18px 20px" })),
-      `<tr><td class="px" align="center" style="padding:32px;">${para(`<strong style="color:${K.ink};font-size:18px;">${rich(v.closing, ctx)}</strong>`, K.ink, 18, "0 0 18px")}${btn(v.cta2 || v.cta, v.ctaUrl, K.ink, "#ffffff")}</td></tr>`,
-      footer(ctx, { bg: K.cream, color: K.mute, link: K.forest }),
+      P("26px 24px 18px", brand(INK, tr("Acheter et vendre des USDC au Canada", "Buy and sell USDC in Canada"), "#666666"), `background:${PAGE};`),
+      P("0 24px", card(`${eyebrow(tr("C'est ouvert", "We're open"), INK)}${gap(12)}${h1(`${rich(v.headline, ctx)}<br><span style="font-weight:400;">${rich(v.highlight, ctx)}</span>`, INK, 38)}
+        ${para(rich(v.intro, ctx), INK, 16, "18px 0 24px")}${pillBtn(v.cta, v.ctaUrl, INK, "#ffffff")}`, YEL, "30px 26px"), `background:${PAGE};`),
+      `<tr><td align="center" style="background:${PAGE};padding:30px 24px 0;line-height:0;font-size:0;"><img src="${SITE}/email-assets/mascot-peek.png" width="150" height="92" alt="" style="display:block;width:150px;height:92px;border:0;margin:0 auto -3px;"></td></tr>`,
+      P("0 24px", card(`${h2(rich(v.stepsTitle, ctx), INK, 22)}${gap(20)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${steps}</table>`, "#ffffff"), `background:${PAGE};`),
+      P("14px 24px 0", card(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td valign="middle" style="font-family:${FONT};font-size:14px;font-weight:500;line-height:1.4;color:${INK};">${tr("Vos USDC sur<br>4 blockchains", "Your USDC on<br>4 blockchains")}</td>
+        <td align="right" valign="middle" style="white-space:nowrap;">${networksRow(32)}</td></tr></table>`, "#ffffff", "16px 20px"), `background:${PAGE};`),
+      `<tr><td class="px" align="center" style="background:${PAGE};padding:34px 24px 36px;">${para(`<strong style="color:${INK};font-size:20px;">${rich(v.closing, ctx)}</strong>`, INK, 20, "0 0 18px")}${pillBtn(v.cta2 || v.cta, v.ctaUrl, YEL, INK)}</td></tr>`,
+      footer(ctx, { bg: PAGE, color: "#666666", link: INK, top: "#e2e2dd" }),
     ].join("");
   },
 };
