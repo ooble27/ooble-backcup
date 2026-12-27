@@ -513,6 +513,19 @@ a{text-decoration:none;}
   .lc-h2 h2{font-size:24px!important;}
   .lc-n{font-size:26px!important;}
   .lc-fin{padding:28px 18px 0!important;}
+  .s6-h{font-size:27px!important;}
+  .s6-h2{font-size:23px!important;}
+  .s6-cv{font-size:24px!important;}
+  .s6-cp{padding:14px 22px!important;}
+  .s6-big{font-size:46px!important;}
+  .s6-t{font-size:15px!important;}
+  .s6-p{font-size:12.5px!important;}
+  .s6-b{padding:10px 14px!important;font-size:13px!important;}
+  img.s6-img{width:80px!important;height:auto!important;}
+  img.s6-mini{width:60px!important;height:auto!important;}
+  img.s6-art{width:140px!important;height:auto!important;}
+  .s6-ic{width:90px!important;}
+  .s6-wm{font-size:96px!important;}
   img.iso-s{width:110px!important;max-width:100%!important;height:auto!important;margin:0 auto!important;}
   .sg-art{padding:22px 12px!important;}
   .sg-t{font-size:17px!important;}
@@ -5156,9 +5169,454 @@ const SIGNATURE: CampaignTemplate[] = [
   sigMerci, sigRetour, sigRapide, sigSupport, sigNotifs, sigEntreprises, sigDonnees, sigTaux, sigInterac, sigFetes,
 ];
 
+
+// ─── Série 6 : courriels longs en sections ──────────────────
+// Chaque modèle suit une maquette différente ; même disposition sur téléphone, tablette et ordinateur
+// (rien ne s'empile, seules les tailles diminuent : classes s6-*).
+
+const S6 = { ink: "#141414", ink2: "#1f1f1f", ink3: "#2a2a2a", yel: "#ffc94d", soft: "#fff3cf", paper: "#ffffff", grey: "#f3f1ec", mute: "#6b655d", cream: "#e8e2cf" };
+
+function s6Arrow(bg: string, fg: string, size = 30): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td width="${size}" height="${size}" align="center" valign="middle" bgcolor="${bg}" style="width:${size}px;height:${size}px;border-radius:99px;background:${bg};color:${fg};font-family:Arial,sans-serif;font-size:${Math.round(size / 2)}px;font-weight:700;line-height:1;">&#8599;</td></tr></table>`;
+}
+
+/** Bouton rectangulaire (plein ou contour), flèche au bout. */
+function s6Btn(label: string, url: string, bg: string, fg: string, opts: { border?: string; radius?: number; size?: number } = {}): string {
+  const r = opts.radius ?? 8;
+  const b = opts.border ? `border:1.5px solid ${opts.border};` : "";
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto;"><tr><td bgcolor="${bg === "transparent" ? "" : bg}" style="background:${bg};${b}border-radius:${r}px;">
+<a class="s6-b" href="${href(url)}" style="display:inline-block;padding:13px 24px;font-family:${FONT};font-size:${opts.size ?? 15}px;font-weight:600;color:${fg};text-decoration:none;">${esc(label)}&nbsp;&rarr;</a></td></tr></table>`;
+}
+
+/** Pied de page sombre : 4 liens en 2 × 2, adresse, CANAFE, désabonnement. */
+function s6Foot(ctx: RenderCtx, bg: string, tile: string, fg: string, mute: string, withLogo = true): string {
+  const t = (label: string, url: string) =>
+    `<td width="50%" style="padding:5px;"><a href="${href(url)}" style="display:block;background:${tile};border-radius:10px;padding:14px 14px;font-family:${FONT};font-size:13.5px;font-weight:600;color:${fg};text-decoration:none;"><span style="float:right;opacity:.6;">&rarr;</span>${esc(label)}</a></td>`;
+  const logo = withLogo ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 22px;"><tr><td valign="middle"><img src="${LOGO}" width="28" height="28" alt="" style="display:block;border-radius:8px;"></td><td valign="middle" style="padding-left:9px;font-family:${FONT};font-size:18px;font-weight:600;color:${fg};">Ooble</td></tr></table>` : "";
+  return `<tr><td class="px" bgcolor="${bg}" style="background:${bg};padding:34px 27px 8px;">${logo}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${t(tr("Centre d'aide", "Help centre"), "/faq")}${t(tr("Guides vidéo", "Video guides"), "/guide")}</tr><tr>${t(tr("Desk OTC", "OTC desk"), "/otc")}${t(tr("Nous joindre", "Contact us"), "/contact")}</tr></table></td></tr>
+<tr><td class="px" align="center" bgcolor="${bg}" style="background:${bg};padding:18px 32px 32px;text-align:center;font-family:${FONT};font-size:12px;line-height:1.7;color:${mute};">
+<p style="margin:0;">${COMPANY_LEGAL_NAME} · ${tr(COMPANY_ADDRESS.fr, COMPANY_ADDRESS.en)}</p>
+<p style="margin:2px 0 0;">${tr("Inscrite auprès du CANAFE", "Registered with FINTRAC")} ${FINTRAC_MSB_NUMBER}</p>
+<p style="margin:10px 0 0;">${tr("Vous recevez ce courriel parce que vous êtes inscrit sur ooble.ca.", "You're receiving this email because you signed up at ooble.ca.")} <a href="${esc(ctx.unsubscribeUrl)}" style="color:${fg};text-decoration:underline;">${tr("Se désabonner", "Unsubscribe")}</a></p>
+</td></tr>`;
+}
+
+const s6Check = (bg: string, fg: string) =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td width="24" height="24" align="center" valign="middle" bgcolor="${bg}" style="width:24px;height:24px;border-radius:99px;background:${bg};color:${fg};font-family:Arial,sans-serif;font-size:13px;font-weight:700;line-height:1;">&#10003;</td></tr></table>`;
+
+// 1. Coupon ─ bandeau, en-tête sombre, encadré découpé, grande image, points forts autour d'une illustration.
+const coupon: CampaignTemplate = {
+  id: "coupon",
+  name: "Coupon",
+  description: "Bandeau du haut, titre jaune sur fond noir, un encadré façon coupon, une grande image, puis quatre points forts autour d'une illustration et un appel final.",
+  category: "Offre",
+  swatch: ["#141414", "#ffc94d"],
+  isNew: true,
+  cardBg: S6.paper,
+  fields: [
+    F.subject, F.preheader,
+    { key: "bar", label: "Bandeau du haut", kind: "text" },
+    { key: "headline", label: "Titre", kind: "text" },
+    { key: "couponLabel", label: "Coupon : petit texte", kind: "text" },
+    { key: "couponValue", label: "Coupon : valeur", kind: "text" },
+    { key: "sub", label: "Sous le coupon", kind: "text" },
+    F.cta, F.ctaUrl,
+    { key: "image", label: "Grande image", kind: "image" },
+    { key: "strip", label: "Bande sous l'image", kind: "text" },
+    { key: "title2", label: "Titre de la section blanche", kind: "text" },
+    F.intro,
+    { key: "sign", label: "Signature", kind: "text" },
+    { key: "whyTitle", label: "Titre des points forts", kind: "text" },
+    { key: "points", label: "Points forts", kind: "lines", hint: "Quatre lignes : Titre | texte" },
+    { key: "art", label: "Illustration centrale", kind: "image" },
+    { key: "closingTitle", label: "Titre final", kind: "text" },
+  ],
+  copy: {
+    fr: {
+      subject: "Votre taux est bloqué 15 minutes",
+      preheader: "Le prix affiché est le prix payé, même si le marché bouge.",
+      bar: "Paiement Interac · 4 blockchains · Inscrite auprès du CANAFE",
+      headline: "Le prix que vous voyez est le prix que vous payez.",
+      couponLabel: "Votre taux est bloqué pendant",
+      couponValue: "15 MINUTES",
+      sub: "Même si le marché bouge, rien ne change pour vous.",
+      cta: "Acheter des USDC", ctaUrl: "/app/acheter",
+      image: "vis:rate",
+      strip: "Payez par Interac, recevez vos USDC en quelques minutes.",
+      title2: "Simple, rapide et clair",
+      intro: "Chez **Ooble**, vous choisissez un montant, vous payez par Interac et vos USDC partent directement dans votre wallet. Vous voyez ce que vous recevez avant de payer.",
+      sign: "L'équipe Ooble",
+      whyTitle: "Pourquoi choisir Ooble",
+      points: ["Taux garanti | Bloqué 15 minutes.", "Interac | Depuis votre banque.", "4 blockchains | BNB Chain, Polygon, Solana, Avalanche.", "Entreprise d'ici | Inscrite auprès du CANAFE."].join("\n"),
+      art: "iso:exchange",
+      closingTitle: "Vos USDC sont à un clic.",
+    },
+    en: {
+      subject: "Your rate is locked for 15 minutes",
+      preheader: "The price you see is the price you pay, even if the market moves.",
+      bar: "Interac payment · 4 blockchains · Registered with FINTRAC",
+      headline: "The price you see is the price you pay.",
+      couponLabel: "Your rate is locked for",
+      couponValue: "15 MINUTES",
+      sub: "Even if the market moves, nothing changes for you.",
+      cta: "Buy USDC", ctaUrl: "/app/acheter",
+      image: "vis:rate",
+      strip: "Pay by Interac, receive your USDC within minutes.",
+      title2: "Simple, fast and clear",
+      intro: "At **Ooble**, you pick an amount, pay by Interac and your USDC go straight to your wallet. You see what you receive before you pay.",
+      sign: "The Ooble team",
+      whyTitle: "Why choose Ooble",
+      points: ["Locked rate | Held for 15 minutes.", "Interac | From your own bank.", "4 blockchains | BNB Chain, Polygon, Solana, Avalanche.", "Local company | Registered with FINTRAC."].join("\n"),
+      art: "iso:exchange",
+      closingTitle: "Your USDC are one click away.",
+    },
+  },
+  body: (v, ctx) => {
+    const img = image(v.image), art = image(v.art);
+    const pts = lines(v.points).slice(0, 4);
+    const pt = (p: string[] | undefined) => p ? `<td width="50%" valign="top" style="padding:0 8px;">${s6Check(S6.ink, S6.yel)}<p class="s6-t" style="margin:12px 0 4px;font-family:${FONT};font-size:17px;font-weight:600;color:${S6.ink};">${esc(p[0] ?? "")}</p><p class="s6-p" style="margin:0;font-family:${FONT};font-size:14px;line-height:1.5;color:${S6.mute};">${esc(p[1] ?? "")}</p></td>` : `<td width="50%"></td>`;
+    return [
+      `<tr><td align="center" bgcolor="${S6.ink2}" style="background:${S6.ink2};padding:12px 24px;font-family:${FONT};font-size:13px;color:${S6.cream};text-align:center;">${esc(v.bar)}</td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.paper}" style="background:${S6.paper};padding:20px 32px;">${brand(S6.ink, "ooble.ca", S6.mute, "font-size:13px;")}</td></tr>`,
+      `<tr><td class="px" align="center" bgcolor="${S6.ink}" style="background:${S6.ink};padding:46px 40px 44px;text-align:center;">
+        <h1 class="s6-h" style="margin:0;font-family:${FONT};font-size:40px;line-height:1.15;font-weight:700;letter-spacing:-0.03em;color:${S6.yel};">${rich(v.headline, ctx)}</h1>${gap(32)}
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto;"><tr><td bgcolor="${S6.yel}" style="background:${S6.yel};padding:7px;border-radius:6px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td class="s6-cp" align="center" bgcolor="${S6.paper}" style="background:${S6.paper};border:3px dashed ${S6.ink};border-radius:4px;padding:20px 46px;text-align:center;">
+          <p style="margin:0;font-family:${FONT};font-size:13px;font-weight:600;color:${S6.ink};">${esc(v.couponLabel)}</p>
+          <p class="s6-cv" style="margin:4px 0 0;font-family:${FONT};font-size:34px;font-weight:800;letter-spacing:-0.02em;color:${S6.ink};white-space:nowrap;">${esc(v.couponValue)}</p>
+        </td></tr></table></td></tr></table>${gap(30)}
+        <p class="s6-p" style="margin:0 auto 26px;max-width:420px;font-family:${FONT};font-size:18px;line-height:1.5;color:${S6.cream};">${rich(v.sub, ctx)}</p>
+        ${s6Btn(v.cta, v.ctaUrl, "transparent", S6.yel, { border: S6.yel })}
+      </td></tr>`,
+      `<tr><td bgcolor="${S6.ink}" style="background:${S6.ink};padding:0;line-height:0;"><img class="fluid" src="${img.url}" width="600" alt="${esc(img.alt)}" style="display:block;width:600px;max-width:100%;height:auto;border:0;"></td></tr>`,
+      `<tr><td class="px" align="center" bgcolor="${S6.yel}" style="background:${S6.yel};padding:15px 24px;font-family:${FONT};font-size:15px;font-weight:600;color:${S6.ink};text-align:center;">${rich(v.strip, ctx)}</td></tr>`,
+      `<tr><td class="px" align="center" bgcolor="${S6.paper}" style="background:${S6.paper};padding:48px 44px 46px;text-align:center;">
+        <h2 class="s6-h2" style="margin:0;font-family:${FONT};font-size:34px;line-height:1.2;font-weight:700;letter-spacing:-0.03em;color:${S6.ink};">${rich(v.title2, ctx)}</h2>
+        <p class="s6-p" style="margin:18px auto 26px;font-family:${FONT};font-size:16px;line-height:1.7;color:#3d3934;">${rich(v.intro, ctx)}</p>
+        ${s6Btn(v.cta, v.ctaUrl, S6.ink, S6.paper)}${gap(26)}
+        <p style="margin:0;font-family:${FONT};font-size:14px;color:${S6.mute};">— <strong style="color:${S6.ink};">${esc(v.sign)}</strong></p>
+      </td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.grey}" style="background:${S6.grey};padding:46px 36px 44px;">
+        <h2 class="s6-h2" style="margin:0 0 30px;padding:0 8px;font-family:${FONT};font-size:32px;line-height:1.2;font-weight:700;letter-spacing:-0.03em;color:${S6.ink};">${rich(v.whyTitle, ctx)}</h2>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${pt(pts[0])}${pt(pts[1])}</tr>
+        <tr><td colspan="2" align="center" style="padding:22px 0;"><img class="s6-art" src="${art.url}" width="210" alt="${esc(art.alt)}" style="display:block;width:210px;max-width:100%;height:auto;border:0;margin:0 auto;"></td></tr>
+        <tr>${pt(pts[2])}${pt(pts[3])}</tr></table>
+      </td></tr>`,
+      `<tr><td class="px" align="center" bgcolor="${S6.ink}" style="background:${S6.ink};padding:54px 36px 50px;text-align:center;">
+        <h2 class="s6-h2" style="margin:0 0 18px;font-family:${FONT};font-size:36px;line-height:1.15;font-weight:600;letter-spacing:-0.03em;color:${S6.paper};">${rich(v.closingTitle, ctx)}</h2>
+        <a href="${href(v.ctaUrl)}" style="font-family:${FONT};font-size:16px;font-weight:600;color:${S6.yel};text-decoration:none;">${esc(v.cta)}&nbsp;&rarr;</a>
+      </td></tr>`,
+      s6Foot(ctx, S6.ink2, S6.ink3, S6.paper, "#a9a59b"),
+    ].join("");
+  },
+};
+
+// 2. Journal ─ en-tête crème, article à la une, rangées sombres alternées, cartes de guides, vignettes.
+const journal: CampaignTemplate = {
+  id: "journal",
+  name: "Journal des guides",
+  description: "Infolettre longue : titre sur fond crème, un article à la une, deux rangées sombres image et texte, deux cartes de guides, trois vignettes et un pied de page blanc.",
+  category: "Infolettre",
+  swatch: ["#fff3cf", "#141414"],
+  isNew: true,
+  cardBg: S6.paper,
+  fields: [
+    F.subject, F.preheader,
+    { key: "headline", label: "Titre", kind: "text" },
+    { key: "highlight", label: "Titre, suite surlignée", kind: "text" },
+    F.cta, F.ctaUrl,
+    { key: "image", label: "Image de l'en-tête", kind: "image" },
+    { key: "tag", label: "Pastille de l'article", kind: "text" },
+    { key: "featTitle", label: "Article à la une : titre", kind: "text" },
+    { key: "featText", label: "Article à la une : texte", kind: "textarea" },
+    { key: "featUrl", label: "Article à la une : lien", kind: "url" },
+    { key: "rows", label: "Rangées sombres", kind: "lines", hint: "Deux lignes : Rubrique | Titre | Lien | image" },
+    { key: "cardsTitle", label: "Titre des cartes", kind: "text" },
+    { key: "cards", label: "Cartes", kind: "lines", hint: "Deux lignes : Titre | texte | Lien | image" },
+    { key: "minis", label: "Vignettes", kind: "lines", hint: "Trois lignes : Titre | Lien | image" },
+    { key: "readMore", label: "Texte des boutons", kind: "text" },
+  ],
+  copy: {
+    fr: {
+      subject: "Le journal Ooble : nos guides du mois",
+      preheader: "Interac, sécurité, réseaux : tout pour acheter vos USDC sereinement.",
+      headline: "Vos USDC, sans détour",
+      highlight: "nos guides pratiques",
+      cta: "Voir tous les guides", ctaUrl: "/guide",
+      image: "vis:phone",
+      tag: "À la une",
+      featTitle: "Acheter des USDC par Interac, étape par étape",
+      featText: "Montant, adresse du wallet, virement Interac : on vous montre chaque écran, en deux minutes de vidéo. Le plus simple pour un premier achat.",
+      featUrl: "/guide/acheter-usdc",
+      rows: ["Sécurité | Reconnaître une arnaque en 30 secondes | /guide/votre-securite | iso:security", "Paiement | Payer par Interac sans erreur | /guide/payer-par-interac | iso:transfer"].join("\n"),
+      cardsTitle: "Derniers guides",
+      cards: ["Vendre vos USDC | Envoyez vos USDC, recevez des dollars canadiens par Interac. | /guide/vendre-usdc | iso:wallet", "Vérifier votre identité | Une pièce d'identité et un selfie : c'est fait une seule fois. | /guide/verifier-identite | iso:idcard"].join("\n"),
+      minis: ["Créer un compte | /guide/creer-un-compte | iso:profile", "Choisir son réseau | /faq | iso:networks", "Le desk OTC | /otc | iso:otc"].join("\n"),
+      readMore: "Lire le guide",
+    },
+    en: {
+      subject: "The Ooble journal: this month's guides",
+      preheader: "Interac, safety, networks: everything to buy your USDC with peace of mind.",
+      headline: "Your USDC, made simple",
+      highlight: "our practical guides",
+      cta: "See all guides", ctaUrl: "/guide",
+      image: "vis:phone",
+      tag: "Featured",
+      featTitle: "Buying USDC by Interac, step by step",
+      featText: "Amount, wallet address, Interac transfer: we show you every screen in a two-minute video. The easiest way to make a first purchase.",
+      featUrl: "/guide/acheter-usdc",
+      rows: ["Safety | Spot a scam in 30 seconds | /guide/votre-securite | iso:security", "Payment | Paying by Interac without mistakes | /guide/payer-par-interac | iso:transfer"].join("\n"),
+      cardsTitle: "Latest guides",
+      cards: ["Selling your USDC | Send your USDC, receive Canadian dollars by Interac. | /guide/vendre-usdc | iso:wallet", "Verifying your identity | A photo ID and a selfie: you only do it once. | /guide/verifier-identite | iso:idcard"].join("\n"),
+      minis: ["Create an account | /guide/creer-un-compte | iso:profile", "Choosing a network | /faq | iso:networks", "The OTC desk | /otc | iso:otc"].join("\n"),
+      readMore: "Read the guide",
+    },
+  },
+  body: (v, ctx) => {
+    const img = image(v.image);
+    const rows = lines(v.rows).slice(0, 2).map(([cat, title, url, pic], i) => {
+      const im = image(pic || "iso:security");
+      const box = `<td width="46%" valign="middle"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" bgcolor="${S6.soft}" style="background:${S6.soft};border-radius:16px;padding:18px;"><img class="s6-img" src="${im.url}" width="150" alt="${esc(im.alt)}" style="display:block;width:150px;max-width:100%;height:auto;border:0;margin:0 auto;"></td></tr></table></td>`;
+      const txt = `<td valign="middle" style="${i % 2 ? "padding-left:22px;" : "padding-right:22px;"}"><p class="s6-p" style="margin:0;font-family:${FONT};font-size:13px;color:${S6.cream};">Ooble&nbsp;|&nbsp;<span style="color:${S6.yel};">${esc(cat ?? "")}</span></p><p class="s6-t" style="margin:10px 0 18px;font-family:${FONT};font-size:21px;line-height:1.3;font-weight:700;color:${S6.paper};">${esc(title ?? "")}</p><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${S6.ink3}" style="background:${S6.ink3};border-radius:8px;"><a class="s6-b" href="${href(url)}" style="display:inline-block;padding:11px 20px;font-family:${FONT};font-size:14px;font-weight:600;color:${S6.paper};text-decoration:none;">${esc(v.readMore)}</a></td></tr></table></td>`;
+      return `<tr><td style="padding:${i ? "28px" : "0"} 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${i % 2 ? box + txt : txt + box}</tr></table></td></tr>`;
+    }).join("");
+    const cards = lines(v.cards).slice(0, 2).map(([title, text, url, pic], i) => {
+      const im = image(pic || "iso:wallet");
+      return `<td width="50%" valign="top" style="padding:${i ? "0 0 0 10px" : "0 10px 0 0"};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" bgcolor="${S6.soft}" style="background:${S6.soft};border-radius:16px;padding:22px 12px;"><img class="s6-img" src="${im.url}" width="140" alt="${esc(im.alt)}" style="display:block;width:140px;max-width:100%;height:auto;border:0;margin:0 auto;"></td></tr></table>
+<p class="s6-t" style="margin:18px 0 8px;font-family:${FONT};font-size:19px;line-height:1.3;font-weight:700;color:${S6.ink};">${esc(title ?? "")}</p><p class="s6-p" style="margin:0 0 18px;font-family:${FONT};font-size:14px;line-height:1.55;color:#3d3934;">${esc(text ?? "")}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${S6.ink}" style="background:${S6.ink};border-radius:8px;"><a class="s6-b" href="${href(url)}" style="display:inline-block;padding:11px 18px;font-family:${FONT};font-size:14px;font-weight:600;color:${S6.paper};text-decoration:none;">${esc(v.readMore)}</a></td></tr></table></td>`;
+    }).join("");
+    const minis = lines(v.minis).slice(0, 3).map(([title, url, pic]) => {
+      const im = image(pic || "iso:profile");
+      return `<td width="33%" valign="top" align="center" style="padding:0 6px;text-align:center;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" bgcolor="${S6.paper}" style="background:${S6.paper};border-radius:14px;padding:14px 6px;"><img class="s6-mini" src="${im.url}" width="96" alt="${esc(im.alt)}" style="display:block;width:96px;max-width:100%;height:auto;border:0;margin:0 auto;"></td></tr></table>
+<p class="s6-p" style="margin:14px 0 8px;font-family:${FONT};font-size:14px;line-height:1.4;color:${S6.paper};">${esc(title ?? "")}</p><a href="${href(url)}" style="font-family:${FONT};font-size:13px;font-weight:600;color:${S6.yel};text-decoration:underline;">${tr("Lire +", "Read +")}</a></td>`;
+    }).join("");
+    return [
+      `<tr><td align="center" bgcolor="${S6.paper}" style="background:${S6.paper};padding:30px 32px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;"><tr><td valign="middle"><img src="${LOGO}" width="34" height="34" alt="" style="display:block;border-radius:9px;"></td><td valign="middle" style="padding-left:10px;font-family:${FONT};font-size:22px;font-weight:700;letter-spacing:-0.02em;color:${S6.ink};">Ooble</td></tr></table><p style="margin:6px 0 0;font-family:${FONT};font-size:10.5px;font-weight:600;letter-spacing:0.3em;text-transform:uppercase;color:${S6.mute};">${tr("Le journal", "The journal")}</p></td></tr>`,
+      `<tr><td class="px" align="center" bgcolor="${S6.soft}" style="background:${S6.soft};padding:46px 36px 0;text-align:center;">
+        <h1 class="s6-h" style="margin:0;font-family:${FONT};font-size:42px;line-height:1.15;font-weight:700;letter-spacing:-0.035em;color:${S6.ink};">${rich(v.headline, ctx)}<br>&amp; <span style="background:${S6.yel};padding:0 8px;border-radius:6px;-webkit-box-decoration-break:clone;box-decoration-break:clone;">${rich(v.highlight, ctx)}</span></h1>${gap(28)}
+        ${s6Btn(v.cta, v.ctaUrl, S6.ink, S6.paper)}${gap(30)}
+        <img class="fluid" src="${img.url}" width="528" alt="${esc(img.alt)}" style="display:block;width:528px;max-width:100%;height:auto;border:0;margin:0 auto;border-radius:22px 22px 0 0;">
+      </td></tr>`,
+      `<tr><td class="px" align="center" bgcolor="${S6.paper}" style="background:${S6.paper};padding:44px 44px 46px;text-align:center;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto;"><tr><td bgcolor="${S6.soft}" style="background:${S6.soft};border-radius:99px;padding:6px 16px;font-family:${FONT};font-size:12.5px;font-weight:600;color:#8a6400;">${esc(v.tag)}</td></tr></table>
+        <h2 class="s6-h2" style="margin:16px 0 0;font-family:${FONT};font-size:30px;line-height:1.25;font-weight:700;letter-spacing:-0.03em;color:${S6.ink};">${rich(v.featTitle, ctx)}</h2>
+        <p class="s6-p" style="margin:16px auto 24px;font-family:${FONT};font-size:15.5px;line-height:1.7;color:#3d3934;">${rich(v.featText, ctx)}</p>
+        ${s6Btn(v.readMore, v.featUrl, S6.ink, S6.paper)}
+      </td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.ink}" style="background:${S6.ink};padding:40px 32px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table></td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.paper}" style="background:${S6.paper};padding:44px 32px 46px;">
+        <h2 class="s6-h2" style="margin:0 0 28px;font-family:${FONT};font-size:32px;line-height:1.2;font-weight:700;letter-spacing:-0.03em;color:${S6.ink};text-align:center;">${rich(v.cardsTitle, ctx)}</h2>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${cards}</tr></table>
+      </td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.ink}" style="background:${S6.ink};padding:40px 26px 42px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${minis}</tr></table></td></tr>`,
+      s6Foot(ctx, S6.paper, S6.grey, S6.ink, S6.mute),
+    ].join("");
+  },
+};
+
+// 3. Desk ─ bandeau noir, grande image, liste des services à flèches, carte sombre à pastilles, étapes en cartes.
+const desk: CampaignTemplate = {
+  id: "desk",
+  name: "Desk OTC · services",
+  description: "Bandeau noir avec le logo, grande image, mot d'accueil, liste des services avec flèches, carte sombre à pastilles des réseaux et quatre étapes en cartes. Pour présenter le desk OTC.",
+  category: "Offre",
+  swatch: ["#141414", "#fff3cf"],
+  isNew: true,
+  cardBg: S6.grey,
+  fields: [
+    F.subject, F.preheader,
+    { key: "image", label: "Grande image", kind: "image" },
+    { key: "badge", label: "Pastille sur l'image", kind: "text" },
+    F.headline, F.intro,
+    { key: "listTitle", label: "Titre de la liste", kind: "text" },
+    { key: "services", label: "Services", kind: "lines", hint: "Une ligne par service : Nom | Lien | image (iso:…)" },
+    { key: "tags", label: "Pastilles de la carte sombre", kind: "text", hint: "Séparées par des virgules" },
+    { key: "darkTitle", label: "Titre de la carte sombre", kind: "text" },
+    F.cta, F.ctaUrl,
+    { key: "stepsEyebrow", label: "Petit titre des étapes", kind: "text" },
+    { key: "stepsTitle", label: "Titre des étapes", kind: "text" },
+    { key: "steps", label: "Étapes", kind: "lines", hint: STEPS_HINT },
+  ],
+  copy: {
+    fr: {
+      subject: "Le desk OTC d'Ooble : vos gros montants, accompagnés",
+      preheader: "À partir de 10 000 $, un conseiller s'occupe de tout.",
+      image: "vis:invoice", badge: "À partir de 10 000 $",
+      headline: "Bienvenue au desk OTC d'Ooble",
+      intro: "Bonjour {{prenom}},\nPour les montants importants, un conseiller vous accompagne du devis jusqu'à la réception de vos USDC. Un seul interlocuteur, un taux confirmé avant le virement.",
+      listTitle: "Ce que le desk fait pour vous",
+      services: ["Acheter des USDC en gros volume | /otc | iso:exchange", "Vendre des USDC contre des dollars | /otc | iso:transfer", "Comptes d'entreprise | /otc | iso:bank", "Suivi de la transaction sur la blockchain | /otc | iso:chart"].join("\n"),
+      tags: "USDC, BNB Chain, Polygon, Solana, Avalanche",
+      darkTitle: "Parlez à un conseiller aujourd'hui",
+      cta: "Faire une demande", ctaUrl: "/otc",
+      stepsEyebrow: "Comment ça marche",
+      stepsTitle: "Quatre étapes, un seul interlocuteur",
+      steps: ["Votre demande | Le montant et le réseau, en une minute.", "Le taux | Un conseiller vous le confirme.", "Le virement | Vers nos coordonnées bancaires.", "Vos USDC | Envoyés, avec la preuve sur la blockchain."].join("\n"),
+    },
+    en: {
+      subject: "Ooble's OTC desk: large amounts, handled for you",
+      preheader: "From $10,000, an advisor handles everything.",
+      image: "vis:invoice", badge: "From $10,000",
+      headline: "Welcome to Ooble's OTC desk",
+      intro: "Hi {{prenom}},\nFor larger amounts, an advisor guides you from the quote to the moment your USDC arrive. One contact, a rate confirmed before you send the transfer.",
+      listTitle: "What the desk does for you",
+      services: ["Buy USDC in large volumes | /otc | iso:exchange", "Sell USDC for dollars | /otc | iso:transfer", "Business accounts | /otc | iso:bank", "Blockchain tracking of your transaction | /otc | iso:chart"].join("\n"),
+      tags: "USDC, BNB Chain, Polygon, Solana, Avalanche",
+      darkTitle: "Talk to an advisor today",
+      cta: "Make a request", ctaUrl: "/otc",
+      stepsEyebrow: "How it works",
+      stepsTitle: "Four steps, one contact",
+      steps: ["Your request | Amount and network, in a minute.", "The rate | An advisor confirms it.", "The transfer | To our bank details.", "Your USDC | Sent, with proof on the blockchain."].join("\n"),
+    },
+  },
+  body: (v, ctx) => {
+    const img = image(v.image);
+    const services = lines(v.services).slice(0, 5).map(([name, url, pic], i) => {
+      const im = image(pic || "iso:exchange");
+      return `<tr><td style="padding:0 14px;"><a href="${href(url)}" style="text-decoration:none;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${i ? `border-top:1px solid ${S6.grey};` : ""}"><tr>
+<td width="44" valign="middle" style="padding:14px 0;"><img src="${im.url}" width="36" alt="" style="display:block;width:36px;height:auto;border:0;"></td>
+<td class="s6-p" valign="middle" style="padding:14px 10px;font-family:${FONT};font-size:15.5px;font-weight:500;color:${S6.ink};">${esc(name ?? "")}</td>
+<td width="30" valign="middle" align="right">${s6Arrow(S6.paper, S6.ink, 28).replace("background:#ffffff;", `background:#ffffff;border:1.5px solid ${S6.ink};`)}</td></tr></table></a></td></tr>`;
+    }).join("");
+    const tags = (v.tags ?? "").split(",").map((t) => t.trim()).filter(Boolean).map((t) =>
+      `<span style="display:inline-block;margin:0 6px 8px 0;padding:5px 12px;border:1px solid #4a4a4a;border-radius:99px;font-family:${FONT};font-size:12px;color:${S6.cream};">${esc(t)}</span>`).join("");
+    const steps = lines(v.steps).slice(0, 4);
+    const step = (s: string[] | undefined, n: number, left: boolean) => s ? `<td width="50%" valign="top" style="padding:${left ? "0 7px 14px 0" : "0 0 14px 7px"};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${S6.paper}" style="background:${S6.paper};border:1px solid #e6e1d6;border-radius:18px;padding:20px 18px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td width="38" height="38" align="center" valign="middle" bgcolor="${S6.soft}" style="width:38px;height:38px;border-radius:99px;background:${S6.soft};font-family:${FONT};font-size:16px;font-weight:700;color:${S6.ink};">${n}</td></tr></table>
+<p class="s6-t" style="margin:16px 0 6px;font-family:${FONT};font-size:18px;font-weight:600;color:${S6.ink};">${esc(s[0] ?? "")}</p><p class="s6-p" style="margin:0;font-family:${FONT};font-size:14px;line-height:1.5;color:${S6.mute};">${esc(s[1] ?? "")}</p></td></tr></table></td>` : `<td width="50%"></td>`;
+    const paras = (v.intro ?? "").split("\n").map((p) => p.trim()).filter(Boolean).map((p, i) => `<p class="s6-p" style="margin:${i ? "6px" : "0"} 0 0;font-family:${FONT};font-size:15px;line-height:1.7;color:${S6.mute};">${rich(p, ctx)}</p>`).join("");
+    return [
+      `<tr><td bgcolor="${S6.ink}" style="background:${S6.ink};padding:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:22px 28px;">${brand(S6.paper)}</td><td width="150" bgcolor="${S6.ink2}" style="background:${S6.ink2};border-left:6px solid ${S6.yel};font-size:1px;">&nbsp;</td></tr></table></td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.paper}" style="background:${S6.paper};padding:22px 22px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${S6.ink}" style="background:${S6.ink};border-radius:18px;padding:14px 14px 0;text-align:center;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto 12px;"><tr><td bgcolor="${S6.ink3}" style="background:${S6.ink3};border-radius:99px;padding:6px 14px;font-family:${FONT};font-size:12.5px;color:${S6.paper};"><span style="color:${S6.yel};">&#9679;</span>&nbsp; ${esc(v.badge)}</td></tr></table>
+          <img class="fluid" src="${img.url}" width="528" alt="${esc(img.alt)}" style="display:block;width:528px;max-width:100%;height:auto;border:0;border-radius:12px 12px 0 0;">
+        </td></tr></table>
+      </td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.paper}" style="background:${S6.paper};padding:28px 32px 10px;">
+        <h1 class="s6-h" style="margin:0 0 14px;font-family:${FONT};font-size:30px;line-height:1.2;font-weight:600;letter-spacing:-0.03em;color:${S6.ink};">${rich(v.headline, ctx)}</h1>${paras}
+      </td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.paper}" style="background:${S6.paper};padding:20px 22px 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${S6.grey}" style="background:${S6.grey};border-radius:18px;padding:18px 8px 8px;">
+        <p class="s6-t" style="margin:0 0 10px;padding:0 14px;font-family:${FONT};font-size:18px;font-weight:600;color:${S6.ink};">${rich(v.listTitle, ctx)}</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${S6.paper}" style="background:${S6.paper};border-radius:14px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${services}</table></td></tr></table>
+      </td></tr></table></td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.paper}" style="background:${S6.paper};padding:0 22px 30px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${S6.ink}" style="background:${S6.ink};background-image:linear-gradient(135deg,#141414 55%,#3a3220);border-radius:18px;padding:26px 26px 28px;">
+        <div>${tags}</div>
+        <h2 class="s6-h2" style="margin:10px 0 20px;font-family:${FONT};font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-0.02em;color:${S6.paper};">${rich(v.darkTitle, ctx)}</h2>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${S6.yel}" style="background:${S6.yel};border-radius:10px;"><a class="s6-b" href="${href(v.ctaUrl)}" style="display:inline-block;padding:12px 20px;font-family:${FONT};font-size:14.5px;font-weight:600;color:${S6.ink};text-decoration:none;">${esc(v.cta)}&nbsp;&#8599;</a></td></tr></table>
+      </td></tr></table></td></tr>`,
+      `<tr><td class="px" align="center" bgcolor="${S6.grey}" style="background:${S6.grey};padding:40px 24px 26px;text-align:center;">
+        <p style="margin:0;font-family:${FONT};font-size:14px;color:${S6.ink};"><span style="display:inline-block;width:10px;height:10px;background:${S6.yel};border-radius:2px;"></span>&nbsp; ${esc(v.stepsEyebrow)}</p>
+        <h2 class="s6-h2" style="margin:14px 0 26px;font-family:${FONT};font-size:24px;line-height:1.3;font-weight:600;color:${S6.ink};">${rich(v.stepsTitle, ctx)}</h2>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="text-align:left;"><tr>${step(steps[0], 1, true)}${step(steps[1], 2, false)}</tr><tr>${step(steps[2], 3, true)}${step(steps[3], 4, false)}</tr></table>${gap(10)}
+        ${s6Btn(v.cta, v.ctaUrl, S6.ink, S6.paper, { radius: 10 })}
+      </td></tr>`,
+      s6Foot(ctx, S6.ink, S6.ink3, S6.paper, "#a9a59b"),
+    ].join("");
+  },
+};
+
+// 4. Suivi ─ bandeau dégradé, barre d'étapes, grand montant, résumé, carte produit, pied noir au grand logo.
+const suivi: CampaignTemplate = {
+  id: "suivi",
+  name: "Suivi de commande",
+  description: "Bandeau dégradé jaune, barre d'étapes, grand montant, résumé en lignes, une carte « à découvrir » avec illustration et un pied de page noir avec le nom Ooble en très grand.",
+  category: "Annonce",
+  swatch: ["#ffc94d", "#141414"],
+  isNew: true,
+  cardBg: S6.paper,
+  fields: [
+    F.subject, F.preheader,
+    { key: "stepsList", label: "Étapes de la barre", kind: "text", hint: "Quatre noms séparés par des virgules" },
+    { key: "current", label: "Étape en cours (1 à 4)", kind: "text" },
+    { key: "amount", label: "Grand montant", kind: "text" },
+    F.intro,
+    { key: "summaryTitle", label: "Titre du résumé", kind: "text" },
+    { key: "summary", label: "Résumé", kind: "lines", hint: "Une ligne par information : Libellé | valeur" },
+    F.cta, F.ctaUrl,
+    { key: "promoTitle", label: "Carte à découvrir : titre", kind: "text" },
+    { key: "promoCta", label: "Carte à découvrir : lien (texte)", kind: "text" },
+    { key: "promoUrl", label: "Carte à découvrir : lien", kind: "url" },
+    { key: "promoArt", label: "Carte à découvrir : illustration", kind: "image" },
+  ],
+  copy: {
+    fr: {
+      subject: "Votre commande avance",
+      preheader: "Paiement reçu : vos USDC sont en route.",
+      stepsList: "Reçue, Paiement, Envoi, Terminé",
+      current: "3",
+      amount: "1 250 $",
+      intro: "Merci {{prenom}} ! Votre paiement Interac est bien reçu. Vos USDC sont en route vers votre wallet.",
+      summaryTitle: "Résumé de la commande",
+      summary: ["Vous payez | 1 250,00 $", "Vous recevez | 912,40 USDC", "Réseau | Solana", "Taux | Garanti 15 min"].join("\n"),
+      cta: "Suivre ma commande", ctaUrl: "/app/activite",
+      promoTitle: "Revendre vos USDC, aussi simplement",
+      promoCta: "Découvrir", promoUrl: "/app/vendre",
+      promoArt: "iso:wallet",
+    },
+    en: {
+      subject: "Your order is moving",
+      preheader: "Payment received: your USDC are on their way.",
+      stepsList: "Received, Payment, Sending, Done",
+      current: "3",
+      amount: "$1,250",
+      intro: "Thank you {{prenom}}! Your Interac payment has been received. Your USDC are on their way to your wallet.",
+      summaryTitle: "Order summary",
+      summary: ["You pay | $1,250.00", "You receive | 912.40 USDC", "Network | Solana", "Rate | Locked 15 min"].join("\n"),
+      cta: "Track my order", ctaUrl: "/app/activite",
+      promoTitle: "Sell your USDC just as easily",
+      promoCta: "Discover", promoUrl: "/app/vendre",
+      promoArt: "iso:wallet",
+    },
+  },
+  body: (v, ctx) => {
+    const names = (v.stepsList ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 4);
+    const cur = Math.min(Math.max(parseInt(v.current ?? "1", 10) || 1, 1), names.length || 1);
+    const GREEN = "#1f9d6b";
+    const dots = names.map((n, i) => {
+      const done = i + 1 < cur, now = i + 1 === cur;
+      const bg = now ? GREEN : done ? "#cfcac0" : "#e6e2da";
+      const line = (side: "l" | "r") => (side === "l" && i === 0) || (side === "r" && i === names.length - 1) ? "" : `background:${i + (side === "l" ? 0 : 1) < cur ? "#cfcac0" : "#e6e2da"};`;
+      return `<td width="${Math.floor(100 / names.length)}%" align="center" valign="top" style="text-align:center;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height:34px;"><tr><td valign="middle" style="font-size:1px;line-height:1px;"><div style="height:3px;font-size:1px;line-height:3px;${line("l")}">&nbsp;</div></td><td width="${now ? 34 : 26}" valign="middle" style="width:${now ? 34 : 26}px;padding:0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;margin:0 auto;"><tr><td width="${now ? 34 : 26}" height="${now ? 34 : 26}" align="center" valign="middle" bgcolor="${bg}" style="width:${now ? 34 : 26}px;height:${now ? 34 : 26}px;border-radius:99px;background:${bg};color:#ffffff;font-family:Arial,sans-serif;font-size:${now ? 16 : 13}px;font-weight:700;line-height:1;">&#10003;</td></tr></table></td><td valign="middle" style="font-size:1px;line-height:1px;"><div style="height:3px;font-size:1px;line-height:3px;${line("r")}">&nbsp;</div></td></tr></table>
+<p class="s6-p" style="margin:10px 0 0;font-family:${FONT};font-size:13px;font-weight:${now ? 700 : 500};color:${now ? S6.ink : "#b3ada2"};">${esc(n)}</p></td>`;
+    }).join("");
+    const sum = lines(v.summary).slice(0, 6).map(([k, val], i, a) =>
+      `<tr><td class="s6-p" style="padding:13px 0;${i < a.length - 1 ? `border-bottom:1px solid ${S6.grey};` : ""}font-family:${FONT};font-size:14.5px;color:${S6.mute};">${esc(k ?? "")}</td><td class="s6-p" align="right" style="padding:13px 0;${i < a.length - 1 ? `border-bottom:1px solid ${S6.grey};` : ""}font-family:${FONT};font-size:14.5px;font-weight:600;color:${S6.ink};text-align:right;">${esc(val ?? "")}</td></tr>`).join("");
+    const art = image(v.promoArt);
+    return [
+      `<tr><td align="center" bgcolor="${S6.yel}" style="background:${S6.yel};background-image:linear-gradient(120deg,#ffc94d 0%,#ffe08a 45%,#fff3cf 100%);padding:38px 32px;text-align:center;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;"><tr><td valign="middle"><img src="${LOGO}" width="40" height="40" alt="" style="display:block;border-radius:10px;"></td><td valign="middle" style="padding-left:12px;font-family:${FONT};font-size:30px;font-weight:700;letter-spacing:-0.03em;color:${S6.ink};">Ooble</td></tr></table></td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.paper}" style="background:${S6.paper};padding:36px 30px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${dots}</tr></table></td></tr>`,
+      `<tr><td class="px" align="center" bgcolor="${S6.paper}" style="background:${S6.paper};padding:40px 40px 10px;text-align:center;">
+        <p class="s6-big" style="margin:0;font-family:${FONT};font-size:64px;line-height:1;font-weight:800;letter-spacing:-0.045em;color:${S6.ink};white-space:nowrap;">${esc(v.amount)}</p>
+        <p class="s6-p" style="margin:20px auto 0;max-width:420px;font-family:${FONT};font-size:16px;line-height:1.6;color:${S6.mute};">${rich(v.intro, ctx)}</p>
+      </td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.paper}" style="background:${S6.paper};padding:30px 42px 10px;">
+        <p class="s6-t" style="margin:0 0 6px;font-family:${FONT};font-size:18px;font-weight:700;color:${S6.ink};">${rich(v.summaryTitle, ctx)}</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${sum}</table>${gap(24)}
+        ${s6Btn(v.cta, v.ctaUrl, S6.ink, S6.paper, { radius: 10 })}
+      </td></tr>`,
+      `<tr><td class="px" bgcolor="${S6.paper}" style="background:${S6.paper};padding:30px 42px 42px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="${S6.grey}" style="background:${S6.grey};border-radius:18px;padding:24px 22px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td valign="middle" style="padding-right:10px;"><p class="s6-t" style="margin:0 0 16px;font-family:${FONT};font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:${S6.ink};">${rich(v.promoTitle, ctx)}</p><a href="${href(v.promoUrl)}" style="font-family:${FONT};font-size:15px;font-weight:700;color:${GREEN};text-decoration:none;">${esc(v.promoCta)}&nbsp;&rarr;</a></td>
+        <td width="140" valign="middle" align="right" class="s6-ic"><img class="s6-img" src="${art.url}" width="130" alt="${esc(art.alt)}" style="display:block;width:130px;max-width:100%;height:auto;border:0;margin:0 0 0 auto;"></td>
+      </tr></table></td></tr></table></td></tr>`,
+      `<tr><td class="px" align="center" bgcolor="#000000" style="background:#000000;padding:36px 32px 0;text-align:center;font-family:${FONT};">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 18px;"><tr><td valign="middle"><img src="${LOGO}" width="30" height="30" alt="" style="display:block;border-radius:8px;"></td><td valign="middle" style="padding-left:10px;font-size:20px;font-weight:700;color:#ffffff;">Ooble</td></tr></table>
+        <p style="margin:0;font-size:12.5px;line-height:1.7;color:#c9c5bc;">${COMPANY_LEGAL_NAME} · ${tr(COMPANY_ADDRESS.fr, COMPANY_ADDRESS.en)}<br>${tr("Inscrite auprès du CANAFE", "Registered with FINTRAC")} ${FINTRAC_MSB_NUMBER}</p>
+        <p style="margin:12px 0 0;font-size:12.5px;line-height:1.7;color:#c9c5bc;"><a href="${href("/faq")}" style="color:#ffffff;text-decoration:underline;">${tr("Centre d'aide", "Help centre")}</a> · <a href="${href("/contact")}" style="color:#ffffff;text-decoration:underline;">${tr("Nous joindre", "Contact us")}</a> · <a href="${esc(ctx.unsubscribeUrl)}" style="color:#ffffff;text-decoration:underline;">${tr("Se désabonner", "Unsubscribe")}</a></p>
+        <p class="s6-wm" style="margin:18px 0 -18px;font-size:150px;line-height:1;font-weight:800;letter-spacing:-0.06em;color:#26262a;white-space:nowrap;overflow:hidden;">Ooble</p>
+      </td></tr>`,
+    ].join("");
+  },
+};
+
+const SERIE_6: CampaignTemplate[] = [coupon, journal, desk, suivi];
+
+
 export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
   ...SIGNATURE,
   accueil1, accueil2, accueil3,
+  ...SERIE_6,
   ...SERIE_5, ...SERIE_4, ...SERIE_3,
   lancement, bienvenue, verifie, relanceKyc, retour, premierAchat, guideInterac, vendre,
   reseaux, otc, entreprises, affiche, quoiDeNeuf, nouveaute, lettre, fondateur,
