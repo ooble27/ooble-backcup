@@ -5,7 +5,7 @@
 // fois qu'il veut. Une fois la plateforme lancée (« Démarrer les activités »),
 // la réinitialisation est refusée pour toujours.
 //
-// Effacé : les commandes et leur historique, les virements Interac reçus,
+// Effacé : les commandes et leur historique, les demandes du Desk OTC, les virements Interac reçus,
 // les envois de cryptomonnaie, les dépôts reçus, les codes promo utilisés.
 // Détaché (gardé, sans lien vers la commande) : parrainages, tâches de l'équipe.
 // En option : la messagerie et les journaux (activité de l'équipe, assistant IA).
@@ -55,6 +55,7 @@ const RULES: Record<string, Rule> = {
   "payment_confirmations.order_id": { do: "wipe" },
   "blockchain_transactions.order_id": { do: "wipe" },
   "promo_redemptions.order_id": { do: "wipe" },
+  "otc_requests.order_id": { do: "wipe" }, // demandes du Desk OTC (achat et vente) : des tests avant le lancement
   "referrals.referred_order_id": { do: "unlink", also: { qualified_at: null } },
   "referrals.sponsor_order_id": { do: "unlink" },
   "team_tasks.order_id": { do: "unlink" },
@@ -71,7 +72,7 @@ const LABEL: Record<string, string> = {
   chain_deposits: "Dépôts reçus (ventes)", promo_redemptions: "Codes promo utilisés", payment_confirmations: "Confirmations de paiement",
   blockchain_transactions: "Transactions blockchain", mail_threads: "Conversations de la messagerie",
   ai_alerts: "Alertes de l'assistant IA", ai_calls: "Questions à l'assistant IA", admin_audit_log: "Journal d'activité de l'équipe",
-  referrals: "Parrainages", team_tasks: "Tâches de l'équipe",
+  referrals: "Parrainages", team_tasks: "Tâches de l'équipe", otc_requests: "Demandes du Desk OTC",
 };
 
 /** Tous les fichiers du dossier de stockage « kyc » (pièces, selfies, preuves d'adresse), sous-dossiers compris. */
