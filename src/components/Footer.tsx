@@ -87,7 +87,7 @@ const Footer = () => {
             <span>
               FINTRAC <span className="font-medium tabular-nums text-foreground/80">{FINTRAC_MSB_NUMBER}</span>
             </span>
-            {/* Permis de Revenu Québec (LESM art. 22.1), sous le numéro FINTRAC, bien lisible. */}
+            {/* Permis d’entreprise de services monétaires (LESM art. 22.1), affiché « MSB », sous le numéro FINTRAC. */}
             {ESM_PERMIT_NUMBER && (
               <span>
                 {t("footer.esmPermit")} <span className="font-medium tabular-nums text-foreground/80">{ESM_PERMIT_NUMBER}</span>
