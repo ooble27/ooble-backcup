@@ -2155,6 +2155,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          no_min_order: boolean
           test_account: boolean
           account_type: Database["public"]["Enums"]["account_type"]
           business_address: string | null
@@ -2177,6 +2178,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          no_min_order?: boolean
           test_account?: boolean
           account_type?: Database["public"]["Enums"]["account_type"]
           business_address?: string | null
@@ -2199,6 +2201,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          no_min_order?: boolean
           test_account?: boolean
           account_type?: Database["public"]["Enums"]["account_type"]
           business_address?: string | null

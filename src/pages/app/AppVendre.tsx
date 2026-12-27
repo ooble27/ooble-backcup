@@ -18,7 +18,7 @@ import { createOrder, getAllowance, orderRef, peekAllowance, type TradeAllowance
 import { amountText, parseAmount, toCad, toUsdt, type Unit } from "@/lib/tradeAmounts";
 import { sendEmail, notifyStaffOfNewOrder } from "@/lib/email";
 import { getMyProfile, peekMyProfile } from "@/lib/profile";
-import { useTestAccount } from "@/lib/profile";
+import { useNoMinOrder, useTestAccount } from "@/lib/profile";
 import { useAuth } from "@/lib/auth";
 import { getLang, useT } from "@/lib/i18n";
 import { useOtcVisible } from "@/lib/otc";
@@ -99,7 +99,8 @@ const AppVendreForm = () => {
   // tests : ni minimum, ni plafond (la base les exempte aussi).
   // Compte de test : de 2 $ à 200 $ par jour (même règle en base).
   const test = !!useTestAccount(user?.id);
-  const minCad = isStaff ? 0 : test ? 2 : tradeMinCad;
+  const noMin = useNoMinOrder(user?.id);
+  const minCad = isStaff ? 0 : test || noMin ? 2 : tradeMinCad;
   const maxCad = isStaff ? Infinity : Math.floor(Math.min(test ? 200 : tradeDailyMaxCad, allowance?.remaining ?? tradeDailyMaxCad));
   const blocked = !isStaff && allowance !== null && maxCad < minCad;
 

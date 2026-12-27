@@ -19,6 +19,8 @@ export interface MyProfile {
   businessStatus: KycDbStatus;
   /** Compte de test (activé par un admin) : achats et ventes ouverts, de 2 $ à 200 $ par jour. */
   testAccount: boolean;
+  /** Minimum de commande ramené à 2 $ (réglé par un administrateur). */
+  noMinOrder: boolean;
 }
 
 /**
@@ -45,7 +47,7 @@ export async function getMyProfile(): Promise<MyProfile | null> {
 async function fetchMyProfile(uid: string): Promise<MyProfile | null> {
   const { data, error } = await supabase
     .from("profiles")
-    .select("full_name, email, sell_ref, interac_question, interac_answer, account_type, business_name, business_number, business_address, business_phone, business_status, test_account")
+    .select("full_name, email, sell_ref, interac_question, interac_answer, account_type, business_name, business_number, business_address, business_phone, business_status, test_account, no_min_order")
     .eq("id", uid)
     .maybeSingle();
   if (error || !data) return null;
@@ -76,6 +78,7 @@ async function fetchMyProfile(uid: string): Promise<MyProfile | null> {
     businessPhone: data.business_phone,
     businessStatus: data.business_status,
     testAccount: !!data.test_account,
+    noMinOrder: !!data.no_min_order,
   };
 }
 
@@ -88,6 +91,17 @@ function generateInteracQA(uid: string) {
 }
 
 /** Compte de test ? Lu dans le profil déjà chargé, puis relu en arrière-plan (null : pas encore connu). */
+/** Compte sans minimum de commande (2 $). */
+export function useNoMinOrder(uid: string | null | undefined): boolean {
+  const [on, setOn] = useState<boolean>(() => !!peekMyProfile(uid)?.noMinOrder);
+  useEffect(() => {
+    let live = true;
+    if (uid) getMyProfile().then((p) => { if (live) setOn(!!p?.noMinOrder); });
+    return () => { live = false; };
+  }, [uid]);
+  return on;
+}
+
 export function useTestAccount(uid: string | null | undefined): boolean | null {
   const [on, setOn] = useState<boolean | null>(() => { const p = peekMyProfile(uid); return p ? p.testAccount : null; });
   useEffect(() => {

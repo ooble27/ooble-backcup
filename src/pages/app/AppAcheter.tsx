@@ -15,7 +15,7 @@ import { createOrder, getAllowance, orderRef, peekAllowance, type TradeAllowance
 import { amountText, parseAmount, toCad, toUsdt, type Unit } from "@/lib/tradeAmounts";
 import { sendEmail, notifyStaffOfNewOrder } from "@/lib/email";
 import { useAuth } from "@/lib/auth";
-import { useTestAccount } from "@/lib/profile";
+import { useNoMinOrder, useTestAccount } from "@/lib/profile";
 import { getLang, useT } from "@/lib/i18n";
 import { STAFF_TEST_MIN_CAD } from "@/lib/config";
 import { useOtcVisible } from "@/lib/otc";
@@ -74,7 +74,8 @@ const AppAcheterForm = () => {
   const test = !!useTestAccount(user?.id);
   const maxCad = Math.floor(Math.min(test ? 200 : tradeDailyMaxCad, allowance?.remaining ?? tradeDailyMaxCad));
   // L'équipe peut faire de petits achats de test (dès 2 $).
-  const minCad = isStaff || test ? STAFF_TEST_MIN_CAD : tradeMinCad;
+  const noMin = useNoMinOrder(user?.id);
+  const minCad = isStaff || test || noMin ? STAFF_TEST_MIN_CAD : tradeMinCad;
   const blocked = allowance !== null && maxCad < minCad;
 
   // Avantage (parrainage ou code promo) : le taux affiché en tient compte ; la base l'applique.
