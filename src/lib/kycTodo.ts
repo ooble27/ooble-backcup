@@ -12,9 +12,9 @@ export function useKycTodo(on: boolean): KycTodo {
   const [n, setN] = useState<KycTodo>(EMPTY);
   useEffect(() => {
     if (!on) { setN(EMPTY); return; }
+    // `supabase.from` doit être appelé sur le client (le détacher perd `this` et fait planter la page).
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const from = supabase.from as any;
-    const count = (table: string) => from(table).select("id", { count: "exact", head: true }).eq("status", "pending")
+    const count = (table: string) => (supabase as any).from(table).select("id", { count: "exact", head: true }).eq("status", "pending")
       .then(({ count: c }: { count: number | null }) => c ?? 0, () => 0);
     const get = () => Promise.all([count("kyc_verifications"), count("business_verifications")])
       .then(([person, business]) => setN({ person, business, total: person + business }));

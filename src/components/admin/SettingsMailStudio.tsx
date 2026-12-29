@@ -107,7 +107,7 @@ export function useMailDesigns() {
   const reload = useCallback(async () => {
     // Les courriels du desk OTC ont leurs tables jumelles (otc_mail_designs, otc_mail_texts).
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const otcFrom = supabase.from as any;
+    const otcFrom = (supabase as any).from.bind(supabase);
     const [looks, words, otcLooks, otcWords] = await Promise.all([
       supabase.from("mail_designs").select("kind, style"),
       supabase.from("mail_texts").select("kind, lang, subject, heading, lead, button"),
@@ -334,7 +334,7 @@ function MailEditor({ kind, rows, texts, globalStyle, onBack, onOpen, reload }: 
     const stamp = { updated_at: new Date().toISOString(), updated_by: auth.session?.user?.id ?? null };
     const otc = isOtcKind(kind);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const from = supabase.from as any;
+    const from = (supabase as any).from.bind(supabase);
     const results: { error: { message: string } | null }[] = await Promise.all([
       from(otc ? "otc_mail_designs" : "mail_designs").upsert({ kind, style: styleToDb(style), ...stamp }),
       ...langs.map(({ lang: l, t }) => from(otc ? "otc_mail_texts" : "mail_texts").upsert({ kind, lang: l, ...t, ...stamp })),
