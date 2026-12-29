@@ -1,0 +1,88 @@
+import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import { useLang } from "@/lib/i18n";
+import { ARTICLES, ARTICLE_TOPICS, type ArticleTopic } from "@/lib/articles";
+import { HELP_COLORS } from "@/lib/faq";
+
+/* « Apprendre » : tous les articles, regroupés par thème. */
+
+const Wrap = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
+  <div className={`mx-auto max-w-[1200px] px-6 sm:px-10 ${className}`}>{children}</div>
+);
+
+const TOPIC_COLOR: Record<ArticleTopic, string> = { buy: HELP_COLORS.sun, learn: HELP_COLORS.mint, networks: HELP_COLORS.peach, safety: HELP_COLORS.coral };
+const ORDER: ArticleTopic[] = ["buy", "learn", "networks", "safety"];
+
+const Learn = () => {
+  const [lang] = useLang();
+  const fr = lang === "fr";
+  const [first, ...rest] = ARTICLES;
+
+  return (
+    <div className="ink-neutral app-type min-h-screen bg-background tracking-[-0.015em]">
+      <Header />
+      <main>
+        <Wrap className="pb-10 pt-20 lg:pt-24">
+          <p className="animate-up text-[12px] uppercase tracking-[0.16em] text-muted-foreground">{fr ? "Apprendre" : "Learn"}</p>
+          <h1 className="animate-up mt-6 max-w-[900px] font-display text-[2.6rem] font-semibold leading-[0.98] tracking-[-0.055em] [animation-delay:80ms] sm:text-[4rem] lg:text-[5rem]">
+            {fr ? "Tout comprendre sur l'USDC" : "Everything about USDC"}
+            <span style={{ color: HELP_COLORS.coral }}>.</span>
+          </h1>
+          <p className="animate-up mt-6 max-w-[560px] text-[16px] leading-[1.7] text-muted-foreground [animation-delay:140ms]">
+            {fr
+              ? "Acheter et vendre des USDC au Canada, choisir son réseau, éviter les arnaques : des guides clairs, écrits par l'équipe Ooble."
+              : "Buying and selling USDC in Canada, picking a network, avoiding scams: clear guides written by the Ooble team."}
+          </p>
+        </Wrap>
+
+        <Wrap>
+          <Link to={`/apprendre/${first.slug}`} className="group grid gap-6 rounded-[32px] p-8 text-[#14110f] sm:p-12 lg:grid-cols-[1.4fr_1fr] lg:items-end" style={{ background: HELP_COLORS.sun }}>
+            <div>
+              <p className="text-[12px] uppercase tracking-[0.16em]">{fr ? "Pour commencer" : "Start here"} · {first.minutes} min</p>
+              <p className="mt-5 font-display text-[2rem] font-semibold leading-[1.02] tracking-[-0.05em] sm:text-[3rem]">{first.copy[lang].title}</p>
+            </div>
+            <div>
+              <p className="text-[15.5px] leading-[1.65]">{first.copy[lang].description}</p>
+              <span className="mt-5 inline-flex items-center gap-2 text-[15px] font-medium">
+                {fr ? "Lire le guide" : "Read the guide"} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" strokeWidth={2} />
+              </span>
+            </div>
+          </Link>
+        </Wrap>
+
+        {ORDER.map((topic) => {
+          const list = rest.filter((a) => a.topic === topic);
+          if (!list.length) return null;
+          return (
+            <section key={topic}>
+              <Wrap className="pt-16 lg:pt-20">
+                <h2 className="flex items-center gap-3 font-display text-[1.6rem] font-semibold tracking-[-0.04em] sm:text-[2rem]">
+                  <span className="h-4 w-4 rounded-full" style={{ background: TOPIC_COLOR[topic] }} aria-hidden />
+                  {ARTICLE_TOPICS[topic][lang]}
+                </h2>
+                <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {list.map((a) => (
+                    <Link key={a.slug} to={`/apprendre/${a.slug}`} className="group flex flex-col rounded-[24px] border p-6 transition-colors hover:border-foreground/40">
+                      <span className="font-display text-[1.35rem] font-semibold leading-[1.15] tracking-[-0.035em]">{a.copy[lang].title}</span>
+                      <span className="mt-3 line-clamp-3 text-[14.5px] leading-[1.6] text-muted-foreground">{a.copy[lang].description}</span>
+                      <span className="mt-auto flex items-center justify-between pt-6 text-[14px]">
+                        <span className="text-muted-foreground">{a.minutes} min</span>
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" strokeWidth={1.8} />
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </Wrap>
+            </section>
+          );
+        })}
+        <div className="h-16" />
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default Learn;

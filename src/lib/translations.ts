@@ -6,6 +6,7 @@ const dict = {
   "nav.home": { fr: "Accueil", en: "Home" },
   "nav.networks": { fr: "Réseaux", en: "Networks" },
   "nav.faq": { fr: "FAQ", en: "FAQ" },
+  "nav.learn": { fr: "Apprendre", en: "Learn" },
   "nav.contact": { fr: "Contact", en: "Contact" },
   "nav.otc": { fr: "Desk OTC", en: "OTC desk" },
   "footer.payInterac": { fr: "Payer par Interac", en: "Paying with Interac" },

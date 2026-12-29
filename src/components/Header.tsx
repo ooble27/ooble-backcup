@@ -22,6 +22,7 @@ const Header = ({ inverted }: { inverted?: boolean }) => {
     { to: "/", label: t("nav.home") },
     { to: "/entreprises", label: t("nav.business") },
     { to: "/otc", label: t("nav.otc") },
+    { to: "/apprendre", label: t("nav.learn") },
     { to: "/faq", label: t("nav.faq") },
     { to: "/contact", label: t("nav.contact") },
   ];

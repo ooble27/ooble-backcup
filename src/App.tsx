@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import Index from "./pages/Index";
 import FAQ from "./pages/FAQ";
 import FAQCategory from "./pages/FAQCategory";
+import Learn from "./pages/Learn";
+import Article from "./pages/Article";
 import Guide from "./pages/Guide";
 import GuideDetail from "./pages/GuideDetail";
 import Contact from "./pages/Contact";
@@ -85,6 +87,8 @@ export const AppRoutes = () => (
         <Route path="/" element={<Index />} />
         <Route path="/faq" element={<FAQ />} />
         <Route path="/faq/:slug" element={<FAQCategory />} />
+        <Route path="/apprendre" element={<Learn />} />
+        <Route path="/apprendre/:slug" element={<Article />} />
         <Route path="/guide" element={<Guide />} />
         <Route path="/guide/:slug" element={<GuideDetail />} />
         <Route path="/contact" element={<Contact />} />

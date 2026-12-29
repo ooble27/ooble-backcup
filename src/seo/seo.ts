@@ -1,4 +1,5 @@
 import { FAQ_CATEGORIES } from "@/lib/faq";
+import { ARTICLES, plainText } from "@/lib/articles";
 import { COMPANY_ADDRESS, COMPANY_LEGAL_NAME, ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER } from "@/lib/legal";
 import { GUIDES, guideKey, guideMedia } from "@/lib/guides";
 import { t } from "@/lib/translations";
@@ -93,6 +94,18 @@ const PAGES: Record<string, { fr: Copy; en: Copy; noindex?: boolean }> = {
       title: "Help Center: Buying and Selling USDC in Canada | Ooble",
       description:
         "Fees, limits, identity verification, Interac transfers, networks and security: every answer about buying and selling USDC in Canada with Ooble.",
+    },
+  ),
+  "/apprendre": page(
+    {
+      title: "Apprendre : guides pour acheter des USDC au Canada | Ooble",
+      description:
+        "Acheter et vendre des USDC au Canada, payer par Interac, choisir son réseau, éviter les arnaques : des guides clairs écrits par l'équipe Ooble.",
+    },
+    {
+      title: "Learn: Guides to Buying USDC in Canada | Ooble",
+      description:
+        "Buying and selling USDC in Canada, paying with Interac, picking a network, avoiding scams: clear guides written by the Ooble team.",
     },
   ),
   "/guide": page(
@@ -203,6 +216,7 @@ const CRUMB: Record<string, Record<Lang, string>> = {
 
 const home = (lang: Lang): [string, string] => [lang === "fr" ? "Accueil" : "Home", "/"];
 const helpCrumb = (lang: Lang): [string, string] => [lang === "fr" ? "Centre d'aide" : "Help Center", "/faq"];
+const learnCrumb = (lang: Lang): [string, string] => [lang === "fr" ? "Apprendre" : "Learn", "/apprendre"];
 const guideCrumb = (lang: Lang): [string, string] => [lang === "fr" ? "Guides vidéo" : "Video guides", "/guide"];
 
 /** Données de référencement d'une page (chemin sans /en), ou null si inconnue. */
@@ -243,6 +257,7 @@ export function seoFor(rawPath: string, lang: Lang): Seo | null {
       seo.jsonLd = [crumbs(lang, [home(lang), [CRUMB[path][lang], path]])];
     }
     if (path === "/faq") seo.jsonLd = [crumbs(lang, [home(lang), helpCrumb(lang)])];
+    if (path === "/apprendre") seo.jsonLd = [crumbs(lang, [home(lang), learnCrumb(lang)])];
     if (path === "/guide") seo.jsonLd = [crumbs(lang, [home(lang), guideCrumb(lang)])];
     return seo;
   }
@@ -266,6 +281,40 @@ export function seoFor(rawPath: string, lang: Lang): Seo | null {
           })),
         },
         crumbs(lang, [home(lang), helpCrumb(lang), [name, path]]),
+      ],
+    };
+  }
+
+  const learn = path.match(/^\/apprendre\/([^/]+)$/);
+  if (learn) {
+    const a = ARTICLES.find((x) => x.slug === learn[1]);
+    if (!a) return null;
+    const c = a.copy[lang];
+    return {
+      title: `${c.seoTitle} | Ooble`,
+      description: c.description,
+      path,
+      ogType: "article",
+      jsonLd: [
+        {
+          "@type": "Article",
+          headline: c.title,
+          description: c.description,
+          inLanguage: lang === "fr" ? "fr-CA" : "en-CA",
+          datePublished: a.published,
+          dateModified: a.updated,
+          mainEntityOfPage: urlFor(path, lang),
+          image: OG_IMAGE[lang],
+          author: { "@id": `${SITE}/#org` },
+          publisher: ORG,
+        },
+        ...(c.faq.length
+          ? [{
+              "@type": "FAQPage",
+              mainEntity: c.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: plainText(f.a) } })),
+            }]
+          : []),
+        crumbs(lang, [home(lang), learnCrumb(lang), [c.title, path]]),
       ],
     };
   }
@@ -309,6 +358,7 @@ export function publicPaths(): string[] {
     ...Object.keys(PAGES).filter((p) => !PAGES[p].noindex),
     ...FAQ_CATEGORIES.map((c) => `/faq/${c.slug}`),
     ...GUIDES.map((g) => `/guide/${g.slug}`),
+    ...ARTICLES.map((a) => `/apprendre/${a.slug}`),
   ];
 }
 
