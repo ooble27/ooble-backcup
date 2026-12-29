@@ -109,7 +109,7 @@ const Article = () => {
           </nav>
         </Wrap>
 
-        <article>
+        <article className="[overflow-wrap:anywhere]">
           <Wrap className="pb-6 pt-14 lg:pt-20">
             <div className="mx-auto max-w-[760px]">
               <p className="animate-up flex items-center gap-3 text-[13px] uppercase tracking-[0.16em] text-muted-foreground">

@@ -65,14 +65,21 @@ const Learn = () => {
           if (!list.length) return null;
           return (
             <section key={topic}>
-              <Wrap className="pt-16 lg:pt-20">
-                <h2 className="flex items-center gap-3 font-display text-[1.6rem] font-semibold tracking-[-0.04em] sm:text-[2rem]">
-                  <span className="h-4 w-4 rounded-full" style={{ background: TOPIC_COLOR[topic] }} aria-hidden />
-                  {ARTICLE_TOPICS[topic][lang]}
-                </h2>
-                <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <Wrap className="pt-12 sm:pt-16 lg:pt-20">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+                  <h2 className="flex items-center gap-3 font-display text-[1.6rem] font-semibold tracking-[-0.04em] sm:text-[2rem]">
+                    <span className="h-4 w-4 rounded-full" style={{ background: TOPIC_COLOR[topic] }} aria-hidden />
+                    {ARTICLE_TOPICS[topic][lang]}
+                  </h2>
+                  <span className="shrink-0 pl-7 text-[13px] text-muted-foreground sm:pb-1 sm:pl-0">
+                    {list.length} guide{list.length > 1 ? "s" : ""}
+                    {list.length > 1 && <span className="md:hidden"> · {fr ? "glissez" : "swipe"} →</span>}
+                  </span>
+                </div>
+                {/* Téléphone : une rangée qui défile au doigt (la carte suivante dépasse) ; tablette et ordinateur : grille. */}
+                <div className="-mx-6 mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-px-6 px-6 pb-1 sm:-mx-10 sm:scroll-px-10 sm:px-10 md:mx-0 md:grid md:snap-none md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-3">
                   {list.map((a) => (
-                    <Link key={a.slug} to={`/apprendre/${a.slug}`} className="group flex flex-col overflow-hidden rounded-[24px] border transition-colors hover:border-foreground/40">
+                    <Link key={a.slug} to={`/apprendre/${a.slug}`} className="group flex w-[82%] max-w-[340px] shrink-0 snap-start flex-col overflow-hidden rounded-[24px] border transition-colors hover:border-foreground/40 md:w-auto md:max-w-none">
                       <img src={articleImage(a.slug, lang, "card")} width={800} height={420} alt="" loading="lazy" className="aspect-[40/21] w-full object-cover" />
                       <div className="flex flex-1 flex-col p-6">
                       <span className="font-display text-[1.35rem] font-semibold leading-[1.15] tracking-[-0.035em]">{a.copy[lang].title}</span>
