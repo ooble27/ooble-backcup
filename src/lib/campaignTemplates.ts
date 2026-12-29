@@ -8,6 +8,7 @@
  *
  * Syntaxe des champs texte :
  *   {{prenom}}  → prénom du destinataire ({{firstname}} marche aussi)
+ *   {{entreprise}} → raison sociale d'un compte entreprise (sinon « votre entreprise »)
  *   **mot**     → mot en gras (ou en couleur selon le modèle)
  *   retour à la ligne → saut de ligne
  * Champs « lignes » : une entrée par ligne, colonnes séparées par « | ».
@@ -240,6 +241,8 @@ export interface TemplateField {
 
 export interface RenderCtx {
   prenom: string;
+  /** Raison sociale d'un compte entreprise ({{entreprise}}) ; vide → « votre entreprise ». */
+  entreprise?: string;
   email: string;
   unsubscribeUrl: string;
   lang: EmailLang;
@@ -291,7 +294,11 @@ function vars(s: string, ctx: RenderCtx): string {
     out = out.replace(/^\s*\{\{\s*(prenom|firstname)\s*\}\}\s*[,:]?\s*(.)/i, (_m, _v, c: string) => c.toUpperCase());
     out = out.replace(/,?\s*\{\{\s*(prenom|firstname)\s*\}\}/gi, "");
   }
-  return out.replace(NAME_VAR, ctx.prenom.trim()).replace(/\{\{\s*email\s*\}\}/gi, ctx.email);
+  const biz = (ctx.entreprise ?? "").trim() || (ctx.lang === "en" ? "your business" : "votre entreprise");
+  return out.replace(NAME_VAR, ctx.prenom.trim()).replace(/\{\{\s*email\s*\}\}/gi, ctx.email)
+    // En tête de phrase, « votre entreprise » prend la majuscule.
+    .replace(/\{\{\s*(entreprise|company)\s*\}\}/gi, (_m, _v, at: number, all: string) =>
+      /^\s*$|[.!?]\s*$/.test(all.slice(0, at).replace(/\*+$/, "")) ? biz.charAt(0).toUpperCase() + biz.slice(1) : biz);
 }
 
 /** Texte saisi → HTML sûr : variables, **gras**, sauts de ligne. */
@@ -497,6 +504,7 @@ a{text-decoration:none;}
   .px{padding-left:22px!important;padding-right:22px!important;}
   .stack{display:block!important;width:100%!important;padding-left:0!important;padding-right:0!important;}
   .stack-px{display:block!important;width:100%!important;box-sizing:border-box!important;padding-left:22px!important;padding-right:22px!important;}
+  .hide-s{display:none!important;}
   .otc-b{padding-top:16px!important;padding-bottom:16px!important;border-right:0!important;border-bottom:1px solid #222224!important;}
   .h1{font-size:32px!important;line-height:1.1!important;}
   .big{font-size:68px!important;}
@@ -830,6 +838,124 @@ const relanceKyc: CampaignTemplate = {
   },
   cardBg: "#fff3cf",
   body: (v, ctx) => lancement.body(v, ctx),
+};
+
+const relanceKyb: CampaignTemplate = {
+  id: "relance-kyb",
+  name: "Dossier d'entreprise",
+  description: "En-tête vert forêt, liste des documents à fournir, étapes après l'envoi. Pour les comptes entreprise pas encore vérifiés ; le nom de l'entreprise s'insère tout seul.",
+  category: "Relance",
+  isNew: true,
+  swatch: [K.forest, K.sun],
+  cardBg: K.cream,
+  fields: [
+    F.subject, F.preheader,
+    { key: "badge", label: "Pastille", kind: "text" },
+    F.headline, F.intro, F.cta, F.ctaUrl,
+    { key: "image", label: "Illustration", kind: "image" },
+    { key: "listTitle", label: "Titre de la liste", kind: "text" },
+    { key: "list", label: "Documents", kind: "lines", hint: "Un document par ligne : Titre | description" },
+    { key: "stats", label: "Chiffres", kind: "lines", hint: "Trois lignes : Chiffre | légende" },
+    { key: "stepsTitle", label: "Titre des étapes", kind: "text" },
+    { key: "steps", label: "Étapes", kind: "lines", hint: "Une étape par ligne (utilisez **mot** pour le gras)" },
+    { key: "cta2", label: "Bouton final", kind: "text" },
+    { key: "cta2Url", label: "Lien du bouton final", kind: "url" },
+  ],
+  copy: {
+    fr: {
+      subject: "{{entreprise}} : il ne manque que le dossier d'entreprise",
+      preheader: "Envoyez-le une seule fois, et les achats et ventes d'USDC s'ouvrent pour l'entreprise.",
+      badge: "Dossier d'entreprise",
+      headline: "**{{entreprise}}** est presque prête à échanger des USDC.",
+      intro: "{{prenom}}, le compte est ouvert, mais l'entreprise doit être vérifiée avant sa première transaction : la loi canadienne l'exige. Le dossier se remplit en ligne, une seule fois.",
+      cta: "Compléter le dossier",
+      ctaUrl: "/app/entreprise",
+      image: "iso:bank",
+      listTitle: "Le dossier de {{entreprise}}",
+      list: [
+        "Statuts de l'entreprise | Acte constitutif ou certificat d'immatriculation, avec le numéro d'entreprise (NEQ au Québec).",
+        "Administrateurs et propriétaires | Le registre des administrateurs, et chaque personne qui détient 25 % ou plus.",
+        "Preuve d'adresse | Facture ou relevé de moins de 3 mois au nom de l'entreprise, avec l'adresse du siège.",
+        "Identité du responsable | La personne qui gère le compte vérifie aussi sa propre identité, une seule fois.",
+      ].join("\n"),
+      stats: ["1 fois | Pour toujours", "Desk OTC | Pour les gros montants", "CANAFE | Ooble y est inscrite"].join("\n"),
+      stepsTitle: "Après l'envoi",
+      steps: [
+        "**Notre équipe examine le dossier** et vous écrit si une pièce manque.",
+        "**Vous recevez la confirmation** par courriel dès que l'entreprise est vérifiée.",
+        "**Les achats et ventes s'ouvrent** au nom de l'entreprise, par Interac en dollars canadiens, et le Desk OTC prend en charge les montants importants.",
+      ].join("\n"),
+      cta2: "Vérifier l'entreprise maintenant",
+      cta2Url: "/app/entreprise",
+    },
+    en: {
+      subject: "{{entreprise}}: only the business file is missing",
+      preheader: "Send it once, and USDC buying and selling opens for the business.",
+      badge: "Business file",
+      headline: "**{{entreprise}}** is almost ready to trade USDC.",
+      intro: "{{prenom}}, the account is open, but the business must be verified before its first transaction: Canadian law requires it. You fill in the file online, just once.",
+      cta: "Complete the file",
+      ctaUrl: "/app/entreprise",
+      image: "iso:bank",
+      listTitle: "The file for {{entreprise}}",
+      list: [
+        "Corporate documents | Articles of incorporation or registration certificate, with the business number (NEQ in Québec).",
+        "Directors and owners | The register of directors, and every person who owns 25% or more.",
+        "Proof of address | A bill or statement under 3 months old in the business's name, showing the head office address.",
+        "Account manager's ID | The person who runs the account also verifies their own identity, just once.",
+      ].join("\n"),
+      stats: ["Once | For good", "OTC desk | For large amounts", "FINTRAC | Ooble is registered"].join("\n"),
+      stepsTitle: "After you send it",
+      steps: [
+        "**Our team reviews the file** and writes to you if anything is missing.",
+        "**You get a confirmation** by email as soon as the business is verified.",
+        "**Buying and selling open** in the business's name, by Interac in Canadian dollars, and the OTC desk handles large amounts.",
+      ].join("\n"),
+      cta2: "Verify the business now",
+      cta2Url: "/app/entreprise",
+    },
+  },
+  body: (v, ctx) => {
+    const todo = tr("À fournir", "To provide");
+    const rows = lines(v.list).map(([t, d], i, arr) =>
+      `<tr><td style="padding:18px 20px;${i < arr.length - 1 ? `border-bottom:1px solid ${K.line};` : ""}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td width="26" valign="top" style="padding-top:2px;"><div style="width:20px;height:20px;border:2px solid ${K.forest};border-radius:6px;"></div></td>
+        <td valign="top" style="padding-left:14px;">
+          <p style="margin:0;font-family:${FONT};font-size:15px;font-weight:600;color:${K.ink};">${rich(t, ctx)}</p>
+          <p style="margin:4px 0 0;font-family:${FONT};font-size:13.5px;line-height:1.5;color:${K.body};">${rich(d, ctx)}</p>
+        </td>
+        <td width="96" valign="top" align="right" class="hide-s">${pill(todo, K.peach, K.coralDeep)}</td>
+      </tr></table></td></tr>`,
+    ).join("");
+    const stats = lines(v.stats).map(([n, l]) =>
+      `<td align="center" valign="top" style="padding:0 6px;"><p style="margin:0;font-family:${FONT};font-size:22px;font-weight:700;letter-spacing:-0.02em;color:${K.forest};">${esc(n ?? "")}</p><p style="margin:4px 0 0;font-family:${FONT};font-size:12.5px;color:${K.mute};">${esc(l ?? "")}</p></td>`,
+    ).join("");
+    const steps = lines(v.steps).map(([t], i) =>
+      `<tr><td width="40" valign="top" style="padding:0 0 18px;">${dot(String(i + 1), K.sun, K.ink, 32)}</td>
+        <td valign="top" style="padding:5px 0 18px 14px;font-family:${FONT};font-size:14.5px;line-height:1.55;color:${K.cream};">${rich(t, ctx, `color:${K.sun};font-weight:600;`)}</td></tr>`,
+    ).join("");
+    return [
+      `<tr><td bgcolor="${K.forest}" style="background:${K.forest};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td class="stack-px" width="58%" valign="top" style="padding:28px 0 34px 32px;">
+          ${brand(K.cream)}
+          ${gap(20)}
+          ${pill(esc(v.badge), K.sun, K.ink)}
+          ${gap(16)}
+          ${h1(rich(v.headline, ctx, `color:${K.sun};font-weight:700;`), K.cream, 30)}
+          ${gap(14)}
+          ${para(rich(v.intro, ctx), "#cfe9de", 15)}
+          ${gap(22)}
+          ${btn(v.cta, v.ctaUrl, K.sun, K.ink, { size: 14 })}
+        </td>
+        <td class="stack" width="42%" valign="middle" align="center" style="padding:20px 16px 20px 0;">${art(image(v.image || "iso:bank"), 220)}</td>
+      </tr></table></td></tr>`,
+      P("34px 32px 0", `${h2(rich(v.listTitle, ctx))}${gap(16)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff;border:1px solid ${K.line};border-radius:16px;">${rows}</table>`),
+      P("26px 32px 0", `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${K.mint};border-radius:16px;"><tr><td style="padding:20px 8px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${stats}</tr></table></td></tr></table>`),
+      P("26px 32px 0", box(`${h2(rich(v.stepsTitle, ctx), K.cream, 20)}${gap(18)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${steps}</table>`, K.ink, { pad: "26px 24px 10px", radius: 18 })),
+      `<tr><td class="px" align="center" style="padding:30px 32px 36px;">${btn(v.cta2, v.cta2Url, K.forest, K.cream)}</td></tr>`,
+      footer(ctx, { bg: K.cream, color: K.mute, link: K.forest, links: [[tr("Entreprises", "Business"), "/entreprises"], [tr("Desk OTC", "OTC desk"), "/otc"], [tr("Nous joindre", "Contact us"), "/contact"]] }),
+    ].join("");
+  },
 };
 
 const reseaux: CampaignTemplate = {
@@ -5598,7 +5724,7 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
   accueil1, accueil2, accueil3,
   ...SERIE_6,
   ...SERIE_5, ...SERIE_4, ...SERIE_3,
-  lancement, bienvenue, verifie, relanceKyc, retour, premierAchat, guideInterac, vendre,
+  lancement, bienvenue, verifie, relanceKyc, relanceKyb, retour, premierAchat, guideInterac, vendre,
   reseaux, otc, entreprises, affiche, quoiDeNeuf, nouveaute, lettre, fondateur,
   faq, appli, securite, alerte, avis, conditions, evenement, sondage, fetes,
 ];

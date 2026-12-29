@@ -100,6 +100,9 @@ export interface ClientDirectoryEntry {
   email: string;
   kycStatus: KycStatus;
   accountType: AccountType;
+  /** Compte entreprise : statut du dossier d'entreprise et raison sociale. */
+  businessStatus?: KycStatus | null;
+  businessName?: string | null;
   /** Langue choisie dans l'app (null si jamais enregistrée). */
   lang?: "fr" | "en" | null;
   /** Province ou région d'inscription (code, ex. « QC »). */
@@ -126,7 +129,7 @@ export async function fetchClientDirectory(limit = 200_000): Promise<ClientDirec
   const [data, origins] = await Promise.all([
     fetchAll((a, b) => supabase
       .from("profiles")
-      .select("id, full_name, email, kyc_status, account_type, preferred_lang" as "id, full_name, email, kyc_status, account_type")
+      .select("id, full_name, email, kyc_status, account_type, preferred_lang, business_status, business_name" as "id, full_name, email, kyc_status, account_type")
       .not("email", "is", null)
       .order("full_name", { ascending: true })
       .order("id")
@@ -147,6 +150,8 @@ export async function fetchClientDirectory(limit = 200_000): Promise<ClientDirec
         email: p.email as string,
         kycStatus: p.kyc_status,
         accountType: p.account_type,
+        businessStatus: (p as unknown as { business_status?: KycStatus | null }).business_status ?? null,
+        businessName: (p as unknown as { business_name?: string | null }).business_name ?? null,
         lang: lang === "fr" || lang === "en" ? lang : null,
         region: regionOf.get(p.id) ?? null,
       };

@@ -7,7 +7,7 @@ import { regionName, countryName } from "@/lib/origin";
 import { C, FONT } from "./adminTheme";
 import { Button } from "./ui";
 import { prefetchClient } from "@/lib/clientProfileCache";
-import { Avatar, DataTable, EmptyState, Pill, SearchField, Tabs, Toolbar, TwoLine, type Column, type Tone } from "./layout";
+import { Avatar, DataTable, EmptyState, FilterChips, Pill, SearchField, Tabs, Toolbar, TwoLine, type Column, type Tone } from "./layout";
 import { ClientsPopulation } from "./viz";
 
 /*
@@ -41,7 +41,8 @@ interface Client {
   origin_late: boolean | null;
 }
 
-type Filter = "all" | "verified" | "pending" | "unverified" | "business" | "buyers" | "staff";
+type Filter = "all" | "verified" | "pending" | "unverified" | "buyers" | "staff";
+type Kind = "person" | "business";
 type Sort = "recent" | "volume" | "active" | "name";
 
 const VERIF: Record<string, [string, Tone]> = {
@@ -86,6 +87,9 @@ export default function ClientsPanel({ onOpen }: { onOpen: (userId: string, name
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  // Deux espaces séparés : les particuliers et les entreprises (comme la page Vérifications).
+  const [kind, setKindRaw] = useState<Kind>("person");
+  const setKind = (k: Kind) => { setKindRaw(k); if (k === "business" && filter === "staff") setFilter("all"); };
   const [region, setRegion] = useState("all");
   const [sort, setSort] = useState<Sort>("recent");
 
@@ -97,14 +101,15 @@ export default function ClientsPanel({ onOpen }: { onOpen: (userId: string, name
   const all = rows ?? [];
   const clients = all.filter((c) => !c.is_staff);
 
+  const biz = kind === "business";
+  const inKind = (c: Client) => (c.account_type === "business") === biz;
   const filters: { id: Filter; label: string; test: (c: Client) => boolean }[] = [
-    { id: "all", label: "Tous", test: (c) => !c.is_staff },
-    { id: "verified", label: "Vérifiés", test: (c) => !c.is_staff && verifOf(c) === "approved" },
-    { id: "pending", label: "En attente", test: (c) => !c.is_staff && verifOf(c) === "pending" },
-    { id: "unverified", label: "Non vérifiés", test: (c) => !c.is_staff && ["not_started", "rejected"].includes(verifOf(c)) },
-    { id: "business", label: "Entreprises", test: (c) => !c.is_staff && c.account_type === "business" },
-    { id: "buyers", label: "Ont commandé", test: (c) => !c.is_staff && c.orders > 0 },
-    { id: "staff", label: "Équipe", test: (c) => c.is_staff },
+    { id: "all", label: biz ? "Toutes" : "Tous", test: (c) => !c.is_staff && inKind(c) },
+    { id: "verified", label: biz ? "Vérifiées" : "Vérifiés", test: (c) => !c.is_staff && inKind(c) && verifOf(c) === "approved" },
+    { id: "pending", label: "En attente", test: (c) => !c.is_staff && inKind(c) && verifOf(c) === "pending" },
+    { id: "unverified", label: biz ? "Non vérifiées" : "Non vérifiés", test: (c) => !c.is_staff && inKind(c) && ["not_started", "rejected"].includes(verifOf(c)) },
+    { id: "buyers", label: "Ont commandé", test: (c) => !c.is_staff && inKind(c) && c.orders > 0 },
+    ...(biz ? [] : [{ id: "staff" as const, label: "Équipe", test: (c: Client) => c.is_staff }]),
   ];
 
   const regions = useMemo(() => {
@@ -136,11 +141,11 @@ export default function ClientsPanel({ onOpen }: { onOpen: (userId: string, name
     };
     return out.sort(by[sort]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, filter, region, q, sort]);
+  }, [all, filter, region, q, sort, kind]);
 
   const exportCsv = () => {
     const url = URL.createObjectURL(new Blob([toCsv(list)], { type: "text/csv;charset=utf-8" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `ooble-clients-${new Date().toISOString().slice(0, 10)}.csv` });
+    const a = Object.assign(document.createElement("a"), { href: url, download: `ooble-${biz ? "entreprises" : "clients"}-${new Date().toISOString().slice(0, 10)}.csv` });
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -150,13 +155,13 @@ export default function ClientsPanel({ onOpen }: { onOpen: (userId: string, name
   const tags = (c: Client) => (
     <>
       {c.is_staff && <Pill>Équipe</Pill>}
-      {c.account_type === "business" && <Pill>Entreprise</Pill>}
+      {c.account_type === "business" && !biz && <Pill>Entreprise</Pill>}
       {c.closed_at && <Pill tone="danger">Fermé</Pill>}
     </>
   );
 
   const columns: Column<Client>[] = [
-    { key: "name", header: "Client", sort: (c) => nameOf(c),
+    { key: "name", header: biz ? "Entreprise" : "Client", sort: (c) => nameOf(c),
       render: (c) => <TwoLine lead={<Avatar name={nameOf(c)} />} primary={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>{nameOf(c)} {tags(c)}</span>} secondary={c.email} /> },
     { key: "place", header: "Lieu", hideBelow: 1100, sort: (c) => placeOf(c) ?? "",
       render: (c) => <TwoLine primary={<span style={{ color: placeOf(c) ? C.t2 : C.t3 }}>{placeOf(c) ?? "Inconnu"}{c.origin_late && placeOf(c) ? " *" : ""}</span>} secondary={sourceOf(c) ?? undefined} /> },
@@ -176,11 +181,18 @@ export default function ClientsPanel({ onOpen }: { onOpen: (userId: string, name
 
       {err && <p style={{ margin: "16px 0 0", color: C.dangerText, fontSize: 13 }}>{err}</p>}
 
-      <Tabs style={{ marginTop: 28 }} value={filter} onChange={setFilter}
+      <div style={{ marginTop: 28 }}>
+        <FilterChips value={kind} onChange={setKind} options={[
+          { id: "person", label: `Particuliers${rows ? ` · ${clients.filter((c) => c.account_type !== "business").length}` : ""}` },
+          { id: "business", label: `Entreprises${rows ? ` · ${clients.filter((c) => c.account_type === "business").length}` : ""}` },
+        ]} />
+      </div>
+
+      <Tabs style={{ marginTop: 18 }} value={filter} onChange={setFilter}
         items={filters.map((f) => ({ id: f.id, label: f.label, count: rows ? all.filter(f.test).length : undefined }))} />
 
       <Toolbar right={<Button size="sm" variant="ghost" onClick={exportCsv} disabled={!rows} icon={<Download style={{ width: 14, height: 14 }} />}>Exporter</Button>}>
-        <SearchField value={q} onChange={setQ} placeholder="Nom, courriel, téléphone, ville, source" width={320} />
+        <SearchField value={q} onChange={setQ} placeholder={biz ? "Raison sociale, responsable, courriel, ville" : "Nom, courriel, téléphone, ville, source"} width={320} />
         <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Province ou pays" className="ui-input" style={selectStyle}>
           <option value="all">Toutes les provinces et pays</option>
           {regions.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
@@ -195,14 +207,14 @@ export default function ClientsPanel({ onOpen }: { onOpen: (userId: string, name
 
       {!rows ? <p style={{ padding: "40px 0", textAlign: "center", fontSize: 13.5, color: C.t3 }}>Chargement…</p> : (
         <DataTable
-          key={`${filter}:${sort}`}
+          key={`${kind}:${filter}:${sort}`}
           rows={list}
           columns={columns}
           rowKey={(c) => c.id}
           onRowIntent={(c) => prefetchClient(c.id)}
           onRowClick={(c) => onOpen(c.id, nameOf(c))}
           pageSize={60}
-          empty={<EmptyState icon={Users} title="Aucun client" text="Aucun client ne correspond à cette recherche." />}
+          empty={<EmptyState icon={Users} title={biz ? "Aucune entreprise" : "Aucun client"} text={biz ? "Aucune entreprise ne correspond à cette recherche." : "Aucun client ne correspond à cette recherche."} />}
           mobile={(c) => (
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <Avatar name={nameOf(c)} size={36} />

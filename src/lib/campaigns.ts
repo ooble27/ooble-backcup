@@ -16,6 +16,7 @@ export type CampaignSegment =
   | "kyc_pending"
   | "not_verified"
   | "business"
+  | "business_unverified"
   | "manual";
 
 export type CampaignDesign = "announcement" | "promotion" | "update";
@@ -66,6 +67,7 @@ export const SEGMENT_LABEL: Record<CampaignSegment, string> = {
   kyc_pending: "KYC en attente",
   not_verified: "Identité non vérifiée",
   business: "Comptes entreprise",
+  business_unverified: "Entreprises non vérifiées",
   manual: "Sélection manuelle",
 };
 

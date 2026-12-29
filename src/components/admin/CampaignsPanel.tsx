@@ -63,6 +63,8 @@ interface Recipient {
   fullName: string;
   lang?: EmailLang | null;
   region?: string | null;
+  /** Raison sociale (comptes entreprise) : remplit {{entreprise}}. */
+  business?: string | null;
 }
 
 type ByLang = Record<EmailLang, TemplateValues>;
@@ -81,7 +83,7 @@ function manualRecipient(email: string): Recipient {
 }
 
 function recipientFromClient(c: ClientDirectoryEntry): Recipient {
-  return { id: c.id, email: c.email, firstName: c.firstName, fullName: c.fullName, lang: c.lang ?? null, region: c.region ?? null };
+  return { id: c.id, email: c.email, firstName: c.firstName, fullName: c.fullName, lang: c.lang ?? null, region: c.region ?? null, business: c.accountType === "business" ? (c.businessName ?? null) : null };
 }
 
 const dateFmt = new Intl.DateTimeFormat("fr-CA", {
@@ -95,6 +97,7 @@ function filterBySegment(clients: ClientDirectoryEntry[], segment: CampaignSegme
     case "kyc_pending":  return clients.filter((c) => c.kycStatus === "pending");
     case "not_verified": return clients.filter((c) => c.kycStatus !== "approved");
     case "business":     return clients.filter((c) => c.accountType === "business");
+    case "business_unverified": return clients.filter((c) => c.accountType === "business" && c.businessStatus !== "approved");
     case "manual":       return [];
   }
 }
@@ -105,6 +108,7 @@ const SEGMENTS: { id: CampaignSegment; icon: typeof Users; label: string }[] = [
   { id: "not_verified", icon: UserX,       label: "Non vérifiés" },
   { id: "kyc_pending",  icon: Clock,       label: "En attente" },
   { id: "business",     icon: Building2,   label: "Entreprises" },
+  { id: "business_unverified", icon: Building2, label: "Entreprises non vérifiées" },
 ];
 
 /** Langue d'envoi d'un destinataire. */
@@ -133,7 +137,7 @@ const unsubscribeUrl = (lang: EmailLang, token?: string) =>
 
 async function sendTemplate(templateId: string, values: TemplateValues, lang: EmailLang, r: Recipient, token: string | undefined, subjectPrefix = "") {
   const url = unsubscribeUrl(lang, token);
-  const out = renderTemplate(templateId, values, { prenom: r.firstName || "", email: r.email, unsubscribeUrl: url, lang });
+  const out = renderTemplate(templateId, values, { prenom: r.firstName || "", entreprise: r.business ?? "", email: r.email, unsubscribeUrl: url, lang });
   return sendCampaignEmail({
     to: r.email,
     subject: `${subjectPrefix}${out.subject}`,
@@ -146,15 +150,15 @@ async function sendTemplate(templateId: string, values: TemplateValues, lang: Em
 /** Aperçu : prénom d'exemple, liens ouverts dans un nouvel onglet. */
 function previewHtml(templateId: string, values: TemplateValues, lang: EmailLang, prenom?: string): string {
   const { html } = renderTemplate(templateId, values, {
-    prenom: prenom ?? (lang === "en" ? "Sarah" : "Awa"), email: "client@exemple.ca", unsubscribeUrl: unsubscribeUrl(lang), lang,
+    prenom: prenom ?? (lang === "en" ? "Sarah" : "Awa"), entreprise: "Change Express Inc.", email: "client@exemple.ca", unsubscribeUrl: unsubscribeUrl(lang), lang,
   });
   return html.replace("<head>", '<head><base target="_blank">');
 }
 
 function previewSubject(templateId: string, values: TemplateValues, lang: EmailLang, prenom?: string) {
-  const out = renderTemplate(templateId, values, { prenom: prenom ?? (lang === "en" ? "Sarah" : "Awa"), email: "", unsubscribeUrl: "", lang });
+  const out = renderTemplate(templateId, values, { prenom: prenom ?? (lang === "en" ? "Sarah" : "Awa"), entreprise: "Change Express Inc.", email: "", unsubscribeUrl: "", lang });
   const v = { ...defaultsFor(templateId, lang), ...values };
-  return { subject: out.subject, preheader: (v.preheader ?? "").replace(/\{\{\s*(prenom|firstname)\s*\}\}/gi, prenom ?? (lang === "en" ? "Sarah" : "Awa")) };
+  return { subject: out.subject, preheader: (v.preheader ?? "").replace(/\{\{\s*(prenom|firstname)\s*\}\}/gi, prenom ?? (lang === "en" ? "Sarah" : "Awa")).replace(/\{\{\s*(entreprise|company)\s*\}\}/gi, "Change Express Inc.") };
 }
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -1023,7 +1027,7 @@ function CampaignComposer({ templateId, startLang, onClose, onChangeTemplate, me
       const l = langFor(r, sendLang, unknownLang);
       const token = map.get(r.email.toLowerCase())?.token;
       const url = unsubscribeUrl(l, token);
-      const out = renderTemplate(templateId, byLang[l], { prenom: r.firstName || "", email: r.email, unsubscribeUrl: url, lang: l });
+      const out = renderTemplate(templateId, byLang[l], { prenom: r.firstName || "", entreprise: r.business ?? "", email: r.email, unsubscribeUrl: url, lang: l });
       sends.push({ email: r.email, userId: r.id ?? null, lang: l, subject: out.subject, html: out.html, text: out.text, unsubscribeUrl: url });
       perLang[l] += 1;
       if (i % 25 === 0) setProgress({ done: i + 1, total: targets.length });

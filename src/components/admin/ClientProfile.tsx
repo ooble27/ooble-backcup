@@ -23,6 +23,9 @@ import ClientTestAccount from "./ClientTestAccount";
 import ClientLimit from "./ClientLimit";
 import ClientWallets from "./ClientWallets";
 import ClientBusinessLink from "./ClientBusinessLink";
+import ClientIdentity from "./ClientIdentity";
+import { useAuth } from "@/lib/auth";
+import { tabsFor } from "@/lib/roles";
 import { assetSymbol } from "@/lib/assets";
 
 interface Props {
@@ -67,6 +70,9 @@ const ClientProfile = ({ userId, clientName, onOpenOrder }: Props) => {
   // Registre du client : Administrateur et Conformité.
   const can = useCan();
   const canRegister = can("register.export");
+  // Pièces d'identité et documents d'entreprise : les membres qui ont accès à Vérifications.
+  const { roles } = useAuth();
+  const canIdentity = tabsFor(roles).has("kyc");
   const [regBusy, setRegBusy] = useState(false);
   // Deux colonnes à partir de 1280 px (comme la grille xl) ; en dessous, une seule.
   const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches);
@@ -180,6 +186,11 @@ const ClientProfile = ({ userId, clientName, onOpenOrder }: Props) => {
       <p style={{ margin: "10px 0 0", fontSize: 12.5, lineHeight: 1.55, color: C.t3 }}>Le courriel du compte est le seul destinataire des ventes.</p>
     </Block>
   );
+  const identity_ = profile && canIdentity ? (
+    <Block title={profile.accountType === "business" ? "Vérification de l'entreprise et documents" : "Identité et documents"}>
+      <ClientIdentity userId={userId} business={profile.accountType === "business"} />
+    </Block>
+  ) : null;
   const wallets_ = <Block title="Portefeuilles connus"><ClientWallets userId={userId} /></Block>;
   const notes_ = <Block title="Notes internes"><ClientNotes userId={userId} /></Block>;
   const tasks_ = <Block title="Tâches"><LinkedTasks clientId={userId} clientName={name} onOpenOrder={onOpenOrder} /></Block>;
@@ -272,6 +283,7 @@ const ClientProfile = ({ userId, clientName, onOpenOrder }: Props) => {
               à droite les coordonnées, Interac, l'accès, la limite, l'entreprise et le risque.
               Téléphone et tablette (une colonne) : coordonnées, Interac et portefeuilles sous les
               commandes, puis notes et accès ; chronologie et score de risque tout en bas. */}
+          {identity_}
           {wide ? <>{notes_}{tasks_}{wallets_}{chrono}</> : <>{coord_}{interac_}{wallets_}</>}
           {history && <ClientOrdersHistory clientName={name} orders={orders} onClose={() => setHistory(false)} onOpenOrder={onOpenOrder} />}
         </div>
