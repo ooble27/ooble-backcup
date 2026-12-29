@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { useLang } from "@/lib/i18n";
-import { ARTICLES, ARTICLE_TOPICS, type ArticleTopic } from "@/lib/articles";
+import { ARTICLES, ARTICLE_TOPICS, articleImage, type ArticleTopic } from "@/lib/articles";
 import { HELP_COLORS } from "@/lib/faq";
 
 /* « Apprendre » : tous les articles, regroupés par thème. */
@@ -38,17 +38,25 @@ const Learn = () => {
         </Wrap>
 
         <Wrap>
-          <Link to={`/apprendre/${first.slug}`} className="group grid gap-6 rounded-[32px] p-8 text-[#14110f] sm:p-12 lg:grid-cols-[1.4fr_1fr] lg:items-end" style={{ background: HELP_COLORS.sun }}>
-            <div>
+          <Link to={`/apprendre/${first.slug}`} className="group grid items-center gap-8 rounded-[32px] p-6 text-[#14110f] sm:p-10 lg:grid-cols-[1fr_1.1fr]" style={{ background: HELP_COLORS.sun }}>
+            <div className="order-2 lg:order-1">
               <p className="text-[12px] uppercase tracking-[0.16em]">{fr ? "Pour commencer" : "Start here"} · {first.minutes} min</p>
-              <p className="mt-5 font-display text-[2rem] font-semibold leading-[1.02] tracking-[-0.05em] sm:text-[3rem]">{first.copy[lang].title}</p>
-            </div>
-            <div>
-              <p className="text-[15.5px] leading-[1.65]">{first.copy[lang].description}</p>
-              <span className="mt-5 inline-flex items-center gap-2 text-[15px] font-medium">
+              <p className="mt-5 font-display text-[2rem] font-semibold leading-[1.02] tracking-[-0.05em] sm:text-[2.8rem]">{first.copy[lang].title}</p>
+              <p className="mt-5 max-w-[460px] text-[15.5px] leading-[1.65]">{first.copy[lang].description}</p>
+              <span className="mt-6 inline-flex h-12 items-center gap-2 rounded-full bg-[#14110f] px-6 text-[15px] font-medium text-white">
                 {fr ? "Lire le guide" : "Read the guide"} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" strokeWidth={2} />
               </span>
             </div>
+            <img
+              src={articleImage(first.slug, lang)}
+              srcSet={`${articleImage(first.slug, lang, "card")} 800w, ${articleImage(first.slug, lang)} 1600w`}
+              sizes="(min-width: 1024px) 560px, 100vw"
+              width={1600}
+              height={840}
+              alt={first.copy[lang].title}
+              fetchPriority="high"
+              className="order-1 aspect-[40/21] w-full rounded-[22px] object-cover ring-1 ring-black/10 lg:order-2"
+            />
           </Link>
         </Wrap>
 
@@ -64,13 +72,16 @@ const Learn = () => {
                 </h2>
                 <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {list.map((a) => (
-                    <Link key={a.slug} to={`/apprendre/${a.slug}`} className="group flex flex-col rounded-[24px] border p-6 transition-colors hover:border-foreground/40">
+                    <Link key={a.slug} to={`/apprendre/${a.slug}`} className="group flex flex-col overflow-hidden rounded-[24px] border transition-colors hover:border-foreground/40">
+                      <img src={articleImage(a.slug, lang, "card")} width={800} height={420} alt="" loading="lazy" className="aspect-[40/21] w-full object-cover" />
+                      <div className="flex flex-1 flex-col p-6">
                       <span className="font-display text-[1.35rem] font-semibold leading-[1.15] tracking-[-0.035em]">{a.copy[lang].title}</span>
                       <span className="mt-3 line-clamp-3 text-[14.5px] leading-[1.6] text-muted-foreground">{a.copy[lang].description}</span>
                       <span className="mt-auto flex items-center justify-between pt-6 text-[14px]">
                         <span className="text-muted-foreground">{a.minutes} min</span>
                         <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" strokeWidth={1.8} />
                       </span>
+                      </div>
                     </Link>
                   ))}
                 </div>

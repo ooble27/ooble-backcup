@@ -1,5 +1,5 @@
 import { FAQ_CATEGORIES } from "@/lib/faq";
-import { ARTICLES, plainText } from "@/lib/articles";
+import { ARTICLES, articleImage, plainText } from "@/lib/articles";
 import { COMPANY_ADDRESS, COMPANY_LEGAL_NAME, ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER } from "@/lib/legal";
 import { GUIDES, guideKey, guideMedia } from "@/lib/guides";
 import { t } from "@/lib/translations";
@@ -295,6 +295,7 @@ export function seoFor(rawPath: string, lang: Lang): Seo | null {
       description: c.description,
       path,
       ogType: "article",
+      image: `${SITE}${articleImage(a.slug, lang, "og")}`,
       jsonLd: [
         {
           "@type": "Article",
@@ -304,7 +305,7 @@ export function seoFor(rawPath: string, lang: Lang): Seo | null {
           datePublished: a.published,
           dateModified: a.updated,
           mainEntityOfPage: urlFor(path, lang),
-          image: OG_IMAGE[lang],
+          image: `${SITE}${articleImage(a.slug, lang, "og")}`,
           author: { "@id": `${SITE}/#org` },
           publisher: ORG,
         },

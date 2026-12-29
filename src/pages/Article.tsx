@@ -4,7 +4,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import RichText from "@/components/learn/RichText";
 import { useLang } from "@/lib/i18n";
-import { ARTICLE_TOPICS, articleBySlug, type Block } from "@/lib/articles";
+import { ARTICLE_TOPICS, articleBySlug, articleImage, type Block } from "@/lib/articles";
 import { HELP_COLORS } from "@/lib/faq";
 
 /* Un article de la rubrique « Apprendre » : lecture en une colonne,
@@ -90,6 +90,17 @@ const Article = () => {
                 {fr ? "Mis à jour le" : "Updated"} <time dateTime={a.updated}>{date}</time> · {fr ? "L'équipe Ooble" : "The Ooble team"}
               </p>
 
+              <img
+                src={articleImage(a.slug, lang)}
+                srcSet={`${articleImage(a.slug, lang, "card")} 800w, ${articleImage(a.slug, lang)} 1600w`}
+                sizes="(min-width: 860px) 760px, 100vw"
+                width={1600}
+                height={840}
+                alt={c.title}
+                fetchPriority="high"
+                className="mt-10 aspect-[40/21] w-full rounded-[24px] object-cover"
+              />
+
               <div className="mt-4 text-[16.5px] leading-[1.8] text-muted-foreground">
                 {c.body.map((b, i) => <BlockView key={i} b={b} />)}
               </div>
@@ -133,7 +144,9 @@ const Article = () => {
               <p className="text-[13px] uppercase tracking-[0.16em] text-muted-foreground">{fr ? "À lire aussi" : "Read next"}</p>
               <div className="mt-6 grid gap-4 md:grid-cols-3">
                 {related.map((r) => (
-                  <Link key={r.slug} to={`/apprendre/${r.slug}`} className="group flex flex-col rounded-[24px] border p-6 transition-colors hover:border-foreground/40">
+                  <Link key={r.slug} to={`/apprendre/${r.slug}`} className="group flex flex-col overflow-hidden rounded-[24px] border transition-colors hover:border-foreground/40">
+                    <img src={articleImage(r.slug, lang, "card")} width={800} height={420} alt="" loading="lazy" className="aspect-[40/21] w-full object-cover" />
+                    <div className="flex flex-1 flex-col p-6">
                     <span className="flex items-center gap-2 text-[12px] uppercase tracking-[0.14em] text-muted-foreground">
                       <span className="h-2.5 w-2.5 rounded-full" style={{ background: TOPIC_COLOR[r.topic] }} aria-hidden />
                       {ARTICLE_TOPICS[r.topic][lang]}
@@ -142,6 +155,7 @@ const Article = () => {
                     <span className="mt-auto flex items-center gap-1.5 pt-6 text-[14px] font-medium">
                       {fr ? "Lire" : "Read"} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" strokeWidth={1.8} />
                     </span>
+                    </div>
                   </Link>
                 ))}
               </div>

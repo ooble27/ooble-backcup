@@ -903,3 +903,7 @@ export const articleBySlug = (slug: string) => ARTICLES.find((a) => a.slug === s
 
 /** Le texte sans balisage (données structurées). */
 export const plainText = (text: string) => text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1");
+
+/** Image de couverture d'un article (public/learn), générée dans le style des miniatures Ooble. */
+export const articleImage = (slug: string, lang: Lang, size: "full" | "card" | "og" = "full") =>
+  `/learn/${slug}-${lang}${size === "card" ? "-800.webp" : size === "og" ? "-og.jpg" : ".webp"}`;
