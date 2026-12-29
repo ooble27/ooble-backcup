@@ -1,5 +1,5 @@
 import { FAQ_CATEGORIES } from "@/lib/faq";
-import { ARTICLES, articleImage, plainText } from "@/lib/articles";
+import { ARTICLES, articleImage, articleVideo, plainText } from "@/lib/articles";
 import { COMPANY_ADDRESS, COMPANY_LEGAL_NAME, ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER } from "@/lib/legal";
 import { GUIDES, guideKey, guideMedia } from "@/lib/guides";
 import { t } from "@/lib/translations";
@@ -307,6 +307,17 @@ export function seoFor(rawPath: string, lang: Lang): Seo | null {
           mainEntityOfPage: urlFor(path, lang),
           image: `${SITE}${articleImage(a.slug, lang, "og")}`,
           author: { "@id": `${SITE}/#org` },
+          publisher: ORG,
+        },
+        {
+          "@type": "VideoObject",
+          name: c.title,
+          description: c.description,
+          inLanguage: lang === "fr" ? "fr-CA" : "en-CA",
+          thumbnailUrl: [`${SITE}${articleVideo(a.slug, lang, "wide").poster}`, `${SITE}${articleVideo(a.slug, lang, "tall").poster}`],
+          contentUrl: `${SITE}${articleVideo(a.slug, lang, "wide").src}`,
+          uploadDate: `${a.updated}T12:00:00-05:00`,
+          duration: "PT15S",
           publisher: ORG,
         },
         ...(c.faq.length

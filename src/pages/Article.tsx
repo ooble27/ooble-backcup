@@ -4,7 +4,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import RichText from "@/components/learn/RichText";
 import { useLang } from "@/lib/i18n";
-import { ARTICLE_TOPICS, anchor, articleBySlug, articleImage, type Block } from "@/lib/articles";
+import { ARTICLE_TOPICS, anchor, articleBySlug, articleImage, articleVideo, type Block } from "@/lib/articles";
 import { HELP_COLORS } from "@/lib/faq";
 
 /* Un article de la rubrique « Apprendre » : lecture en une colonne,
@@ -145,6 +145,30 @@ const Article = () => {
                     </li>
                   ))}
                 </ul>
+              </section>
+
+              <section aria-label={fr ? "La vidéo de 15 secondes" : "The 15-second video"} className="mt-10">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                  {fr ? "En 15 secondes" : "In 15 seconds"}
+                </p>
+                <video
+                  controls
+                  playsInline
+                  preload="none"
+                  poster={articleVideo(a.slug, lang, "wide").poster}
+                  className="mt-3 hidden aspect-video w-full rounded-[24px] bg-[#141414] sm:block"
+                >
+                  <source src={articleVideo(a.slug, lang, "wide").src} type="video/mp4" />
+                </video>
+                <video
+                  controls
+                  playsInline
+                  preload="none"
+                  poster={articleVideo(a.slug, lang, "tall").poster}
+                  className="mx-auto mt-3 block aspect-[9/16] w-full max-w-[360px] rounded-[24px] bg-[#141414] sm:hidden"
+                >
+                  <source src={articleVideo(a.slug, lang, "tall").src} type="video/mp4" />
+                </video>
               </section>
 
               {toc.length > 3 && (

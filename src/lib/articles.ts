@@ -59,3 +59,9 @@ export const anchor = (s: string) =>
 /** Image de couverture d'un article (public/learn), générée dans le style des miniatures Ooble. */
 export const articleImage = (slug: string, lang: Lang, size: "full" | "card" | "og" = "full") =>
   `/learn/${slug}-${lang}${size === "card" ? "-800.webp" : size === "og" ? "-og.jpg" : ".webp"}`;
+
+/** Vidéo de 15 s de l'article : "wide" (16:9, tablette et ordinateur) ou "tall" (9:16, téléphone). */
+export const articleVideo = (slug: string, lang: Lang, format: "wide" | "tall") => {
+  const base = `/learn/video/${slug}-${lang}-${format === "wide" ? "169" : "916"}`;
+  return { src: `${base}.mp4`, poster: `${base}.jpg` };
+};
