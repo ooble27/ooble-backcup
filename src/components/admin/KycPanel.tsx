@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { takeKycStart } from "@/lib/kycStart";
 import { fetchCached, peek, put } from "@/lib/adminCache";
 import { Check, ChevronLeft, ChevronRight, ScanFace, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -461,7 +462,7 @@ const PersonKycPanel = () => {
 
 /* ─── Particuliers / Entreprises ─── */
 const KycPanel = () => {
-  const [kind, setKind] = useState<"person" | "business">("person");
+  const [kind, setKind] = useState<"person" | "business">(takeKycStart);
   return (
     <div>
       <div style={{ marginBottom: 20 }}>

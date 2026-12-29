@@ -283,7 +283,7 @@ export async function setChecklistItem(id: string, changes: { done?: boolean; ev
 
 // ─────────────── Registre ───────────────
 
-export type RegisterKind = "operations" | "identites" | "interac" | "envois" | "declarations" | "alertes";
+export type RegisterKind = "operations" | "identites" | "entreprises" | "interac" | "envois" | "declarations" | "alertes";
 
 export interface RegisterStats {
   operations: number;
@@ -291,6 +291,8 @@ export interface RegisterStats {
   identites: number;
   identites_ok: number;
   entreprises: number;
+  entreprises_dossiers: number;
+  entreprises_ok: number;
   interac: number;
   envois: number;
   declarations: number;
@@ -317,11 +319,12 @@ const csvCell = (v: unknown) => {
  * dans Excel en français). Renvoie le nombre de lignes.
  */
 export async function downloadRegister(kind: RegisterKind, from?: string, to?: string, format: "pdf" | "detail" | "csv" = "pdf"): Promise<number> {
-  const { data, error } = await db.rpc("compliance_register", {
-    _kind: kind,
-    _from: from ? new Date(`${from}T00:00:00`).toISOString() : null,
-    _to: to ? new Date(`${to}T23:59:59.999`).toISOString() : null,
-  });
+  const _from = from ? new Date(`${from}T00:00:00`).toISOString() : null;
+  const _to = to ? new Date(`${to}T23:59:59.999`).toISOString() : null;
+  // Les entreprises ont leur propre registre (dossier d'entreprise, propriétaires, décision).
+  const { data, error } = kind === "entreprises"
+    ? await db.rpc("compliance_register_business", { _from, _to })
+    : await db.rpc("compliance_register", { _kind: kind, _from, _to });
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as Record<string, unknown>[];
   if (format !== "csv") {
@@ -349,14 +352,16 @@ export async function downloadRegister(kind: RegisterKind, from?: string, to?: s
  * l'index et le détail dans un même PDF (le volume d'un seul client reste raisonnable).
  */
 export async function downloadClientRegister(userId: string, clientName: string): Promise<number> {
-  const kinds: RegisterKind[] = ["operations", "identites", "alertes"];
-  const results = await Promise.all(kinds.map(async (k) => {
-    const { data, error } = await db.rpc("compliance_register_client", { _user: userId, _kind: k });
+  const kinds: RegisterKind[] = ["operations", "identites", "entreprises", "alertes"];
+  const results = (await Promise.all(kinds.map(async (k) => {
+    const { data, error } = k === "entreprises"
+      ? await db.rpc("compliance_register_business", { _user: userId })
+      : await db.rpc("compliance_register_client", { _user: userId, _kind: k });
     if (error) throw new Error(error.message);
     return [k, (data ?? []) as Record<string, unknown>[]] as const;
-  }));
+  }))).filter(([k, rows]) => k !== "entreprises" || rows.length > 0); // la rubrique entreprise seulement pour un compte entreprise
   const [{ buildClientRegisterPdf, registerFileName }, { RECORD_RETENTION_YEARS }] = await Promise.all([import("@/lib/registerPdf"), import("@/lib/compliance")]);
-  const label: Record<string, string> = { operations: "Opérations", identites: "Vérifications d'identité", alertes: "Alertes" };
+  const label: Record<string, string> = { operations: "Opérations", identites: "Vérifications d'identité", entreprises: "Vérification d'entreprise", alertes: "Alertes" };
   const bytes = await buildClientRegisterPdf(clientName, results.map(([k, rows]) => ({ kind: k, rows, heading: label[k] })), RECORD_RETENTION_YEARS);
   const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" }));
   const a = document.createElement("a");

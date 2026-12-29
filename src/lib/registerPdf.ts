@@ -16,6 +16,7 @@ type Section = { title: string; fields: string[]; wide?: string[] };
 export const REGISTER_TITLES: Record<RegisterKind, string> = {
   operations: "Registre des opérations",
   identites: "Registre des vérifications d'identité",
+  entreprises: "Registre des vérifications d'entreprise",
   interac: "Registre des virements Interac reçus",
   envois: "Registre des envois de cryptomonnaie",
   declarations: "Registre des déclarations CANAFE",
@@ -26,6 +27,7 @@ export const REGISTER_TITLES: Record<RegisterKind, string> = {
 const INDEX: Record<RegisterKind, string[]> = {
   operations: ["date", "reference", "type", "client", "montant_cad", "montant_usdt", "statut"],
   identites: ["date", "client", "type_document", "statut"],
+  entreprises: ["date", "entreprise", "numero_immatriculation", "statut"],
   interac: ["recu_le", "expediteur", "montant_cad", "commande", "statut"],
   envois: ["date", "commande", "reseau", "montant_usdt", "statut"],
   declarations: ["creee_le", "reference", "type", "client", "montant_cad", "statut"],
@@ -36,6 +38,7 @@ const INDEX: Record<RegisterKind, string[]> = {
 const HEAD: Record<RegisterKind, [string, string, string]> = {
   operations: ["reference", "type", "date"],
   identites: ["client", "type_document", "date"],
+  entreprises: ["entreprise", "numero_immatriculation", "date"],
   interac: ["reference_interac", "expediteur", "recu_le"],
   envois: ["commande", "reseau", "date"],
   declarations: ["reference", "type", "creee_le"],
@@ -54,6 +57,12 @@ const SECTIONS: Record<RegisterKind, Section[]> = {
   identites: [
     { title: "Client", fields: ["client", "courriel", "type_compte"] },
     { title: "Vérification", fields: ["date", "verifie_le", "type_document", "statut", "fournisseur", "reference_fournisseur"], wide: ["note"] },
+  ],
+  entreprises: [
+    { title: "Entreprise", fields: ["entreprise", "courriel", "type_entite", "lieu_immatriculation", "numero_immatriculation", "ne_arc", "telephone", "site_web"], wide: ["siege", "activite"] },
+    { title: "Propriétaires et administrateurs", fields: ["aucun_proprietaire_25"], wide: ["administrateurs_proprietaires"] },
+    { title: "Relation d'affaires", fields: ["volume_mensuel", "pour_un_tiers", "documents", "attestation"], wide: ["provenance_fonds"] },
+    { title: "Décision", fields: ["date", "verifie_le", "statut", "decide_par"], wide: ["note"] },
   ],
   interac: [
     { title: "Virement", fields: ["recu_le", "montant_cad", "reference_interac", "authentifie"] },
@@ -88,6 +97,11 @@ const LABELS: Record<string, string> = {
   erreur: "Erreur", creee_le: "Créée le", echeance: "Échéance", soumise_le: "Soumise le",
   reference_canafe: "Référence CANAFE", alerte: "Alerte", origine: "Origine", classement: "Classement", notes: "Notes",
   cloturee_le: "Clôturée le",
+  entreprise: "Raison sociale", type_entite: "Type d'entreprise", lieu_immatriculation: "Lieu d'immatriculation",
+  numero_immatriculation: "Numéro d'immatriculation (NEQ…)", ne_arc: "NE de l'ARC", siege: "Siège", telephone: "Téléphone",
+  site_web: "Site web", activite: "Activité", administrateurs_proprietaires: "Administrateurs et propriétaires (25 % et plus)",
+  aucun_proprietaire_25: "Aucun propriétaire à 25 %", volume_mensuel: "Volume mensuel prévu", provenance_fonds: "Provenance des fonds",
+  pour_un_tiers: "Pour le compte d'un tiers", documents: "Documents fournis", attestation: "Attestation signée", decide_par: "Décidé par",
 };
 
 const VALUE_FR: Record<string, string> = {

@@ -199,7 +199,8 @@ export interface ComplianceDeclaration {
 
 export const RECORD_CATEGORIES = [
   { id: "operations",   label: "Opérations",                description: "Achats et ventes payés : client, montants, taux, réseau, adresse, références Interac et blockchain." },
-  { id: "identites",    label: "Vérifications d'identité",  description: "Résultats de vérification (fournisseur, référence, document, date)." },
+  { id: "identites",    label: "Vérifications d'identité",  description: "Particuliers : pièce d'identité, date de naissance, adresse, profession, méthode et décision." },
+  { id: "entreprises",  label: "Vérifications d'entreprise", description: "Entreprises : raison sociale, immatriculation, administrateurs et propriétaires à 25 % et plus, provenance des fonds, tiers, décision." },
   { id: "interac",      label: "Virements Interac reçus",   description: "Avis Interac lus automatiquement : expéditeur, montant, référence, rapprochement." },
   { id: "envois",       label: "Envois de cryptomonnaie",             description: "Transferts de monnaie virtuelle : adresses émettrice et bénéficiaire, montant, hash." },
   { id: "declarations", label: "Déclarations CANAFE",       description: "DOIMV, DOT et DBT préparées ici, avec la référence CANAFE." },

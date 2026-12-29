@@ -18,6 +18,9 @@ import { GR_CSS, Opts } from "./GrowthPanel";
 import { ApprovalsBlock } from "./TeamApprovals";
 import { OnCallLine } from "./TeamPlanning";
 import { assetSymbol } from "@/lib/assets";
+import { useKycTodo } from "@/lib/kycTodo";
+import { openKycOn } from "@/lib/kycStart";
+import { tabsFor } from "@/lib/roles";
 
 /**
  * Mon espace : la page d'accueil de chaque membre, dans le style du back-office (grande phrase,
@@ -66,7 +69,7 @@ function Head({ title, action }: { title: string; action?: React.ReactNode }) {
 }
 
 export function MySpace({ orders, onGo, onOpenOrder, canOrders, onChanged }: {
-  orders: AdminOrder[]; onGo: (tab: "tasks" | "notes" | "queue") => void; onOpenOrder: (o: AdminOrder) => void; canOrders: boolean; onChanged?: () => void;
+  orders: AdminOrder[]; onGo: (tab: "tasks" | "notes" | "queue" | "kyc") => void; onOpenOrder: (o: AdminOrder) => void; canOrders: boolean; onChanged?: () => void;
 }) {
   const { user, roles } = useAuth();
   const me = user?.id ?? "";
@@ -78,6 +81,8 @@ export function MySpace({ orders, onGo, onOpenOrder, canOrders, onChanged }: {
   const [err, setErr] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const [profile, setProfile] = useState(false);
+  // Vérifications d'identité à décider (particuliers et entreprises) : un seul chiffre, pas la liste.
+  const kyc = useKycTodo(tabsFor(roles).has("kyc"));
   const [handoffs, setHandoffs] = useState<Handoff[]>(() => peekTeam<Handoff[]>("handoffs") ?? []);
 
   const load = useCallback(() => {
@@ -145,6 +150,7 @@ export function MySpace({ orders, onGo, onOpenOrder, canOrders, onChanged }: {
   const stats = [
     { label: "Mes tâches", n: mine.length, color: mine.length ? C.t1 : C.t3, note: late ? `${late} en retard` : "à jour", go: "tasks" as const },
     { label: "Notes à lire", n: unreadCount, color: unreadCount ? C.coral : C.t3, note: unreadInfo?.mentions ? `dont ${unreadInfo.mentions} ${plural(unreadInfo.mentions, "mention")}` : unreadCount ? "de l'équipe" : "tout est lu", go: "notes" as const },
+    ...(kyc.total ? [{ label: "Vérifications", n: kyc.total, color: C.coral, note: [kyc.person ? `${kyc.person} ${plural(kyc.person, "particulier")}` : null, kyc.business ? `${kyc.business} ${plural(kyc.business, "entreprise")}` : null].filter(Boolean).join(" · "), go: "kyc" as const }] : []),
     ...(canOrders ? [{ label: "Mes commandes", n: myOrders.length, color: myOrders.length ? C.sage : C.t3, note: "prises en charge", go: "queue" as const }] : []),
   ];
 
@@ -168,11 +174,12 @@ export function MySpace({ orders, onGo, onOpenOrder, canOrders, onChanged }: {
             {hello()}{first ? <>, <span style={{ color: nameColor(myself?.color) }}>{first}</span></> : ""}.{" "}
             {!ready ? <span className="mute">…</span>
               : mine.length ? <><span className="mute">Vous avez</span> <span style={{ color: C.coral }}>{mine.length}</span> <span className="mute">{plural(mine.length, "tâche")}{late ? `, dont ${late} en retard.` : "."}</span></>
+                : kyc.total ? <><span style={{ color: C.coral }}>{kyc.total}</span> <span className="mute">{plural(kyc.total, "vérification")} d'identité à examiner.</span></>
                 : <span className="mute">Rien ne vous attend aujourd'hui.</span>}
           </h2>
           <div className="ms-stats tv-rise" style={{ animationDelay: "120ms" }}>
             {stats.map((s) => (
-              <button key={s.go} type="button" className="ms-stat" onClick={() => onGo(s.go)}>
+              <button key={s.go} type="button" className="ms-stat" onClick={() => { if (s.go === "kyc" && !kyc.person && kyc.business) openKycOn("business"); onGo(s.go); }}>
                 <span style={{ fontSize: 12.5, color: C.t3 }}><span className="ms-l">{s.label}</span></span>
                 <span className="ms-n" style={{ color: s.color }}>{ready ? s.n : "–"}</span>
                 <span style={{ display: "block", marginTop: 2, fontSize: 12.5, color: C.t3 }}>{s.note}</span>

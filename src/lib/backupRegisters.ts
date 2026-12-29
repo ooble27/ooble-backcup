@@ -59,6 +59,14 @@ export function registersFromBackup(get: Get): { kind: RegisterKind; rows: Recor
     };
   });
 
+  // Les dossiers d'entreprise (texte brut dans la sauvegarde : propriétaires et détails restent en JSON).
+  const entreprises = records(get, "business_verifications").sort(byTime("created_at")).map((b) => ({
+    date: b.created_at, verifie_le: v(b.reviewed_at), entreprise: v(b.legal_name), courriel: v(who(b.user_id)?.email),
+    lieu_immatriculation: v(b.jurisdiction), numero_immatriculation: v(b.business_number), siege: v(b.address), telephone: v(b.phone),
+    site_web: v(b.website), activite: v(b.activity), administrateurs_proprietaires: v(b.owners), statut: v(b.status), note: v(b.review_note),
+    decide_par: typeof b.reviewed_by_name === "string" ? b.reviewed_by_name.trim().split(/\s+/)[0] || null : null,
+  }));
+
   const interac = [...receipts].sort(byTime("received_at")).map((r) => ({
     recu_le: r.received_at, reference_interac: v(r.interac_ref), expediteur: v(r.sender_name), courriel_expediteur: v(r.from_email),
     montant_cad: v(r.amount_cad), commande: r.order_id ? ref(r.order_id) : null, authentifie: v(r.authenticated), statut: v(r.status), motif: v(r.reason),
@@ -89,6 +97,7 @@ export function registersFromBackup(get: Get): { kind: RegisterKind; rows: Recor
   return [
     { kind: "operations", rows: operations },
     { kind: "identites", rows: identites },
+    { kind: "entreprises", rows: entreprises },
     { kind: "interac", rows: interac },
     { kind: "envois", rows: envois },
     { kind: "declarations", rows: declarations },

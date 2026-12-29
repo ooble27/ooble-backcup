@@ -724,7 +724,7 @@ function RegistreView({ stats, onExport, busyKind }: {
   const count = (id: RecordCategoryId): string => {
     if (!stats) return "…";
     const n: Record<RecordCategoryId, number> = {
-      operations: stats.operations, identites: stats.identites, interac: stats.interac,
+      operations: stats.operations, identites: stats.identites, entreprises: stats.entreprises_dossiers ?? 0, interac: stats.interac,
       envois: stats.envois, declarations: stats.declarations, alertes: stats.alertes,
     };
     return n[id] == null ? "…" : String(n[id]);
@@ -732,7 +732,8 @@ function RegistreView({ stats, onExport, busyKind }: {
   const detail = (id: RecordCategoryId): string | null => {
     if (!stats) return null;
     if (id === "operations" && stats.operations_1000 != null) return `dont ${stats.operations_1000} de 1 000 $ et plus`;
-    if (id === "identites" && stats.identites_ok != null) return `${stats.identites_ok} approuvées · ${stats.entreprises ?? 0} comptes entreprise`;
+    if (id === "identites" && stats.identites_ok != null) return `${stats.identites_ok} approuvées`;
+    if (id === "entreprises") return `${stats.entreprises_ok ?? 0} approuvées · ${stats.entreprises ?? 0} comptes entreprise`;
     return null;
   };
   const oldest = stats?.plus_ancien ?? null;
@@ -1153,7 +1154,7 @@ function HomeTiles({ todos, alerts, declarations, checklist, stats, onTab }: {
   const pct = checklist.length ? done / checklist.length : 0;
   const weeks = Array.from({ length: 7 }, (_, i) => todos.filter((t) => t.date && Math.floor(Math.max(0, daysUntil(t.date)) / 7) === i).length);
   const peak = Math.max(1, ...weeks);
-  const entries = stats ? [stats.operations, stats.identites, stats.declarations, stats.alertes].reduce((t, v) => t + (Number(v) || 0), 0) : null;
+  const entries = stats ? [stats.operations, stats.identites, stats.entreprises_dossiers, stats.declarations, stats.alertes].reduce((t, v) => t + (Number(v) || 0), 0) : null;
   const tile = (id: ComplianceTab, label: string, body: React.ReactNode, viz: React.ReactNode, hot = false) => (
     <button key={id} type="button" className={`ch-tile${hot ? " hot" : ""}`} onClick={() => onTab(id)}>
       <span style={{ display: "flex", alignItems: "center" }}><span className="ch-k">{label}</span><span style={{ marginLeft: "auto", color: C.t3 }}>→</span></span>
@@ -1463,7 +1464,7 @@ const CompliancePanel = ({ orders, onOpenOrder, onShowClient }: { orders: AdminO
   const nextDays = nextDeadline ? daysUntil(nextDeadline) : null;
   const doneN = checklist.filter((c) => c.done).length;
   const pctN = checklist.length ? Math.round((doneN / checklist.length) * 100) : 0;
-  const entries = stats ? [stats.operations, stats.identites, stats.declarations, stats.alertes].reduce((t, v) => t + (Number(v) || 0), 0) : null;
+  const entries = stats ? [stats.operations, stats.identites, stats.entreprises_dossiers, stats.declarations, stats.alertes].reduce((t, v) => t + (Number(v) || 0), 0) : null;
   const pl = (n: number, one: string, many = `${one}s`) => (n > 1 ? many : one);
   const byType = Object.entries(openList.reduce<Record<string, number>>((m, a) => ({ ...m, [ALERT_TYPE_META[a.type].label]: (m[ALERT_TYPE_META[a.type].label] ?? 0) + 1 }), {}));
   const tabHero = tab === "afaire" ? (

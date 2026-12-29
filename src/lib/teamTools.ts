@@ -230,11 +230,16 @@ export interface Attention {
   buys: { id: string; cad: number; status: string; at: string; name: string | null }[];
   receipts: { id: string; amount: number | null; sender: string | null; reason: string | null; status: string; at: string; order_id: string | null;
     suggest: { id: string; name: string | null; cad: number; at: string } | null }[];
+  /** Vérifications d'identité en attente d'une décision (particuliers, entreprises). */
+  kyc: { id: string; at: string; name: string | null; assigned: string | null }[];
+  kyb: { id: string; at: string; name: string | null; assigned: string | null }[];
+  /** Demandes OTC qui attendent un geste de l'équipe. */
+  otc: { id: string; ref: string | null; at: string; side: "buy" | "sell"; status: string; cad: number | null; name: string | null }[];
 }
 export async function fetchAttention(): Promise<Attention> {
   const { data, error } = await db.rpc("team_attention");
   if (error) throw new Error(error.message);
-  return { sells: data?.sells ?? [], buys: data?.buys ?? [], receipts: data?.receipts ?? [] };
+  return { sells: data?.sells ?? [], buys: data?.buys ?? [], receipts: data?.receipts ?? [], kyc: data?.kyc ?? [], kyb: data?.kyb ?? [], otc: data?.otc ?? [] };
 }
 export async function markReceiptHandled(id: string, note: string): Promise<{ error?: string }> {
   const { error } = await db.rpc("receipt_mark_handled", { _id: id, _note: note });

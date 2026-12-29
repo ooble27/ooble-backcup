@@ -1,3 +1,4 @@
+import { useKycTodo } from "@/lib/kycTodo";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { versionLabel } from "@/lib/freshness";
 import { refreshPush } from "@/lib/pushNotifications";
@@ -435,8 +436,9 @@ const AdminPortal = () => {
 
   const active = visibleNav.find((n) => n.id === tab) ?? visibleNav[0];
   const otcTodo = useOtcTodo(allowedTabs.has("otc"));
+  const kycTodo = useKycTodo(allowedTabs.has("kyc"));
   const toProcess = orders.filter((o) => o.status === "recu").length;
-  const badges: Partial<Record<TabId, number>> = { queue: toProcess, notes: team?.unreadNotes, tasks: team?.myTasks, otc: otcTodo || undefined };
+  const badges: Partial<Record<TabId, number>> = { queue: toProcess, notes: team?.unreadNotes, tasks: team?.myTasks, otc: otcTodo || undefined, kyc: kycTodo.total || undefined };
 
   // Ouvrir : la vue d'où l'on vient garde sa position ; la nouvelle s'ouvre en haut.
   const enter = () => { trail.current.push({ selected, clientView }); enterView(`d${trail.current.length}`); };
