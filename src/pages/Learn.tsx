@@ -12,8 +12,8 @@ const Wrap = ({ children, className = "" }: { children: React.ReactNode; classNa
   <div className={`mx-auto max-w-[1200px] px-6 sm:px-10 ${className}`}>{children}</div>
 );
 
-const TOPIC_COLOR: Record<ArticleTopic, string> = { buy: HELP_COLORS.sun, learn: HELP_COLORS.mint, networks: HELP_COLORS.peach, safety: HELP_COLORS.coral };
-const ORDER: ArticleTopic[] = ["buy", "learn", "networks", "safety"];
+const TOPIC_COLOR: Record<ArticleTopic, string> = { buy: HELP_COLORS.sun, learn: HELP_COLORS.mint, chain: HELP_COLORS.sage, wallets: "#c9b8ff", networks: HELP_COLORS.peach, safety: HELP_COLORS.coral };
+const ORDER: ArticleTopic[] = ["buy", "learn", "chain", "wallets", "networks", "safety"];
 
 const Learn = () => {
   const [lang] = useLang();
@@ -27,13 +27,13 @@ const Learn = () => {
         <Wrap className="pb-10 pt-20 lg:pt-24">
           <p className="animate-up text-[12px] uppercase tracking-[0.16em] text-muted-foreground">{fr ? "Apprendre" : "Learn"}</p>
           <h1 className="animate-up mt-6 max-w-[900px] font-display text-[2.6rem] font-semibold leading-[0.98] tracking-[-0.055em] [animation-delay:80ms] sm:text-[4rem] lg:text-[5rem]">
-            {fr ? "Tout comprendre sur l'USDC" : "Everything about USDC"}
+            {fr ? "Tout comprendre sur la crypto" : "Understand crypto"}
             <span style={{ color: HELP_COLORS.coral }}>.</span>
           </h1>
           <p className="animate-up mt-6 max-w-[560px] text-[16px] leading-[1.7] text-muted-foreground [animation-delay:140ms]">
             {fr
-              ? "Acheter et vendre des USDC au Canada, choisir son réseau, éviter les arnaques : des guides clairs, écrits par l'équipe Ooble."
-              : "Buying and selling USDC in Canada, picking a network, avoiding scams: clear guides written by the Ooble team."}
+              ? "La blockchain, Bitcoin, Ethereum, les Layer 2, les wallets, l'USDC et la sécurité : des guides clairs et vérifiés, écrits par l'équipe Ooble."
+              : "Blockchain, Bitcoin, Ethereum, layer 2s, wallets, USDC and safety: clear, fact-checked guides written by the Ooble team."}
           </p>
         </Wrap>
 

@@ -1,5 +1,5 @@
 import { FAQ_CATEGORIES } from "@/lib/faq";
-import { ARTICLES, articleImage, articleVideo, plainText } from "@/lib/articles";
+import { ARTICLES, articleImage, articleVideo, hasVideo, plainText } from "@/lib/articles";
 import { COMPANY_ADDRESS, COMPANY_LEGAL_NAME, ESM_PERMIT_NUMBER, FINTRAC_MSB_NUMBER } from "@/lib/legal";
 import { GUIDES, guideKey, guideMedia } from "@/lib/guides";
 import { t } from "@/lib/translations";
@@ -98,14 +98,14 @@ const PAGES: Record<string, { fr: Copy; en: Copy; noindex?: boolean }> = {
   ),
   "/apprendre": page(
     {
-      title: "Apprendre : guides pour acheter des USDC au Canada | Ooble",
+      title: "Apprendre : blockchain, crypto, wallets et USDC | Ooble",
       description:
-        "Acheter et vendre des USDC au Canada, payer par Interac, choisir son réseau, éviter les arnaques : des guides clairs écrits par l'équipe Ooble.",
+        "Blockchain, Bitcoin, Ethereum, Layer 1 et Layer 2, wallets matériels, DeFi, USDC et sécurité : des guides clairs et vérifiés, écrits par l'équipe Ooble.",
     },
     {
-      title: "Learn: Guides to Buying USDC in Canada | Ooble",
+      title: "Learn: Blockchain, Crypto, Wallets and USDC | Ooble",
       description:
-        "Buying and selling USDC in Canada, paying with Interac, picking a network, avoiding scams: clear guides written by the Ooble team.",
+        "Blockchain, Bitcoin, Ethereum, layer 1 and layer 2, hardware wallets, DeFi, USDC and safety: clear, fact-checked guides written by the Ooble team.",
     },
   ),
   "/guide": page(
@@ -309,7 +309,7 @@ export function seoFor(rawPath: string, lang: Lang): Seo | null {
           author: { "@id": `${SITE}/#org` },
           publisher: ORG,
         },
-        {
+        ...(hasVideo(a.slug) ? [{
           "@type": "VideoObject",
           name: c.title,
           description: c.description,
@@ -319,7 +319,7 @@ export function seoFor(rawPath: string, lang: Lang): Seo | null {
           uploadDate: `${a.updated}T12:00:00-05:00`,
           duration: "PT15S",
           publisher: ORG,
-        },
+        }] : []),
         ...(c.faq.length
           ? [{
               "@type": "FAQPage",

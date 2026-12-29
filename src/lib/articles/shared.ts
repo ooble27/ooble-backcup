@@ -31,7 +31,7 @@ export interface ArticleCopy {
   faq: { q: string; a: string }[];
 }
 
-export type ArticleTopic = "buy" | "learn" | "networks" | "safety";
+export type ArticleTopic = "buy" | "learn" | "chain" | "wallets" | "networks" | "safety";
 
 export interface ArticleDraft {
   slug: string;

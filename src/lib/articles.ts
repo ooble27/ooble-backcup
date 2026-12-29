@@ -3,6 +3,11 @@ import { BUY } from "./articles/buy";
 import { LEARN } from "./articles/learn";
 import { NETWORKS } from "./articles/networks";
 import { SAFETY } from "./articles/safety";
+import { CHAIN } from "./articles/chain";
+import { ETH } from "./articles/eth";
+import { WEB3 } from "./articles/web3";
+import { WALLETS } from "./articles/wallets";
+import { LESSONS } from "./articles/lessons";
 import type { ArticleCopy, ArticleDraft, ArticleTopic, Block } from "./articles/shared";
 
 /**
@@ -20,7 +25,9 @@ export interface Article extends ArticleDraft {
 
 export const ARTICLE_TOPICS: Record<ArticleTopic, Record<Lang, string>> = {
   buy: { fr: "Acheter et vendre", en: "Buy and sell" },
-  learn: { fr: "Comprendre", en: "Understand" },
+  learn: { fr: "Comprendre l'USDC", en: "Understand USDC" },
+  chain: { fr: "Blockchain et crypto", en: "Blockchain and crypto" },
+  wallets: { fr: "Wallets", en: "Wallets" },
   networks: { fr: "Réseaux", en: "Networks" },
   safety: { fr: "Sécurité", en: "Safety" },
 };
@@ -40,12 +47,26 @@ const ORDER = [
   "crypto-legal-canada", "arnaques-crypto", "adresse-wallet-erreurs",
 ];
 
-const ALL = [...BUY, ...LEARN, ...NETWORKS, ...SAFETY];
+/** Les articles qui ont une vidéo de 15 s (public/learn/video). */
+const WITH_VIDEO = new Set(ORDER);
 
-export const ARTICLES: Article[] = ORDER.map((slug) => {
+const MORE = [
+  "blockchain-c-est-quoi", "bitcoin-c-est-quoi", "ethereum-c-est-quoi", "layer-1-layer-2",
+  "proof-of-work-proof-of-stake", "halving-bitcoin", "frais-gas-blockchain", "smart-contracts",
+  "rollups-optimistic-zk", "lightning-network", "lire-transaction-explorateur",
+  "stablecoins-types", "defi-c-est-quoi", "nft-c-est-quoi", "tokenisation-actifs-reels", "stablecoins-paiements",
+  "wallet-crypto-c-est-quoi", "hardware-wallet", "phrase-de-recuperation", "garde-autonome-ou-plateforme",
+  "faillites-crypto-lecons", "phishing-drainer-empoisonnement-adresse",
+];
+
+const ALL = [...BUY, ...LEARN, ...NETWORKS, ...SAFETY, ...CHAIN, ...ETH, ...WEB3, ...WALLETS, ...LESSONS];
+
+export const ARTICLES: Article[] = [...ORDER, ...MORE].map((slug) => {
   const a = ALL.find((x) => x.slug === slug)!;
   return { ...a, minutes: Math.max(2, Math.round(Math.max(words(a.copy.fr), words(a.copy.en)) / 200)) };
 });
+
+export const hasVideo = (slug: string) => WITH_VIDEO.has(slug);
 
 export const articleBySlug = (slug: string) => ARTICLES.find((a) => a.slug === slug);
 

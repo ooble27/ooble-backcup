@@ -4,7 +4,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import RichText from "@/components/learn/RichText";
 import { useLang } from "@/lib/i18n";
-import { ARTICLE_TOPICS, anchor, articleBySlug, articleImage, articleVideo, type Block } from "@/lib/articles";
+import { ARTICLE_TOPICS, anchor, articleBySlug, articleImage, articleVideo, hasVideo, type Block } from "@/lib/articles";
 import { HELP_COLORS } from "@/lib/faq";
 
 /* Un article de la rubrique « Apprendre » : lecture en une colonne,
@@ -15,7 +15,7 @@ const Wrap = ({ children, className = "" }: { children: React.ReactNode; classNa
   <div className={`mx-auto max-w-[1200px] px-6 sm:px-10 ${className}`}>{children}</div>
 );
 
-const TOPIC_COLOR = { buy: HELP_COLORS.sun, learn: HELP_COLORS.mint, networks: HELP_COLORS.peach, safety: HELP_COLORS.coral } as const;
+const TOPIC_COLOR = { buy: HELP_COLORS.sun, learn: HELP_COLORS.mint, chain: HELP_COLORS.sage, wallets: "#c9b8ff", networks: HELP_COLORS.peach, safety: HELP_COLORS.coral } as const;
 
 function BlockView({ b }: { b: Block }) {
   if ("h2" in b) return <h2 id={anchor(b.h2)} className="mt-14 scroll-mt-24 font-display text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.04em] text-foreground sm:text-[2.1rem]">{b.h2}</h2>;
@@ -124,29 +124,16 @@ const Article = () => {
                 {fr ? "Mis à jour le" : "Updated"} <time dateTime={a.updated}>{date}</time> · {fr ? "L'équipe Ooble" : "The Ooble team"}
               </p>
 
-              <section aria-label={fr ? "La vidéo de 15 secondes" : "The 15-second video"} className="mt-10">
-                <video
-                  controls
-                  playsInline
-                  preload="none"
-                  poster={articleVideo(a.slug, lang, "wide").poster}
-                  aria-label={c.title}
-                  className="hidden aspect-video w-full rounded-[24px] bg-[#141414] sm:block"
-                >
-                  <source src={articleVideo(a.slug, lang, "wide").src} type="video/mp4" />
-                </video>
-                <video
-                  controls
-                  playsInline
-                  preload="none"
-                  poster={articleVideo(a.slug, lang, "tall").poster}
-                  aria-label={c.title}
-                  className="mx-auto block aspect-[9/16] w-full max-w-[400px] rounded-[24px] bg-[#141414] sm:hidden"
-                >
-                  <source src={articleVideo(a.slug, lang, "tall").src} type="video/mp4" />
-                </video>
-                <p className="mt-3 text-[13px] text-muted-foreground">{fr ? "L'article en 15 secondes" : "This article in 15 seconds"}</p>
-              </section>
+              <img
+                src={articleImage(a.slug, lang)}
+                srcSet={`${articleImage(a.slug, lang, "card")} 800w, ${articleImage(a.slug, lang)} 1600w`}
+                sizes="(min-width: 860px) 760px, 100vw"
+                width={1600}
+                height={840}
+                alt={c.title}
+                fetchPriority="high"
+                className="mt-10 aspect-[40/21] w-full rounded-[24px] object-cover"
+              />
 
               <section aria-label={fr ? "L'essentiel" : "Key points"} className="mt-10 rounded-[24px] border p-6 sm:p-8">
                 <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{fr ? "L'essentiel" : "Key points"}</p>
@@ -159,6 +146,32 @@ const Article = () => {
                   ))}
                 </ul>
               </section>
+
+              {hasVideo(a.slug) && (
+              <section aria-label={fr ? "La vidéo de 15 secondes" : "The 15-second video"} className="mt-10">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                  {fr ? "En 15 secondes" : "In 15 seconds"}
+                </p>
+                <video
+                  controls
+                  playsInline
+                  preload="none"
+                  poster={articleVideo(a.slug, lang, "wide").poster}
+                  className="mt-3 hidden aspect-video w-full rounded-[24px] bg-[#141414] sm:block"
+                >
+                  <source src={articleVideo(a.slug, lang, "wide").src} type="video/mp4" />
+                </video>
+                <video
+                  controls
+                  playsInline
+                  preload="none"
+                  poster={articleVideo(a.slug, lang, "tall").poster}
+                  className="mx-auto mt-3 block aspect-[9/16] w-full max-w-[360px] rounded-[24px] bg-[#141414] sm:hidden"
+                >
+                  <source src={articleVideo(a.slug, lang, "tall").src} type="video/mp4" />
+                </video>
+              </section>
+              )}
 
               {toc.length > 3 && (
                 <nav aria-label={fr ? "Dans cet article" : "In this article"} className="mt-8">
