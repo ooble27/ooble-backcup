@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(ROOT, "dist");
 const SSR = join(ROOT, "dist-ssr", "entry-server.js");
-const SITE = "https://ooble.ca";
+const SITE = "https://www.ooble.ca";
 
 const { render, publicPaths, noindexPaths } = await import(pathToFileURL(SSR).href);
 const template = readFileSync(join(DIST, "index.html"), "utf8");

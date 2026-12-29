@@ -5,4 +5,4 @@ Disallow: /admin
 Disallow: /en/app
 Disallow: /en/admin
 
-Sitemap: https://ooble.ca/sitemap.xml
+Sitemap: https://www.ooble.ca/sitemap.xml

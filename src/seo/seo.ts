@@ -12,7 +12,7 @@ import { SOCIAL_LINKS } from "@/lib/socialLinks";
  * navigation dans l'app (components/SeoHead.tsx).
  */
 
-export const SITE = "https://ooble.ca";
+export const SITE = "https://www.ooble.ca";
 // Le paramètre force WhatsApp, Facebook et iMessage à recharger l'image après un changement.
 const OG_IMAGE: Record<Lang, string> = { fr: `${SITE}/og-image.png?v=usdc`, en: `${SITE}/og-image-en.png?v=usdc` };
 const LOCALE: Record<Lang, string> = { fr: "fr_CA", en: "en_CA" };
