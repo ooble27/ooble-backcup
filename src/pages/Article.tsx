@@ -124,16 +124,29 @@ const Article = () => {
                 {fr ? "Mis à jour le" : "Updated"} <time dateTime={a.updated}>{date}</time> · {fr ? "L'équipe Ooble" : "The Ooble team"}
               </p>
 
-              <img
-                src={articleImage(a.slug, lang)}
-                srcSet={`${articleImage(a.slug, lang, "card")} 800w, ${articleImage(a.slug, lang)} 1600w`}
-                sizes="(min-width: 860px) 760px, 100vw"
-                width={1600}
-                height={840}
-                alt={c.title}
-                fetchPriority="high"
-                className="mt-10 aspect-[40/21] w-full rounded-[24px] object-cover"
-              />
+              <section aria-label={fr ? "La vidéo de 15 secondes" : "The 15-second video"} className="mt-10">
+                <video
+                  controls
+                  playsInline
+                  preload="none"
+                  poster={articleVideo(a.slug, lang, "wide").poster}
+                  aria-label={c.title}
+                  className="hidden aspect-video w-full rounded-[24px] bg-[#141414] sm:block"
+                >
+                  <source src={articleVideo(a.slug, lang, "wide").src} type="video/mp4" />
+                </video>
+                <video
+                  controls
+                  playsInline
+                  preload="none"
+                  poster={articleVideo(a.slug, lang, "tall").poster}
+                  aria-label={c.title}
+                  className="mx-auto block aspect-[9/16] w-full max-w-[400px] rounded-[24px] bg-[#141414] sm:hidden"
+                >
+                  <source src={articleVideo(a.slug, lang, "tall").src} type="video/mp4" />
+                </video>
+                <p className="mt-3 text-[13px] text-muted-foreground">{fr ? "L'article en 15 secondes" : "This article in 15 seconds"}</p>
+              </section>
 
               <section aria-label={fr ? "L'essentiel" : "Key points"} className="mt-10 rounded-[24px] border p-6 sm:p-8">
                 <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{fr ? "L'essentiel" : "Key points"}</p>
@@ -145,30 +158,6 @@ const Article = () => {
                     </li>
                   ))}
                 </ul>
-              </section>
-
-              <section aria-label={fr ? "La vidéo de 15 secondes" : "The 15-second video"} className="mt-10">
-                <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                  {fr ? "En 15 secondes" : "In 15 seconds"}
-                </p>
-                <video
-                  controls
-                  playsInline
-                  preload="none"
-                  poster={articleVideo(a.slug, lang, "wide").poster}
-                  className="mt-3 hidden aspect-video w-full rounded-[24px] bg-[#141414] sm:block"
-                >
-                  <source src={articleVideo(a.slug, lang, "wide").src} type="video/mp4" />
-                </video>
-                <video
-                  controls
-                  playsInline
-                  preload="none"
-                  poster={articleVideo(a.slug, lang, "tall").poster}
-                  className="mx-auto mt-3 block aspect-[9/16] w-full max-w-[360px] rounded-[24px] bg-[#141414] sm:hidden"
-                >
-                  <source src={articleVideo(a.slug, lang, "tall").src} type="video/mp4" />
-                </video>
               </section>
 
               {toc.length > 3 && (
