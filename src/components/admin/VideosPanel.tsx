@@ -3,7 +3,7 @@
  * chacune avec sa miniature. On regarde, on télécharge la vidéo et la miniature, on publie.
  */
 import { useMemo, useState } from "react";
-import { Download, Image as ImageIcon, Play } from "lucide-react";
+import { Check, Download, Image as ImageIcon, Loader2, Play } from "lucide-react";
 import { C, FONT } from "./adminTheme";
 import { FilterChips } from "./layout";
 import { MARKETING_VIDEOS, previewUrl, thumbUrl, videoUrl, type MarketingVideo, type MarketingVideoFile, type VideoFormat, type VideoLang } from "@/lib/marketingVideos";
@@ -24,9 +24,80 @@ const CSS = `
 .vd-dl{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:9px;font:500 13px ${FONT};text-decoration:none;flex:1;white-space:nowrap;}
 .vd-dl.main{background:${C.accent};color:${C.btnText};}
 .vd-dl.alt{background:transparent;color:${C.t1};border:1px solid ${C.bds};}
+.vd-dl{cursor:pointer;border:1px solid transparent;}
+.vd-dl.alt{border-color:${C.bds};}
+.vd-dl.tap{background:#ffc94d;color:#14110f;border-color:transparent;flex-basis:100%;}
 .vd-dl:hover{filter:brightness(.94);}
+.vd-spin{animation:vd-spin .9s linear infinite;}
+@keyframes vd-spin{to{transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce){.vd-spin{animation:none;}}
 .vd-dl:focus-visible{outline:2px solid ${C.t1};outline-offset:2px;}
 `;
+
+/* ── Téléchargement sans quitter la plateforme ──────────────────────────
+ * Un lien « download » ouvre le fichier en plein écran sur iPad (et l'app installée n'a pas de retour).
+ * On charge le fichier en mémoire, puis : feuille de partage sur iPad et téléphone (« Enregistrer la vidéo »,
+ * « Enregistrer l'image », AirDrop…), téléchargement depuis la mémoire sur ordinateur. La page reste affichée. */
+const cache = new Map<string, Promise<File>>();
+function load(src: string, name: string, type: string): Promise<File> {
+  let f = cache.get(src);
+  if (!f) {
+    f = fetch(src).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); }).then((b) => new File([b], name, { type }));
+    f.catch(() => cache.delete(src));
+    cache.set(src, f);
+  }
+  return f;
+}
+const loaded = new Map<string, File>();
+const shareable = (file: File) => {
+  try {
+    const n = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    return window.matchMedia("(pointer: coarse)").matches && typeof n.share === "function" && typeof n.canShare === "function" && n.canShare({ files: [file] });
+  } catch { return false; }
+};
+function saveBlob(file: File) {
+  const url = URL.createObjectURL(file);
+  const a = Object.assign(document.createElement("a"), { href: url, download: file.name });
+  document.body.appendChild(a); a.click(); a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+type DlState = "idle" | "loading" | "tap" | "done";
+
+function DownloadButton({ src, name, type, label, icon, main }: { src: string; name: string; type: string; label: string; icon: React.ReactNode; main?: boolean }) {
+  const [state, setState] = useState<DlState>("idle");
+  const finish = () => { setState("done"); window.setTimeout(() => setState("idle"), 2200); };
+  const go = async () => {
+    if (state === "loading") return;
+    // Fichier déjà en mémoire : le partage part dans le même toucher (exigé par Safari).
+    const ready = loaded.get(src);
+    if (ready) {
+      if (shareable(ready)) {
+        try { await navigator.share({ files: [ready] }); finish(); } catch (e) { setState((e as Error).name === "AbortError" ? "idle" : "tap"); }
+      } else { saveBlob(ready); finish(); }
+      return;
+    }
+    setState("loading");
+    try {
+      const file = await load(src, name, type);
+      loaded.set(src, file);
+      if (!shareable(file)) { saveBlob(file); finish(); return; }
+      try { await navigator.share({ files: [file] }); finish(); }
+      catch (e) {
+        // Safari refuse le partage après un chargement trop long : un second toucher l'ouvre tout de suite.
+        setState((e as Error).name === "AbortError" ? "idle" : "tap");
+      }
+    } catch { setState("idle"); }
+  };
+  const text = state === "loading" ? "Chargement…" : state === "tap" ? "Toucher pour enregistrer" : state === "done" ? "Prêt" : label;
+  const ico = state === "loading" ? <Loader2 className="vd-spin" style={{ width: 14, height: 14 }} />
+    : state === "done" ? <Check style={{ width: 14, height: 14 }} /> : icon;
+  return (
+    <button type="button" className={`vd-dl ${main ? "main" : "alt"}${state === "tap" ? " tap" : ""}`} onClick={() => void go()} aria-busy={state === "loading"}>
+      {ico}{text}
+    </button>
+  );
+}
 
 function VideoCard({ v, f }: { v: MarketingVideo; f: MarketingVideoFile }) {
   const [playing, setPlaying] = useState(false);
@@ -54,9 +125,9 @@ function VideoCard({ v, f }: { v: MarketingVideo; f: MarketingVideoFile }) {
             {sec(f.seconds)} · {f.format === "9x16" ? "vertical" : "horizontal"} · {mb(f.size)}
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, marginTop: "auto" }}>
-          <a className="vd-dl main" href={videoUrl(f)} download={`${base}.mp4`}><Download style={{ width: 14, height: 14 }} />Vidéo</a>
-          <a className="vd-dl alt" href={thumbUrl(f)} download={`${base}-miniature.png`}><ImageIcon style={{ width: 14, height: 14 }} />Miniature</a>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: "auto" }}>
+          <DownloadButton main src={videoUrl(f)} name={`${base}.mp4`} type="video/mp4" label="Vidéo" icon={<Download style={{ width: 14, height: 14 }} />} />
+          <DownloadButton src={thumbUrl(f)} name={`${base}-miniature.png`} type="image/png" label="Miniature" icon={<ImageIcon style={{ width: 14, height: 14 }} />} />
         </div>
       </div>
     </div>
