@@ -135,8 +135,40 @@ export async function handleInterac(db: SupabaseClient, m: InteracMail, supabase
   if (!amount) return { status: await save("unmatched", "Montant introuvable dans l'avis.") };
   if (refs.length > 1) return { status: await save("mismatch", "Plusieurs références dans le message.") };
 
+  // Achat automatique : référence AUTO-XXXXXXXX d'un plan (virement récurrent programmé par le client).
+  const autos = [...new Set([...`${m.subject}\n${text}`.matchAll(/AUTO[\s-]?([0-9A-F]{8})\b/gi)].map((x) => x[1].toUpperCase()))];
+  if (autos.length > 1 || (autos.length && refs.length)) return { status: await save("mismatch", "Plusieurs références dans le message.") };
+
   let order: { id: string; user_id: string; side: string; status: string; cad_amount: number; usdt_amount: number } | undefined;
-  if (refs.length === 1) {
+  let autoRef: string | null = null;
+  if (autos.length === 1) {
+    autoRef = `AUTO-${autos[0]}`;
+    base.order_ref = autoRef;
+    // Un avis déjà reçu ne doit jamais ouvrir un deuxième achat.
+    if (m.messageId) {
+      const { data: seen } = await db.from("interac_receipts").select("id").eq("resend_id", m.messageId).limit(1);
+      if (seen?.length) return { status: "duplicate" };
+    }
+    const { data: plan } = await db.from("autobuy_plans").select("id, user_id, ref, status").eq("ref", autoRef).maybeSingle();
+    if (!plan) return { status: await save("unmatched", `Aucun plan d'achat automatique ${autoRef}.`) };
+    // Le nom de l'expéditeur est vérifié AVANT d'ouvrir l'achat (paiement d'un tiers ?).
+    const { data: p } = await db.from("profiles").select("full_name, business_name, account_type").eq("id", plan.user_id).maybeSingle();
+    const biz = p?.account_type === "business";
+    const holder = (biz ? p?.business_name : p?.full_name) ?? "";
+    if (!sender || !namesMatch(sender, holder, { business: biz })) {
+      return { status: await save("mismatch", `Achat automatique ${autoRef} : expéditeur « ${sender || "?"} » différent du client « ${holder || "?"} » (paiement d'un tiers ?). Aucun achat ouvert.`) };
+    }
+    const { data: opened, error: rpcErr } = await db.rpc("autobuy_open_order", { _ref: autoRef, _amount: amount });
+    const res = opened as { ok: boolean; error?: string; order_id?: string } | null;
+    if (rpcErr || !res?.ok || !res.order_id) {
+      const why = rpcErr?.message ?? res?.error ?? "erreur inconnue";
+      return { status: await save("mismatch", `Achat automatique ${autoRef} non ouvert : ${why} Le virement est reçu : à traiter à la main (achat ou remboursement).`) };
+    }
+    const { data: o } = await db.from("orders").select("id, user_id, side, status, cad_amount, usdt_amount").eq("id", res.order_id).maybeSingle();
+    if (!o) return { status: await save("mismatch", `Achat automatique ${autoRef} ouvert mais introuvable.`) };
+    order = o;
+    base.order_ref = `OOB-${o.id.slice(0, 8).toUpperCase()}`;
+  } else if (refs.length === 1) {
     // La référence est le début de l'identifiant de l'ordre : recherche directe
     // par intervalle d'identifiants (index primaire), quel que soit le volume
     // d'ordres, au lieu de charger tous les achats récents.
@@ -196,8 +228,10 @@ export async function handleInterac(db: SupabaseClient, m: InteracMail, supabase
   }
 
   // Rapproché : l'avis est enregistré d'abord (un avis = un seul rapprochement).
-  const st = await save("matched", refs.length
-    ? "Rapproché : avis authentifié, référence, montant et nom concordent."
+  const st = await save("matched", autoRef
+    ? `Rapproché : achat automatique ${autoRef}, avis authentifié, montant du plan et nom concordent.`
+    : refs.length
+    ?"Rapproché : avis authentifié, référence, montant et nom concordent."
     : "Rapproché sans référence : avis authentifié, montant exact, même nom, achat créé moins de 30 minutes avant.", order.id);
   if (st === "duplicate") return { status: st };
 

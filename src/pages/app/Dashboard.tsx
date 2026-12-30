@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAppSettings } from "@/lib/settings";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowRight, ArrowUp, Clock, ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Clock, ChevronRight, Repeat } from "lucide-react";
 import AppShell from "@/components/app/AppShell";
 import { useUsdtRate } from "@/hooks/useUsdtRate";
 import { listMyOrders, peekMyOrders, type OrderRow } from "@/lib/orders";
@@ -101,6 +101,10 @@ const Trade = ({ to, icon: Icon, name, open, solid }: { to: string; icon: React.
 );
 
 const DASH_CSS = `
+.dash-auto { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 16px 18px; color: var(--ink); text-decoration: none; }
+.dash-auto b { display: block; font-size: 15px; font-weight: 600; }
+.dash-auto span span { display: block; font-size: 13px; color: var(--t3); margin-top: 1px; }
+.dash-auto:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .dash-card { position: relative; margin-top: 64px; padding: 22px 18px 18px; border-radius: 30px; background: var(--ink); color: var(--paper); }
 .dash-peek { position: absolute; right: 16px; top: -78px; width: 124px; height: 80px; }
 .dash-peek .pl-mascot { margin: 0; width: 124px; height: 80px; }
@@ -135,6 +139,8 @@ const DASH_CSS = `
 
 const Dashboard = () => {
   const t = useT();
+  const [lang] = useLang();
+  const en = lang === "en";
   // Relu toutes les 5 secondes : le serveur le recalcule toutes les 10 secondes.
   const settings = useAppSettings();
   const { tradingEnabled, networks } = settings;
@@ -226,6 +232,17 @@ const Dashboard = () => {
             <Trade to="/app/vendre" icon={ArrowUp} name={t("dash.sell")} open={tradingEnabled || isStaff || !!profile?.testAccount} />
           </div>
         </section>
+        {/* Achat automatique : un achat d'USDC qui revient chaque semaine ou chaque mois. */}
+        {(tradingEnabled || isStaff || !!profile?.testAccount) && (
+          <Link to="/app/achat-auto" className="ap-card dash-auto">
+            <Repeat className="h-5 w-5 shrink-0" strokeWidth={2.2} />
+            <span className="min-w-0 flex-1">
+              <b>{en ? "Recurring buy" : "Achat automatique"}</b>
+              <span>{en ? "USDC every week or every month, on autopilot." : "Des USDC chaque semaine ou chaque mois, tout seul."}</span>
+            </span>
+            <ArrowRight className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
+          </Link>
+        )}
         {!tradingEnabled && !isStaff && !profile?.testAccount && (
           <p className="mt-3 text-[13px] text-[var(--ink)]">{t("dash.tradingSuspended")}</p>
         )}

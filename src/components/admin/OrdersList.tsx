@@ -8,13 +8,14 @@ import { Avatar, DataTable, EmptyState, SearchField, Tabs, Toolbar, TwoLine, typ
 import { OrdersCalendar } from "./viz";
 import { OrderChannel, OrderStatusPill, dateOf, typeLabel } from "./orderBits";
 import { assetSymbol } from "@/lib/assets";
+import AutobuyPlans from "./AutobuyPlans";
 
 interface Props {
   orders: AdminOrder[];
   onOpen: (order: AdminOrder) => void;
 }
 
-type TypeTab = "all" | "buy" | "sell";
+type TypeTab = "all" | "buy" | "sell" | "auto";
 type StatusFilter = "all" | OrderStatus;
 
 const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
@@ -32,7 +33,7 @@ const OrdersList = ({ orders, onOpen }: Props) => {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [q, setQ] = useState("");
 
-  const base = useMemo(() => (type === "all" ? orders : orders.filter((o) => o.type === type)), [orders, type]);
+  const base = useMemo(() => (type === "all" || type === "auto" ? orders : orders.filter((o) => o.type === type)), [orders, type]);
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return base
@@ -69,7 +70,10 @@ const OrdersList = ({ orders, onOpen }: Props) => {
         { id: "all", label: "Toutes", count: orders.length },
         { id: "buy", label: "Achats", count: orders.filter((o) => o.type === "buy").length },
         { id: "sell", label: "Ventes", count: orders.filter((o) => o.type === "sell").length },
+        { id: "auto", label: "Automatiques" },
       ]} />
+
+      {type === "auto" ? <AutobuyPlans /> : <>
 
       <Toolbar right={<Button size="sm" variant="ghost" icon={<Download style={{ width: 14, height: 14 }} />} onClick={exportCSV}>Exporter</Button>}>
         <SearchField value={q} onChange={setQ} placeholder="Client, référence, courriel, adresse" />
@@ -100,6 +104,7 @@ const OrdersList = ({ orders, onOpen }: Props) => {
           </div>
         )}
       />
+      </>}
     </div>
   );
 };
