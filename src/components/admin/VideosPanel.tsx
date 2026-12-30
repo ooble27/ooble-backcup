@@ -63,9 +63,11 @@ function VideoCard({ v, f }: { v: MarketingVideo; f: MarketingVideoFile }) {
   );
 }
 
-export function VideosPanel() {
+/** `lang` imposé (studio Réseaux sociaux) : le choix de langue suit celui de la page. */
+export function VideosPanel({ lang: fixedLang }: { lang?: VideoLang } = {}) {
   const [serie, setSerie] = useState<Serie>("all");
-  const [lang, setLang] = useState<VideoLang>("fr");
+  const [ownLang, setLang] = useState<VideoLang>("fr");
+  const lang = fixedLang ?? ownLang;
   const [format, setFormat] = useState<VideoFormat>("9x16");
 
   const list = useMemo(() => MARKETING_VIDEOS
@@ -83,7 +85,7 @@ export function VideosPanel() {
           { id: "9x16", label: "Vertical · TikTok, Reels" },
           { id: "16x9", label: `Horizontal · Facebook, YouTube` },
         ]} />
-        <FilterChips value={lang} onChange={setLang} options={[{ id: "fr", label: "Français" }, { id: "en", label: "Anglais" }]} />
+        {!fixedLang && <FilterChips value={lang} onChange={setLang} options={[{ id: "fr", label: "Français" }, { id: "en", label: "Anglais" }]} />}
       </div>
       <div style={{ marginTop: 16 }}>
         <FilterChips value={serie} onChange={setSerie} options={(["all", "Lancement", "Série 2", "Série 3"] as Serie[]).map((s) => ({

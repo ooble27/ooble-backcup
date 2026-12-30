@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { VideosPanel } from "./VideosPanel";
+import { MARKETING_VIDEOS } from "@/lib/marketingVideos";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronLeft, ChevronRight, Clapperboard, Copy, Download, GalleryHorizontal, Heart, Image as ImageIcon, LayoutGrid, MessageCircle, Search, Send, Smartphone, X } from "lucide-react";
 import { FONT } from "./adminTheme";
@@ -624,6 +626,14 @@ export default function SocialPanel() {
       </header>
 
       <Hero items={featured} onOpen={openEntry} done={done} copy={copy} />
+
+      <section id="videos" className="st-group" aria-label={lang === "en" ? "15-second videos" : "Vidéos de 15 secondes"}>
+        <div className="st-group-h">
+          <h2>{lang === "en" ? "15-second videos" : "Vidéos de 15 secondes"}</h2>
+          <span>{MARKETING_VIDEOS.length} {lang === "en" ? "videos, each with its thumbnail" : "vidéos, chacune avec sa miniature"}</span>
+        </div>
+        <div style={{ padding: "22px 32px 0" }}><VideosPanel lang={lang} /></div>
+      </section>
 
       {grouped.map(({ g, rails: gr }) => (
         <section key={g.id} className="st-group" aria-label={lang === "en" ? g.titleEn : g.title}>
