@@ -45,7 +45,7 @@ const Header = ({ inverted }: { inverted?: boolean }) => {
         {/* Navigation groupée dans une pastille */}
         <nav
           className={cn(
-            "hidden items-center gap-0.5 rounded-xl p-1 lg:flex",
+            "hidden items-center gap-0.5 rounded-xl p-1 xl:flex",
             inverted ? "bg-background/10" : "bg-secondary",
           )}
         >
@@ -54,7 +54,7 @@ const Header = ({ inverted }: { inverted?: boolean }) => {
               key={link.to}
               to={link.to}
               className={cn(
-                "rounded-[9px] px-3.5 py-2 text-[13.5px] transition-colors",
+                "whitespace-nowrap rounded-[9px] px-3.5 py-2 text-[13.5px] transition-colors",
                 inverted
                   ? "text-background/60 hover:bg-background/15 hover:text-background"
                   : "text-muted-foreground hover:bg-card hover:text-foreground",
@@ -66,13 +66,13 @@ const Header = ({ inverted }: { inverted?: boolean }) => {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="ml-auto hidden items-center gap-2 md:flex xl:ml-0">
           <LangPill />
           <ThemeToggle />
           <Link
             to="/connexion"
             className={cn(
-              "px-2 text-[13.5px] transition-colors",
+              "whitespace-nowrap px-2 text-[13.5px] transition-colors",
               inverted
                 ? "text-background/60 hover:text-background"
                 : "text-muted-foreground hover:text-foreground",
@@ -85,14 +85,15 @@ const Header = ({ inverted }: { inverted?: boolean }) => {
             variant="appSolid"
             shape="rounded"
             size="sm"
-            className={cn("h-9 rounded-[10px] text-[13.5px]", inverted && "bg-background text-foreground")}
+            className={cn("h-9 whitespace-nowrap rounded-[10px] text-[13.5px]", inverted && "bg-background text-foreground")}
           >
             <Link to="/inscription">{t("nav.signup")}</Link>
           </Button>
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
-          <ThemeToggle />
+        {/* Menu : sur téléphone et sur tablette (iPad), où la pastille de navigation ne tient pas. */}
+        <div className="flex items-center gap-2 xl:hidden">
+          <span className="md:hidden"><ThemeToggle /></span>
           <button
             className={cn(
               "flex h-9 w-9 items-center justify-center transition-colors active:scale-95",
@@ -108,7 +109,7 @@ const Header = ({ inverted }: { inverted?: boolean }) => {
 
       {/* Panneau mobile plein écran */}
       {open && (
-        <div className="fixed inset-0 z-50 bg-background text-foreground md:hidden">
+        <div className="fixed inset-0 z-50 bg-background text-foreground xl:hidden">
           <div className="pt-safe flex h-full flex-col">
             <div className="flex h-[76px] shrink-0 items-center justify-between px-6">
               <Logo />
