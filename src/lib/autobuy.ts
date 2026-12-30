@@ -55,10 +55,32 @@ const runFromRow = (r: RunRow): AutobuyRun => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
+// Dernière lecture gardée en mémoire : la page s'affiche aussitôt, sans carte vide qui se remplit
+// ensuite. Lue en avance depuis le tableau de bord (warmAutobuy), puis relue à l'ouverture.
+let cache: { uid: string; plans: AutobuyPlan[]; runs: AutobuyRun[] } | null = null;
+let warming: Promise<unknown> | null = null;
+
+/** Ce qui a déjà été lu pour ce client (ou null). */
+export const peekAutobuy = (uid?: string) => (uid && cache?.uid === uid ? cache : null);
+
 /** Mes plans (RLS : seulement les miens), les plus récents d'abord. */
 export async function myPlans(): Promise<AutobuyPlan[]> {
   const { data } = await db.from("autobuy_plans").select("*").order("created_at", { ascending: false });
   return ((data ?? []) as PlanRow[]).map(planFromRow);
+}
+
+/** Plans et achats du client, lus ensemble et gardés en mémoire. */
+export async function loadAutobuy(uid: string): Promise<{ plans: AutobuyPlan[]; runs: AutobuyRun[] }> {
+  const plans = await myPlans();
+  const runs = await planRuns(plans.map((x) => x.id));
+  cache = { uid, plans, runs };
+  return cache;
+}
+
+/** Lecture en avance (tableau de bord), une seule à la fois. */
+export function warmAutobuy(uid?: string) {
+  if (!uid || peekAutobuy(uid) || warming) return;
+  warming = loadAutobuy(uid).catch(() => null).finally(() => { warming = null; });
 }
 
 /** Les achats ouverts (ou refusés) par un ou plusieurs plans. */

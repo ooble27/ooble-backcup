@@ -8,6 +8,7 @@ import { listMyOrders, peekMyOrders, type OrderRow } from "@/lib/orders";
 import { ActivityRow } from "@/components/app/ActivityList";
 import { fetchMyOtc, OTC_NET_NAME, otcLabel, type OtcRequest } from "@/lib/otcDesk";
 import { useLang } from "@/lib/i18n";
+import { warmAutobuy } from "@/lib/autobuy";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -151,6 +152,8 @@ const Dashboard = () => {
   const nets = openNetworks(networks, undefined, openAssets(settings).length === 1 ? coin.id : undefined);
 
   const { user, isStaff } = useAuth();
+  // Achat automatique lu en avance : sa page s'ouvre déjà remplie.
+  useEffect(() => { warmAutobuy(user?.id); }, [user?.id]);
   const [profile, setProfile] = useState<MyProfile | null>(() => peekMyProfile(user?.id) ?? null);
   useEffect(() => { getMyProfile().then(setProfile); }, []);
   const kybPending = profile?.businessStatus === "pending";

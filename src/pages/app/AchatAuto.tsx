@@ -13,7 +13,7 @@ import { useUsdtRate } from "@/hooks/useUsdtRate";
 import { STAFF_TEST_MIN_CAD } from "@/lib/config";
 import { getLang } from "@/lib/i18n";
 import {
-  myPlans, nextExpected, planRuns, savePlan, setPlanStatus,
+  loadAutobuy, nextExpected, peekAutobuy, savePlan, setPlanStatus,
   type AutobuyFrequency, type AutobuyPlan, type AutobuyRun,
 } from "@/lib/autobuy";
 
@@ -157,14 +157,16 @@ export const AchatAutoInner = () => {
   const money = (n: number) => (en ? `$${nfCad.format(n)}` : `${nfCad.format(n)} $`);
   const dateText = (d: Date) => d.toLocaleDateString(en ? "en-CA" : "fr-CA", { day: "numeric", month: "long" });
 
-  const [plans, setPlans] = useState<AutobuyPlan[] | null>(null);
-  const [runs, setRuns] = useState<AutobuyRun[]>([]);
+  // Affichage immédiat depuis la mémoire (lue en avance au tableau de bord), puis relecture.
+  const [plans, setPlans] = useState<AutobuyPlan[] | null>(() => peekAutobuy(user?.id)?.plans ?? null);
+  const [runs, setRuns] = useState<AutobuyRun[]>(() => peekAutobuy(user?.id)?.runs ?? []);
   const reload = async () => {
-    const p = await myPlans();
-    setPlans(p);
-    setRuns(await planRuns(p.map((x) => x.id)));
+    if (!user?.id) return;
+    const r = await loadAutobuy(user.id);
+    setPlans(r.plans);
+    setRuns(r.runs);
   };
-  useEffect(() => { void reload(); }, []);
+  useEffect(() => { void reload(); }, [user?.id]);
 
   // La vue est dans l'adresse (?plan=… ou ?nouveau=1) : le bouton Retour du navigateur fonctionne.
   const view: View = params.get("plan")
@@ -228,7 +230,7 @@ export const AchatAutoInner = () => {
         <AppShell center lead={<StepHeader title={L.amountQ} onBack={back(1)} step={1} total={4} />}>
           <p className="ac-k">{L.amount}</p>
           <div className="ab-amount">
-            <input inputMode="decimal" autoFocus aria-label={L.amount} className="ab-num" placeholder="0" value={amount}
+            <input inputMode="decimal" aria-label={L.amount} className="ab-num" placeholder="0" value={amount}
               onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ""))} />
             <span className="ab-cur">$ CAD</span>
           </div>
@@ -282,7 +284,7 @@ export const AchatAutoInner = () => {
   // ── Fiche d'un plan ───────────────────────────────────────────────────────────────────────
   if (view.k === "plan") {
     const p = plans?.find((x) => x.id === view.id);
-    if (!plans) return <AppShell center>{null}</AppShell>;
+    if (!plans) return <AppShell bare>{null}</AppShell>;
     if (!p) return <AppShell center><Actions><Action onClick={() => go(null)}>{L.plans}</Action></Actions></AppShell>;
     const n = NETWORKS.find((x) => x.id === DB_TO_NET[p.network]);
     const mine = runs.filter((r) => r.planId === p.id);
@@ -355,7 +357,8 @@ export const AchatAutoInner = () => {
   const live = (plans ?? []).filter((p) => p.status !== "stopped");
   const stopped = (plans ?? []).filter((p) => p.status === "stopped");
   return (
-    <AppShell header={<StepHeader title={L.title} sub={L.sub} onBack={() => navigate("/app")} />}>
+    // Première lecture (sans mémoire) : le titre seul, sans carte vide qui se remplirait ensuite.
+    <AppShell bare={!plans} header={<StepHeader title={L.title} sub={L.sub} onBack={() => navigate("/app")} />}>
       {plans && plans.length === 0 && (
         <div className="ab-intro">
           <p className="ab-lead">{L.empty}</p>
@@ -376,7 +379,7 @@ export const AchatAutoInner = () => {
         </>
       )}
 
-      {live.length < 3 && (
+      {plans && live.length < 3 && (
         <Actions><Action onClick={startNew}>{L.newPlan}</Action></Actions>
       )}
 
