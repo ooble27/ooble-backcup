@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAppSettings } from "@/lib/settings";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Repeat } from "lucide-react";
 import AppShell from "@/components/app/AppShell";
 import { VerifyFirst } from "@/components/app/VerifyFirst";
 import RecipientBook from "@/components/app/RecipientBook";
@@ -188,6 +188,11 @@ const AppAcheterForm = () => {
         <div className="mt-4">
           <PromoField state={bonusState} />
         </div>
+
+        {/* Achat automatique : un simple lien, là où l'on achète. */}
+        <Link to="/app/achat-auto" className="ac-link mt-4">
+          <Repeat className="h-3.5 w-3.5" />{getLang() === "en" ? "Buy this every week or month, automatically" : "Acheter chaque semaine ou chaque mois, automatiquement"}
+        </Link>
 
         {next(() => setStep("network"), value <= 0 || belowMin || blocked)}
       </AppShell>

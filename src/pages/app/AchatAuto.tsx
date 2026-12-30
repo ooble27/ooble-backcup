@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Pause, Play, Repeat, Square } from "lucide-react";
 import AppShell from "@/components/app/AppShell";
 import { VerifyFirst } from "@/components/app/VerifyFirst";
@@ -62,7 +62,7 @@ const FR = {
   pausedNote: "En pause : un virement reçu pendant la pause n'ouvre pas d'achat. Pensez à suspendre aussi le virement dans votre banque.",
   stoppedNote: "Plan arrêté : annulez aussi le virement récurrent dans votre banque.",
   pause: "Mettre en pause", resume: "Reprendre", edit: "Modifier", stop: "Arrêter le plan",
-  stopQ: "Arrêter ce plan pour de bon ? Les achats passés restent dans votre historique.",
+  stopQ: "Arrêter ce plan pour de bon ? Il disparaîtra de cette page ; les achats passés restent dans votre activité. Pensez à annuler le virement récurrent dans votre banque.",
   stopYes: "Oui, arrêter", cancel: "Annuler",
   history: "Achats de ce plan",
   noRuns: "Aucun achat pour l'instant : le premier s'ouvrira à la réception de votre premier virement.",
@@ -110,7 +110,7 @@ const EN: typeof FR = {
   pausedNote: "Paused: a transfer received during the pause doesn't open a purchase. Remember to pause the transfer in your bank too.",
   stoppedNote: "Plan stopped: also cancel the recurring transfer in your bank.",
   pause: "Pause", resume: "Resume", edit: "Edit", stop: "Stop the plan",
-  stopQ: "Stop this plan for good? Past purchases stay in your history.",
+  stopQ: "Stop this plan for good? It will disappear from this page; past purchases stay in your activity. Remember to cancel the recurring transfer in your bank.",
   stopYes: "Yes, stop", cancel: "Cancel",
   history: "Purchases from this plan",
   noRuns: "No purchases yet: the first one opens when your first transfer arrives.",
@@ -220,6 +220,7 @@ export const AchatAutoInner = () => {
     setSaving(false); setConfirmStop(false);
     if ("error" in res) { setErr(res.error); return; }
     await reload();
+    if (s === "stopped") go(null);
   };
 
   // ── Formulaire ────────────────────────────────────────────────────────────────────────────
@@ -283,9 +284,10 @@ export const AchatAutoInner = () => {
 
   // ── Fiche d'un plan ───────────────────────────────────────────────────────────────────────
   if (view.k === "plan") {
-    const p = plans?.find((x) => x.id === view.id);
+    // Un plan arrêté n'est plus montré au client (il reste visible pour l'équipe).
+    const p = plans?.find((x) => x.id === view.id && x.status !== "stopped");
     if (!plans) return <AppShell bare>{null}</AppShell>;
-    if (!p) return <AppShell center><Actions><Action onClick={() => go(null)}>{L.plans}</Action></Actions></AppShell>;
+    if (!p) return <Navigate to="/app/achat-auto" replace />;
     const n = NETWORKS.find((x) => x.id === DB_TO_NET[p.network]);
     const mine = runs.filter((r) => r.planId === p.id);
     return (
@@ -355,11 +357,10 @@ export const AchatAutoInner = () => {
 
   // ── Liste ─────────────────────────────────────────────────────────────────────────────────
   const live = (plans ?? []).filter((p) => p.status !== "stopped");
-  const stopped = (plans ?? []).filter((p) => p.status === "stopped");
   return (
     // Première lecture (sans mémoire) : le titre seul, sans carte vide qui se remplirait ensuite.
     <AppShell bare={!plans} header={<StepHeader title={L.title} sub={L.sub} onBack={() => navigate("/app")} />}>
-      {plans && plans.length === 0 && (
+      {plans && live.length === 0 && (
         <div className="ab-intro">
           <p className="ab-lead">{L.empty}</p>
           <ol className="ab-how">
@@ -383,11 +384,6 @@ export const AchatAutoInner = () => {
         <Actions><Action onClick={startNew}>{L.newPlan}</Action></Actions>
       )}
 
-      {stopped.length > 0 && (
-        <div className="mt-10 ab-list ab-old">
-          {stopped.map((p) => <PlanRow key={p.id} p={p} L={L} money={money} label={freqShort(p.frequency)} onOpen={() => go({ plan: p.id })} />)}
-        </div>
-      )}
     </AppShell>
   );
 };

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Building2, Check, ChevronRight, Copy, Gauge, Gift, Globe, Handshake, HelpCircle, KeyRound, LayoutGrid, Link2, Lock, LogOut, Mail, Moon, Share2, Trash2, MessageCircle } from "lucide-react";
+import { ArrowLeft, Building2, Check, ChevronRight, Copy, Gauge, Gift, Globe, Handshake, HelpCircle, KeyRound, LayoutGrid, Link2, Lock, Repeat, LogOut, Mail, Moon, Share2, Trash2, MessageCircle } from "lucide-react";
 import { useOtcVisible } from "@/lib/otc";
 import { useAppSettings } from "@/lib/settings";
 import { useSupportUnread } from "@/lib/support";
@@ -140,7 +140,7 @@ const Compte = () => {
   const t = useT();
   const supportUnread = useSupportUnread();
   const otc = useOtcVisible();
-  const { verificationEnabled } = useAppSettings();
+  const { verificationEnabled, tradingEnabled } = useAppSettings();
   const [lang, setLang] = useLang();
   const [theme, setThemeState] = useState<ThemePref>(() => getThemePref() ?? "auto");
   const pickTheme = (v: ThemePref) => { setThemePref(v); setThemeState(v); };
@@ -171,6 +171,8 @@ const Compte = () => {
   const business = profile?.accountType === "business";
   const bizStatus = profile?.businessStatus as KycDbStatus | undefined;
   const verified = business ? bizStatus === "approved" : kyc === "approved";
+  // Achat automatique : dès que le client peut acheter (achats ouverts, ou équipe et comptes de test).
+  const tradeOpen = tradingEnabled || isStaff || !!profile?.testAccount;
 
   // Ce qu'il reste à faire : seulement quand la vérification est ouverte, ou un dossier en cours ou refusé.
   const pending: KycDbStatus | null = business ? bizStatus ?? null : kyc;
@@ -240,6 +242,7 @@ const Compte = () => {
     { to: "/app/support", icon: MessageCircle, title: t("support.title"), sub: supportUnread ? t("support.tileNew") : t("support.tileSub"), bg: "var(--paper)" },
     ...(interacOk ? [{ to: "/app/compte?v=interac", icon: Mail, title: "Interac", sub: t("acct.tInteracSub"), bg: "var(--paper)" }] : []),
     { to: "/app/limites", icon: Gauge, title: t("acct.limits"), sub: t("acct.limitsSub"), bg: "var(--paper)" },
+    ...(tradeOpen ? [{ to: "/app/achat-auto", icon: Repeat, title: lang === "en" ? "Recurring buy" : "Achat automatique", sub: lang === "en" ? "USDC every week or month" : "Des USDC chaque semaine ou chaque mois", bg: "var(--paper)" }] : []),
     ...(refOk ? [{ to: "/app/compte?v=parrainage", icon: Gift, title: t("acct.refTitle"), sub: t("acct.tRefSub"), bg: "var(--paper)" }] : []),
     ...(bizOk ? [{ to: "/app/compte?v=entreprise", icon: Building2, title: t("acct.business"), sub: t("acct.tBizSub"), bg: "var(--paper)" }] : []),
     ...(otc ? [{ to: "/app/otc", icon: Handshake, title: t("nav.otc"), sub: t("dash.otcSub"), bg: "var(--paper)" }] : []),
