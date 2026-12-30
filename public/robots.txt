@@ -4,5 +4,6 @@ Disallow: /app
 Disallow: /admin
 Disallow: /en/app
 Disallow: /en/admin
+Disallow: /marketing/
 
 Sitemap: https://www.ooble.ca/sitemap.xml

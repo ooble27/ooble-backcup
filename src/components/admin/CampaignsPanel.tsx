@@ -49,12 +49,14 @@ import { JourneysPanel } from "./JourneysPanel";
 import { NotificationsPanel } from "./NotificationsPanel";
 import { GrowthPanel } from "./GrowthPanel";
 import { AudiencesPanel } from "./AudiencesPanel";
+import { VideosPanel } from "./VideosPanel";
+import { MARKETING_VIDEOS } from "@/lib/marketingVideos";
 import { audienceMembers, describeRules, listAudiences, previewAudience, type SavedAudience } from "@/lib/audiences";
 import { loadMarketingSettings, queueCampaign, type MarketingSettings, type PreparedSend } from "@/lib/marketing";
 
 // ─── Types ──────────────────────────────────────────────────
 
-type SubTab = "overview" | "templates" | "history" | "journeys" | "notifications" | "growth" | "audiences" | "control";
+type SubTab = "overview" | "templates" | "history" | "journeys" | "notifications" | "growth" | "audiences" | "videos" | "control";
 
 interface Recipient {
   id?: string;
@@ -511,6 +513,7 @@ const CampaignsPanel = () => {
         { id: "journeys", label: "Parcours" },
         { id: "notifications", label: "Notifications" },
         { id: "audiences", label: "Audiences" },
+        { id: "videos", label: "Vidéos", count: MARKETING_VIDEOS.length },
         { id: "growth", label: "Croissance" },
         { id: "control", label: "Centre de contrôle" },
       ]} />
@@ -543,6 +546,7 @@ const CampaignsPanel = () => {
         {tab === "journeys" && <JourneysPanel onControl={() => setTab("control")} />}
         {tab === "notifications" && <NotificationsPanel onControl={() => setTab("control")} />}
         {tab === "audiences" && <AudiencesPanel />}
+        {tab === "videos" && <VideosPanel />}
         {tab === "growth" && <GrowthPanel />}
         {tab === "control" && <ControlCenter />}
       </div>
