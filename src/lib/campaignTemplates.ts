@@ -5851,6 +5851,42 @@ const VARIANTS: Record<string, TemplateVariant[]> = {
       fr: { subject: "Votre compte Ooble est prêt : la suite en 3 étapes", preheader: "Vérification, premier ordre, virement Interac.", headline: "Votre compte est prêt.", intro: "Trois étapes vous séparent de vos premiers USDC. Comptez environ dix minutes, vérification comprise." },
       en: { subject: "Your Ooble account is ready: next, 3 steps", preheader: "Verification, first order, Interac transfer.", headline: "Your account is ready.", intro: "Three steps stand between you and your first USDC. Allow about ten minutes, verification included." } } },
   ],
+  "offre-bienvenue": [
+    { id: "verifies", label: "Clients déjà vérifiés", copy: {
+      fr: {
+        subject: "{{prenom}}, vos 2 prochains achats d'USDC à 1 % de frais",
+        preheader: "Au lieu de 2 %. Votre compte est vérifié : c'est déjà appliqué.",
+        headline: "{{prenom}}, on divise vos frais par deux.",
+        intro: "Votre compte est vérifié : vos **deux prochains achats d'USDC** n'ont que 1 % de frais. La réduction est déjà appliquée, et vous voyez le taux exact avant de confirmer.",
+        cta: "Acheter mes USDC",
+        ctaUrl: "/app/acheter",
+        stubs: ["Achat n° 1 | 1 % | Votre prochain achat", "Achat n° 2 | 1 % | Le suivant aussi"].join("\n"),
+        stepsTitle: "C'est déjà prêt",
+        steps: [
+          "Choisissez votre montant | Le taux réduit est déjà affiché. Rien à saisir.",
+          "Payez par Interac | Le virement part de votre banque, à votre nom.",
+          "Recevez vos USDC | Sur BNB Chain, Polygon, Solana ou Avalanche.",
+        ].join("\n"),
+        closing: "La réduction vaut sur vos deux prochains achats. Ooble est inscrite auprès du CANAFE.",
+      },
+      en: {
+        subject: "{{prenom}}, your next 2 USDC purchases at 1% in fees",
+        preheader: "Instead of 2%. Your account is verified: it's already applied.",
+        headline: "{{prenom}}, we're cutting your fees in half.",
+        intro: "Your account is verified: your **next two USDC purchases** carry only 1% in fees. The discount is already applied, and you see the exact rate before you confirm.",
+        cta: "Buy my USDC",
+        ctaUrl: "/app/acheter",
+        stubs: ["Purchase #1 | 1% | Your next purchase", "Purchase #2 | 1% | The next one too"].join("\n"),
+        stepsTitle: "It's all set",
+        steps: [
+          "Choose your amount | The discounted rate is already shown. Nothing to enter.",
+          "Pay by Interac | The transfer comes from your bank, in your name.",
+          "Receive your USDC | On BNB Chain, Polygon, Solana or Avalanche.",
+        ].join("\n"),
+        closing: "The discount applies to your next two purchases. Ooble is registered with FINTRAC.",
+      },
+    } },
+  ],
   "relance-kyc": [
     { id: "court", label: "Très court", copy: {
       fr: { subject: "{{prenom}}, deux minutes et c'est fait", preheader: "Une pièce d'identité et un selfie.", headline: "Deux minutes, et c'est fait.", intro: "Une pièce d'identité, un selfie, et votre compte est prêt pour votre premier achat de USDC." },
