@@ -840,6 +840,61 @@ const relanceKyc: CampaignTemplate = {
   body: (v, ctx) => lancement.body(v, ctx),
 };
 
+const offreBienvenue: CampaignTemplate = {
+  id: "offre-bienvenue",
+  name: "Offre de bienvenue",
+  description: "Style du lancement (noir et jaune). Pour les inscrits qui n'ont pas vérifié leur identité : 1 % de frais sur leurs 2 premiers achats.",
+  category: "Relance",
+  swatch: ["#141414", "#ffc94d"],
+  fields: lancement.fields,
+  copy: {
+    fr: {
+      subject: "{{prenom}}, vos 2 premiers achats d'USDC à 1 % de frais",
+      preheader: "Au lieu de 2 %. Il suffit de vérifier votre identité, une seule fois.",
+      eyebrow: "Offre de bienvenue",
+      headline: "{{prenom}}, vos frais sont divisés par deux.",
+      highlight: "Sur vos 2 premiers achats.",
+      intro: "Pour bien commencer sur Ooble, vos deux premiers achats d'USDC n'ont que 1 % de frais au lieu de 2 %. Rien à saisir : la réduction s'applique toute seule, et vous voyez le taux exact avant de confirmer. Il reste une étape : vérifier votre identité, une seule fois, depuis votre téléphone.",
+      image: "vis:verified",
+      cta: "Vérifier mon identité",
+      ctaUrl: "/app/verification",
+      sectionTitle: "Trois étapes jusqu'à vos USDC",
+      cards: [
+        "Vérifiez votre identité | Une pièce d'identité, un selfie et une preuve d'adresse. Environ 5 minutes. | Commencer | iso:idcard",
+        "Choisissez votre montant | Le taux réduit s'affiche avant que vous confirmiez. Aucun code à taper. | Voir le taux | iso:gift",
+        "Payez par Interac | Vos USDC arrivent dans votre portefeuille, sur BNB Chain, Polygon, Solana ou Avalanche. | Commencer | iso:transfer",
+      ].join("\n"),
+      stats: ["1 % | De frais au lieu de 2 %", "2 achats | À ce prix", "CANAFE | Ooble y est inscrite"].join("\n"),
+      closingTitle: "Environ 5 $ de moins sur un achat de 500 $.",
+      closing: "La réduction vaut sur vos deux premiers achats. Envoyez votre dossier aujourd'hui : dès qu'il est approuvé par notre équipe, vous pouvez en profiter. Vos documents sont chiffrés.",
+      cta2: "Profiter de l'offre",
+    },
+    en: {
+      subject: "{{prenom}}, your first 2 USDC purchases at 1% in fees",
+      preheader: "Instead of 2%. Just verify your identity, once.",
+      eyebrow: "Welcome offer",
+      headline: "{{prenom}}, your fees are cut in half.",
+      highlight: "On your first 2 purchases.",
+      intro: "To get you started on Ooble, your first two USDC purchases carry only 1% in fees instead of 2%. Nothing to enter: the discount applies on its own, and you see the exact rate before you confirm. One step left: verify your identity, once, from your phone.",
+      image: "vis:verified",
+      cta: "Verify my identity",
+      ctaUrl: "/app/verification",
+      sectionTitle: "Three steps to your USDC",
+      cards: [
+        "Verify your identity | A photo ID, a selfie and a proof of address. About 5 minutes. | Get started | iso:idcard",
+        "Choose your amount | The discounted rate shows before you confirm. No code to type. | See the rate | iso:gift",
+        "Pay by Interac | Your USDC arrive in your wallet, on BNB Chain, Polygon, Solana or Avalanche. | Get started | iso:transfer",
+      ].join("\n"),
+      stats: ["1% | In fees instead of 2%", "2 purchases | At this price", "FINTRAC | Ooble is registered"].join("\n"),
+      closingTitle: "About $5 less on a $500 purchase.",
+      closing: "The discount applies to your first two purchases. Send your file today: as soon as our team approves it, you can use it. Your documents are encrypted.",
+      cta2: "Get the offer",
+    },
+  },
+  cardBg: "#fff3cf",
+  body: (v, ctx) => lancement.body(v, ctx),
+};
+
 const relanceKyb: CampaignTemplate = {
   id: "relance-kyb",
   name: "Dossier d'entreprise",
@@ -5724,7 +5779,7 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
   accueil1, accueil2, accueil3,
   ...SERIE_6,
   ...SERIE_5, ...SERIE_4, ...SERIE_3,
-  lancement, bienvenue, verifie, relanceKyc, relanceKyb, retour, premierAchat, guideInterac, vendre,
+  lancement, bienvenue, verifie, relanceKyc, offreBienvenue, relanceKyb, retour, premierAchat, guideInterac, vendre,
   reseaux, otc, entreprises, affiche, quoiDeNeuf, nouveaute, lettre, fondateur,
   faq, appli, securite, alerte, avis, conditions, evenement, sondage, fetes,
 ];
