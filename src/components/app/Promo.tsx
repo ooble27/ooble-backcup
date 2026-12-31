@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
-import { bpsText, previewBonus, type Bonus, type Side } from "@/lib/growth";
+import { bpsText, peekBonus, previewBonus, type Bonus, type Side } from "@/lib/growth";
 import { useLang, useT } from "@/lib/i18n";
 
 /**
@@ -9,7 +9,8 @@ import { useLang, useT } from "@/lib/i18n";
  */
 export function useBonus(side: Side) {
   const [applied, setApplied] = useState("");
-  const [bonus, setBonus] = useState<Bonus>({ bps: 0, reason: null, problem: null });
+  // Avantage déjà lu (accueil) : le taux s'affiche tout de suite au bon prix, sans sauter.
+  const [bonus, setBonus] = useState<Bonus>(() => peekBonus(side) ?? { bps: 0, reason: null, problem: null });
   useEffect(() => {
     let on = true;
     previewBonus(side, applied || null).then((b) => { if (on) setBonus(b); }).catch(() => {});

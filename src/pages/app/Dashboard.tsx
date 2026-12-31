@@ -9,7 +9,7 @@ import { ActivityRow } from "@/components/app/ActivityList";
 import { fetchMyOtc, OTC_NET_NAME, otcLabel, type OtcRequest } from "@/lib/otcDesk";
 import { useLang } from "@/lib/i18n";
 import { warmAutobuy } from "@/lib/autobuy";
-import { bpsText, previewBonus, type Bonus } from "@/lib/growth";
+import { bpsText, peekBonus, previewBonus, withBonus, type Bonus } from "@/lib/growth";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -157,11 +157,12 @@ const Dashboard = () => {
   useEffect(() => { getMyProfile().then(setProfile); }, []);
   const kybPending = profile?.businessStatus === "pending";
   // Offre de bienvenue (frais réduits sur les premiers achats) : une ligne sous le taux, tant qu'il en reste.
-  const [welcome, setWelcome] = useState<Bonus | null>(null);
+  const isWelcome = (b: Bonus | undefined) => !!b && !!b.auto && b.bps > 0 && (b.usesLeft ?? 0) > 0;
+  const [welcome, setWelcome] = useState<Bonus | null>(() => { const b = peekBonus("buy"); return isWelcome(b) ? b! : null; });
   useEffect(() => {
     if (!user || isStaff) return;
     let on = true;
-    previewBonus("buy").then((b) => { if (on) setWelcome(b.auto && b.bps > 0 && (b.usesLeft ?? 0) > 0 ? b : null); }).catch(() => undefined);
+    previewBonus("buy").then((b) => { if (on) setWelcome(isWelcome(b) ? b : null); }).catch(() => undefined);
     return () => { on = false; };
   }, [user, isStaff]);
 
@@ -235,8 +236,12 @@ const Dashboard = () => {
         <section className="dash-card" aria-label={t("dash.rate").replace("USDT", coin.symbol)}>
           <span className="dash-peek"><PeekMascot look={0} typing={false} hide={false} peek={false} /></span>
           <p className="dash-k">{coin.symbol} → CAD</p>
-          <div className="dash-rate">{nfRate.format(rate.buy)}<small> $</small></div>
-          <p className="dash-cap">{t("dash.sellRate").replace("{r}", nfRate.format(rate.sell))}</p>
+          {/* Offre de bienvenue en cours : le taux du client (celui de la page Acheter), le taux normal barré. */}
+          <div className="dash-rate">{nfRate.format(welcome ? withBonus(rate.buy, "buy", welcome.bps) : rate.buy)}<small> $</small></div>
+          <p className="dash-cap">
+            {welcome && <><s>{nfRate.format(rate.buy)} $</s> · </>}
+            {t("dash.sellRate").replace("{r}", nfRate.format(rate.sell))}
+          </p>
           <div className="dash-btns">
             <Trade to="/app/acheter" icon={ArrowDown} name={t("dash.buy")} solid open={tradingEnabled || isStaff || !!profile?.testAccount} />
             <Trade to="/app/vendre" icon={ArrowUp} name={t("dash.sell")} open={tradingEnabled || isStaff || !!profile?.testAccount} />

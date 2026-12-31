@@ -4,6 +4,7 @@ import type { Database } from "@/integrations/supabase/types";
 import type { NetId } from "@/components/app/networks";
 import { getLang } from "@/lib/i18n";
 import { peekCache, putCache } from "@/lib/cache";
+import { forgetBonus } from "@/lib/growth";
 import type { AssetId } from "@/lib/settings";
 
 type DbNetwork = Database["public"]["Enums"]["usdt_network"];
@@ -164,6 +165,8 @@ export async function createOrder(input: CreateOrderInput): Promise<{ id: string
     const m = error.message.replace(/^(NETWORK_CLOSED|ASSET_CLOSED|ASSET_NETWORK):\s*/, "");
     return { error: m.charAt(0).toUpperCase() + m.slice(1) };
   }
+  // Une commande peut avoir utilisé l'offre : le prochain taux est relu.
+  forgetBonus();
   return { id: data.id };
 }
 

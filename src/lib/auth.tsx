@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { clearAdminCache } from "@/lib/adminCache";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { forgetBonus } from "@/lib/growth";
 import type { Database } from "@/integrations/supabase/types";
 import { clearCache } from "@/lib/cache";
 import { getLang } from "@/lib/i18n";
@@ -241,6 +242,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         await supabase.auth.signOut({ scope: "local" });
         clearCache();
         clearAdminCache();
+        forgetBonus();
       },
     }),
     [user, loading, roles, rolesLoading],

@@ -19,8 +19,21 @@ export interface Bonus {
   usesLeft?: number | null;
 }
 
+// Dernier avantage connu sans code, par côté : l'accueil le lit, la page Acheter s'ouvre déjà au bon taux.
+const bonusMemo = new Map<Side, Bonus>();
+/** Avantage déjà connu (sans code) pour ce côté, s'il a été lu. */
+export const peekBonus = (side: Side): Bonus | undefined => bonusMemo.get(side);
+/** Oublie les avantages lus (changement de compte). */
+export const forgetBonus = () => bonusMemo.clear();
+
 /** L'avantage qu'aurait la prochaine commande (avec ou sans code promo). */
 export async function previewBonus(side: Side, code?: string | null): Promise<Bonus> {
+  const b = await readBonus(side, code);
+  if (!code) bonusMemo.set(side, b);
+  return b;
+}
+
+async function readBonus(side: Side, code?: string | null): Promise<Bonus> {
   const { data } = await supabase.rpc("preview_bonus", { _side: side, _code: code || null });
   const d = (data ?? {}) as Record<string, unknown>;
   return {
