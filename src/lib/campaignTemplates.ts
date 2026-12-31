@@ -840,59 +840,106 @@ const relanceKyc: CampaignTemplate = {
   body: (v, ctx) => lancement.body(v, ctx),
 };
 
+/** Ticket détachable : deux bords pointillés, une étiquette à gauche, une valeur à droite. */
+function couponStub(label: string, value: string, note: string): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td bgcolor="#ffffff" style="background:#ffffff;border:2px dashed ${K.forest};border-radius:14px;padding:16px 18px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td valign="middle" style="font-family:${FONT};"><p style="margin:0;font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:${K.mute};">${label}</p>
+<p style="margin:4px 0 0;font-size:13px;line-height:1.4;color:${K.body};">${note}</p></td>
+<td align="right" valign="middle" style="font-family:${FONT};font-size:30px;font-weight:700;letter-spacing:-0.03em;color:${K.forest};white-space:nowrap;">${value}</td>
+</tr></table></td></tr></table>`;
+}
+
 const offreBienvenue: CampaignTemplate = {
   id: "offre-bienvenue",
   name: "Offre de bienvenue",
-  description: "Style du lancement (noir et jaune). Pour les inscrits qui n'ont pas vérifié leur identité : 1 % de frais sur leurs 2 premiers achats.",
-  category: "Relance",
-  swatch: ["#141414", "#ffc94d"],
-  fields: lancement.fields,
+  description: "Coupon vert : 1 % de frais au lieu de 2 % sur les 2 premiers achats, avec le calcul en dollars sur un exemple. Pour les inscrits pas encore vérifiés.",
+  category: "Offre",
+  swatch: [K.forest, K.sun],
+  isNew: true,
+  fields: [
+    F.subject, F.preheader,
+    { key: "eyebrow", label: "Petit titre", kind: "text" },
+    F.headline, F.intro, F.cta, F.ctaUrl,
+    { key: "receiptTitle", label: "Titre du reçu", kind: "text" },
+    { key: "receipt", label: "Lignes du reçu", kind: "lines", hint: "Une ligne par ligne : Libellé | Montant (la dernière ligne est mise en valeur)" },
+    { key: "stubs", label: "Tickets", kind: "lines", hint: "Un ticket par ligne : Étiquette | Valeur | Petit texte" },
+    { key: "stepsTitle", label: "Titre des étapes", kind: "text" },
+    { key: "steps", label: "Étapes", kind: "lines", hint: STEPS_HINT },
+    { key: "closing", label: "Texte final", kind: "textarea" },
+  ],
   copy: {
     fr: {
-      subject: "{{prenom}}, vos 2 premiers achats d'USDC à 1 % de frais",
-      preheader: "Au lieu de 2 %. Il suffit de vérifier votre identité, une seule fois.",
+      subject: "{{prenom}}, vos frais passent à 1 % sur vos 2 premiers achats",
+      preheader: "Au lieu de 2 %. Aucun code à taper : il suffit de vérifier votre identité.",
       eyebrow: "Offre de bienvenue",
-      headline: "{{prenom}}, vos frais sont divisés par deux.",
-      highlight: "Sur vos 2 premiers achats.",
-      intro: "Pour bien commencer sur Ooble, vos deux premiers achats d'USDC n'ont que 1 % de frais au lieu de 2 %. Rien à saisir : la réduction s'applique toute seule, et vous voyez le taux exact avant de confirmer. Il reste une étape : vérifier votre identité, une seule fois, depuis votre téléphone.",
-      image: "vis:verified",
+      headline: "{{prenom}}, on divise vos frais par deux.",
+      intro: "Vos **deux premiers achats d'USDC** sur Ooble n'ont que 1 % de frais. La réduction s'applique toute seule et vous voyez le taux exact avant de confirmer.",
       cta: "Vérifier mon identité",
       ctaUrl: "/app/verification",
-      sectionTitle: "Trois étapes jusqu'à vos USDC",
-      cards: [
-        "Vérifiez votre identité | Une pièce d'identité, un selfie et une preuve d'adresse. Environ 5 minutes. | Commencer | iso:idcard",
-        "Choisissez votre montant | Le taux réduit s'affiche avant que vous confirmiez. Aucun code à taper. | Voir le taux | iso:gift",
-        "Payez par Interac | Vos USDC arrivent dans votre portefeuille, sur BNB Chain, Polygon, Solana ou Avalanche. | Commencer | iso:transfer",
+      receiptTitle: "Exemple : un achat de 500 $",
+      receipt: ["Frais habituels (2 %) | 9,80 $", "Frais avec l'offre (1 %) | 4,95 $", "Vous gardez | 4,85 $"].join("\n"),
+      stubs: ["Achat n° 1 | 1 % | Votre premier achat", "Achat n° 2 | 1 % | Le suivant aussi"].join("\n"),
+      stepsTitle: "Pour en profiter",
+      steps: [
+        "Vérifiez votre identité | Une pièce d'identité, un selfie et une preuve d'adresse. Une seule fois, environ 5 minutes.",
+        "Choisissez votre montant | Le taux réduit est déjà affiché. Rien à saisir.",
+        "Payez par Interac | Vos USDC arrivent sur BNB Chain, Polygon, Solana ou Avalanche.",
       ].join("\n"),
-      stats: ["1 % | De frais au lieu de 2 %", "2 achats | À ce prix", "CANAFE | Ooble y est inscrite"].join("\n"),
-      closingTitle: "Environ 5 $ de moins sur un achat de 500 $.",
-      closing: "La réduction vaut sur vos deux premiers achats. Envoyez votre dossier aujourd'hui : dès qu'il est approuvé par notre équipe, vous pouvez en profiter. Vos documents sont chiffrés.",
-      cta2: "Profiter de l'offre",
+      closing: "Votre dossier est vérifié par notre équipe et vos documents sont chiffrés. Ooble est inscrite auprès du CANAFE.",
     },
     en: {
-      subject: "{{prenom}}, your first 2 USDC purchases at 1% in fees",
-      preheader: "Instead of 2%. Just verify your identity, once.",
+      subject: "{{prenom}}, your fees drop to 1% on your first 2 purchases",
+      preheader: "Instead of 2%. No code to type: just verify your identity.",
       eyebrow: "Welcome offer",
-      headline: "{{prenom}}, your fees are cut in half.",
-      highlight: "On your first 2 purchases.",
-      intro: "To get you started on Ooble, your first two USDC purchases carry only 1% in fees instead of 2%. Nothing to enter: the discount applies on its own, and you see the exact rate before you confirm. One step left: verify your identity, once, from your phone.",
-      image: "vis:verified",
+      headline: "{{prenom}}, we're cutting your fees in half.",
+      intro: "Your **first two USDC purchases** on Ooble carry only 1% in fees. The discount applies on its own and you see the exact rate before you confirm.",
       cta: "Verify my identity",
       ctaUrl: "/app/verification",
-      sectionTitle: "Three steps to your USDC",
-      cards: [
-        "Verify your identity | A photo ID, a selfie and a proof of address. About 5 minutes. | Get started | iso:idcard",
-        "Choose your amount | The discounted rate shows before you confirm. No code to type. | See the rate | iso:gift",
-        "Pay by Interac | Your USDC arrive in your wallet, on BNB Chain, Polygon, Solana or Avalanche. | Get started | iso:transfer",
+      receiptTitle: "Example: a $500 purchase",
+      receipt: ["Usual fees (2%) | $9.80", "Fees with the offer (1%) | $4.95", "You keep | $4.85"].join("\n"),
+      stubs: ["Purchase #1 | 1% | Your first purchase", "Purchase #2 | 1% | The next one too"].join("\n"),
+      stepsTitle: "How to get it",
+      steps: [
+        "Verify your identity | A photo ID, a selfie and a proof of address. Just once, about 5 minutes.",
+        "Choose your amount | The discounted rate is already shown. Nothing to enter.",
+        "Pay by Interac | Your USDC arrive on BNB Chain, Polygon, Solana or Avalanche.",
       ].join("\n"),
-      stats: ["1% | In fees instead of 2%", "2 purchases | At this price", "FINTRAC | Ooble is registered"].join("\n"),
-      closingTitle: "About $5 less on a $500 purchase.",
-      closing: "The discount applies to your first two purchases. Send your file today: as soon as our team approves it, you can use it. Your documents are encrypted.",
-      cta2: "Get the offer",
+      closing: "Your file is reviewed by our team and your documents are encrypted. Ooble is registered with FINTRAC.",
     },
   },
-  cardBg: "#fff3cf",
-  body: (v, ctx) => lancement.body(v, ctx),
+  cardBg: K.cream,
+  body: (v, ctx) => {
+    const rows = lines(v.receipt);
+    const receipt = rows.map(([l, m], i) => {
+      const last = i === rows.length - 1;
+      const first = i === 0 && rows.length > 2;
+      const cell = `font-family:${FONT};padding:${last ? "16px 0 0" : "0 0 12px"};${last ? `border-top:1px dashed ${K.line};` : ""}`;
+      return `<tr><td style="${cell}font-size:${last ? 17 : 15}px;font-weight:${last ? 700 : 400};color:${last ? K.ink : K.body};">${rich(l, ctx)}</td>
+<td align="right" style="${cell}font-size:${last ? 26 : 15}px;font-weight:${last ? 700 : 500};color:${last ? K.forest : first ? K.mute : K.ink};white-space:nowrap;${first ? "text-decoration:line-through;" : ""}">${rich(m, ctx)}</td></tr>`;
+    }).join("");
+    const stubs = lines(v.stubs).map(([l, val, n]) => couponStub(rich(l, ctx), rich(val, ctx), rich(n, ctx)));
+    const steps = lines(v.steps).map(([t, d], i) => numbered(String(i + 1), rich(t, ctx), rich(d, ctx), { dotBg: K.forest, dotFg: "#ffffff" }));
+    const hero = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td valign="bottom" style="font-family:${FONT};"><span class="big" style="font-size:112px;line-height:0.9;font-weight:700;letter-spacing:-0.06em;color:${K.sun};">1&nbsp;%</span></td>
+<td align="right" valign="bottom" style="font-family:${FONT};padding-bottom:10px;"><span style="font-size:34px;font-weight:600;letter-spacing:-0.03em;color:${K.sage};text-decoration:line-through;">2&nbsp;%</span><br><span style="font-size:12px;color:${K.mint};">${tr("de frais", "in fees")}</span></td>
+</tr></table>`;
+    return documentHtml(plainText(v.preheader, ctx), K.cream, [
+      P("26px 36px 0", brand("#ffffff", esc(vars(v.eyebrow ?? "", ctx)), K.sun, "font-weight:600;letter-spacing:0.12em;text-transform:uppercase;"), `background:${K.forest};`),
+      P("34px 36px 0", hero, `background:${K.forest};`),
+      P("22px 36px 0", h1(rich(v.headline, ctx), "#ffffff", 34), `background:${K.forest};`),
+      P("14px 36px 0", para(rich(v.intro, ctx, `color:#ffffff;`), K.mint, 16), `background:${K.forest};`),
+      P("26px 36px 40px", btn(v.cta ?? "", v.ctaUrl ?? "", K.sun, K.ink, { radius: 99 }), `background:${K.forest};`),
+      P("32px 36px 0", box(`${eyebrow(rich(v.receiptTitle, ctx), K.mute)}${gap(18)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${receipt}</table>`, "#ffffff", { pad: "24px 26px", radius: 18 })),
+      P("14px 36px 0", grid(stubs, 2, 12)),
+      P("22px 36px 0", h2(rich(v.stepsTitle, ctx))),
+      P("18px 36px 0", steps.join(gap(16))),
+      P("28px 36px 0", btn(v.cta ?? "", v.ctaUrl ?? "", K.forest, "#ffffff", { radius: 99, block: true })),
+      P("18px 36px 34px", para(rich(v.closing, ctx), K.mute, 13)),
+      footer(ctx, { bg: K.forest, color: K.mint, link: "#ffffff" }),
+    ].join(""));
+  },
 };
 
 const relanceKyb: CampaignTemplate = {
