@@ -7,13 +7,27 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type Side = "buy" | "sell";
 export type BonusReason = "promo" | "referral_new" | "referral_sponsor";
-export interface Bonus { bps: number; reason: BonusReason | null; problem: string | null }
+export interface Bonus {
+  bps: number; reason: BonusReason | null; problem: string | null;
+  /** Code retenu par la base (le code tapé, ou une offre qui s'applique toute seule). */
+  code?: string | null;
+  /** Offre automatique (sans code à saisir), par exemple l'offre de bienvenue. */
+  auto?: boolean;
+  /** Frais visés par l'offre, en % (1 = 1 %). */
+  feePct?: number | null;
+  /** Commandes qui peuvent encore en profiter, celle-ci comprise. */
+  usesLeft?: number | null;
+}
 
 /** L'avantage qu'aurait la prochaine commande (avec ou sans code promo). */
 export async function previewBonus(side: Side, code?: string | null): Promise<Bonus> {
   const { data } = await supabase.rpc("preview_bonus", { _side: side, _code: code || null });
-  const d = (data ?? {}) as Partial<Bonus>;
-  return { bps: Number(d.bps ?? 0), reason: (d.reason ?? null) as BonusReason | null, problem: d.problem ?? null };
+  const d = (data ?? {}) as Record<string, unknown>;
+  return {
+    bps: Number(d.bps ?? 0), reason: (d.reason ?? null) as BonusReason | null, problem: (d.problem as string | null) ?? null,
+    code: (d.code as string | null) ?? null, auto: !!d.auto,
+    feePct: d.fee_pct == null ? null : Number(d.fee_pct), usesLeft: d.uses_left == null ? null : Number(d.uses_left),
+  };
 }
 
 /** Taux après avantage : moins cher à l'achat, mieux payé à la vente. */
@@ -113,6 +127,12 @@ export async function saveGrowthSettings(s: Partial<GrowthSettings>, by: string 
 export interface PromoCode {
   id: string; code: string; bonusBps: number; side: "buy" | "sell" | "both"; firstOrderOnly: boolean;
   maxUses: number | null; endsAt: string | null; active: boolean; note: string | null; createdAt: string;
+  /** S'applique tout seul, sans code à saisir. */
+  autoApply?: boolean;
+  /** Commandes par client (1 par défaut). */
+  usesPerUser?: number;
+  /** Frais visés en % (l'avantage suit la marge du moment). */
+  feePct?: number | null;
 }
 
 export async function listPromos(): Promise<PromoCode[]> {
@@ -121,6 +141,9 @@ export async function listPromos(): Promise<PromoCode[]> {
   return (data ?? []).map((p) => ({
     id: p.id, code: p.code, bonusBps: p.bonus_bps, side: p.side as PromoCode["side"], firstOrderOnly: p.first_order_only,
     maxUses: p.max_uses, endsAt: p.ends_at, active: p.active, note: p.note, createdAt: p.created_at,
+    autoApply: !!(p as { auto_apply?: boolean }).auto_apply,
+    usesPerUser: Number((p as { uses_per_user?: number }).uses_per_user ?? 1),
+    feePct: (p as { fee_pct?: number | null }).fee_pct == null ? null : Number((p as { fee_pct?: number | null }).fee_pct),
   }));
 }
 

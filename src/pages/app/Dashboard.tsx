@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAppSettings } from "@/lib/settings";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowRight, ArrowUp, Clock, ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Clock, ChevronRight, Gift } from "lucide-react";
 import AppShell from "@/components/app/AppShell";
 import { useUsdtRate } from "@/hooks/useUsdtRate";
 import { listMyOrders, peekMyOrders, type OrderRow } from "@/lib/orders";
@@ -9,6 +9,7 @@ import { ActivityRow } from "@/components/app/ActivityList";
 import { fetchMyOtc, OTC_NET_NAME, otcLabel, type OtcRequest } from "@/lib/otcDesk";
 import { useLang } from "@/lib/i18n";
 import { warmAutobuy } from "@/lib/autobuy";
+import { bpsText, previewBonus, type Bonus } from "@/lib/growth";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -102,6 +103,9 @@ const Trade = ({ to, icon: Icon, name, open, solid }: { to: string; icon: React.
 );
 
 const DASH_CSS = `
+.dash-welcome { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 4px 2px; font-size: 14px; color: var(--ink); text-decoration: none; }
+.dash-welcome span { flex: 1; min-width: 0; }
+.dash-welcome:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
 .dash-card { position: relative; margin-top: 64px; padding: 22px 18px 18px; border-radius: 30px; background: var(--ink); color: var(--paper); }
 .dash-peek { position: absolute; right: 16px; top: -78px; width: 124px; height: 80px; }
 .dash-peek .pl-mascot { margin: 0; width: 124px; height: 80px; }
@@ -136,6 +140,7 @@ const DASH_CSS = `
 
 const Dashboard = () => {
   const t = useT();
+  const [lang] = useLang();
   // Relu toutes les 5 secondes : le serveur le recalcule toutes les 10 secondes.
   const settings = useAppSettings();
   const { tradingEnabled, networks } = settings;
@@ -151,6 +156,14 @@ const Dashboard = () => {
   const [profile, setProfile] = useState<MyProfile | null>(() => peekMyProfile(user?.id) ?? null);
   useEffect(() => { getMyProfile().then(setProfile); }, []);
   const kybPending = profile?.businessStatus === "pending";
+  // Offre de bienvenue (frais réduits sur les premiers achats) : une ligne sous le taux, tant qu'il en reste.
+  const [welcome, setWelcome] = useState<Bonus | null>(null);
+  useEffect(() => {
+    if (!user || isStaff) return;
+    let on = true;
+    previewBonus("buy").then((b) => { if (on) setWelcome(b.auto && b.bps > 0 && (b.usesLeft ?? 0) > 0 ? b : null); }).catch(() => undefined);
+    return () => { on = false; };
+  }, [user, isStaff]);
 
   // Un client qui n'a pas encore vérifié son identité arrive directement sur la vérification
   // (une fois par visite : en revenant à l'accueil, il peut regarder l'app).
@@ -231,6 +244,14 @@ const Dashboard = () => {
         </section>
         {!tradingEnabled && !isStaff && !profile?.testAccount && (
           <p className="mt-3 text-[13px] text-[var(--ink)]">{t("dash.tradingSuspended")}</p>
+        )}
+        {welcome && (tradingEnabled || !!profile?.testAccount) && (
+          <Link to="/app/acheter" className="dash-welcome">
+            <Gift className="h-4 w-4 shrink-0" strokeWidth={1.9} />
+            <span>{(welcome.usesLeft === 1 ? t("promo.welcomeDashOne") : t("promo.welcomeDash"))
+              .replace("{n}", String(welcome.usesLeft ?? 2)).replace("{fee}", bpsText(Math.round((welcome.feePct ?? 0) * 100), lang))}</span>
+            <ArrowRight className="h-4 w-4 shrink-0" strokeWidth={1.9} />
+          </Link>
         )}
         </div>
 

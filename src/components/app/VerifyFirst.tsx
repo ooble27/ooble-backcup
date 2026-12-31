@@ -5,12 +5,13 @@
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Clock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Clock, Gift, ShieldCheck } from "lucide-react";
 import AppShell from "@/components/app/AppShell";
 import { Action, Actions } from "@/components/app/Flat";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useLang } from "@/lib/i18n";
+import { bpsText, previewBonus, type Bonus } from "@/lib/growth";
 
 type Gate = "ok" | "verify" | "pending" | "business" | "businessPending";
 
@@ -53,6 +54,15 @@ export const VerifyFirst = ({ title, children }: { title: string; children: Reac
   const gate = useTradeGate();
   const [lang] = useLang();
   const en = lang === "en";
+  // Offre de bienvenue en cours : rappelée ici, c'est la raison de terminer la vérification.
+  const [welcome, setWelcome] = useState<Bonus | null>(null);
+  const blocked = gate !== undefined && gate !== "ok";
+  useEffect(() => {
+    if (!blocked) return;
+    let on = true;
+    previewBonus("buy").then((b) => { if (on) setWelcome(b.auto && b.bps > 0 && (b.usesLeft ?? 0) > 0 ? b : null); }).catch(() => undefined);
+    return () => { on = false; };
+  }, [blocked]);
   if (gate === undefined) return <AppShell center>{null}</AppShell>;
   if (gate === "ok") return <>{children}</>;
 
@@ -85,6 +95,15 @@ export const VerifyFirst = ({ title, children }: { title: string; children: Reac
               : en ? "Verify your identity first" : "Vérifiez d'abord votre identité"}
         </h1>
         <p className="ac-sub">{msg}</p>
+        {welcome && (
+          <p className="ac-help mt-4 flex items-start gap-2" style={{ color: "var(--ink)" }}>
+            <Gift className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.9} />
+            <span>{(en
+              ? welcome.usesLeft === 1 ? "Welcome offer: 1 purchase left with only {fee} in fees." : "Welcome offer: your first {n} purchases with only {fee} in fees."
+              : welcome.usesLeft === 1 ? "Offre de bienvenue : il vous reste 1 achat à {fee} de frais seulement." : "Offre de bienvenue : vos {n} premiers achats à {fee} de frais seulement.")
+              .replace("{n}", String(welcome.usesLeft ?? 2)).replace("{fee}", bpsText(Math.round((welcome.feePct ?? 0) * 100), lang))}</span>
+          </p>
+        )}
         {waiting ? (
           <Link to="/app" className="ac-link mt-6"><ArrowLeft className="h-4 w-4" /> {en ? "Back to home" : "Retour à l'accueil"}</Link>
         ) : (

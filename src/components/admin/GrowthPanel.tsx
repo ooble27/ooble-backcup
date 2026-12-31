@@ -159,9 +159,11 @@ export function GrowthPanel() {
                 const st = pstats[p.id];
                 const ended = !!p.endsAt && new Date(p.endsAt).getTime() < Date.now();
                 const desc = [
-                  bpsText(p.bonusBps),
+                  p.autoApply ? "s'applique tout seul, sans code" : null,
+                  p.feePct != null ? `frais de ${bpsText(Math.round(p.feePct * 100))} au lieu de la marge` : bpsText(p.bonusBps),
                   p.side === "both" ? "achats et ventes" : p.side === "buy" ? "achats" : "ventes",
                   p.firstOrderOnly ? "1re commande" : null,
+                  (p.usesPerUser ?? 1) > 1 ? `${p.usesPerUser} premières commandes par client` : null,
                   p.maxUses ? `${st?.uses ?? 0} / ${p.maxUses} utilisations` : `${st?.uses ?? 0} utilisation${(st?.uses ?? 0) > 1 ? "s" : ""}`,
                   p.endsAt ? (ended ? `fini le ${date(p.endsAt)}` : `jusqu'au ${date(p.endsAt)}`) : null,
                 ].filter(Boolean).join(" · ");
