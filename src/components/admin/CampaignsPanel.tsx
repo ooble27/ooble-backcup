@@ -97,7 +97,8 @@ function filterBySegment(clients: ClientDirectoryEntry[], segment: CampaignSegme
     case "all":          return clients;
     case "kyc_approved": return clients.filter((c) => c.kycStatus === "approved");
     case "kyc_pending":  return clients.filter((c) => c.kycStatus === "pending");
-    case "not_verified": return clients.filter((c) => c.kycStatus !== "approved");
+    // Particuliers seulement : les entreprises ont leur propre audience (vérification d'entreprise).
+    case "not_verified": return clients.filter((c) => c.accountType !== "business" && c.kycStatus !== "approved");
     case "business":     return clients.filter((c) => c.accountType === "business");
     case "business_unverified": return clients.filter((c) => c.accountType === "business" && c.businessStatus !== "approved");
     case "manual":       return [];
