@@ -21,7 +21,7 @@ import {
   Loader2, Smartphone, Monitor, ArrowLeft, ArrowRight, Building2, ShieldCheck,
   Clock, ChevronRight, ChevronLeft, X, User, UserPlus,
   Globe, AtSign, Plus, Image as ImageIcon, UserX,
-  Search, Eye, Trash2, ArrowUp, ArrowDown, Maximize2, RotateCcw, Link2,
+  Search, Eye, Trash2, ArrowUp, ArrowDown, Maximize2, RotateCcw, Link2, Download,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { fetchCached, peek } from "@/lib/adminCache";
@@ -53,6 +53,8 @@ import { VideosPanel } from "./VideosPanel";
 import { MARKETING_VIDEOS } from "@/lib/marketingVideos";
 import { audienceMembers, describeRules, listAudiences, previewAudience, type SavedAudience } from "@/lib/audiences";
 import { loadMarketingSettings, queueCampaign, type MarketingSettings, type PreparedSend } from "@/lib/marketing";
+import { buildGmailExport } from "@/lib/gmailExport";
+import { logAdminAction } from "@/lib/audit";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -1063,6 +1065,40 @@ function CampaignComposer({ templateId, startLang, onClose, onChangeTemplate, me
     setTimeout(() => onSent(res.id), 1600);
   };
 
+  // Export pour un envoi depuis Gmail : le courriel de chaque langue et la liste de ses destinataires,
+  // chacun avec son lien de désabonnement personnel. Rien n'est envoyé d'ici.
+  const [exporting, setExporting] = useState(false);
+  const exportGmail = async () => {
+    if (!canSend || exporting || busy) return;
+    setExporting(true);
+    setFeedback(null);
+    try {
+      const map = await prepareRecipients(recipients.map((r) => r.email));
+      const targets = recipients.filter((r) => !map.get(r.email.toLowerCase())?.unsubscribed);
+      const campaignName = name.trim() || (byLang.fr.subject ?? "").replace(/\{\{\s*\w+\s*\}\}\s*,?\s*/g, "").trim() || template.name;
+      const { zip, filename, counts } = buildGmailExport({
+        name: campaignName,
+        templateId,
+        byLang,
+        recipients: targets.map((r) => {
+          const l = langFor(r, sendLang, unknownLang);
+          return { email: r.email, firstName: r.firstName || "", lang: l, unsubscribeUrl: unsubscribeUrl(l, map.get(r.email.toLowerCase())?.token) };
+        }),
+      });
+      const url = URL.createObjectURL(new Blob([zip as Uint8Array<ArrayBuffer>], { type: "application/zip" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      void logAdminAction({ action: "marketing.campaign_export_gmail", entityKind: "campaigns", metadata: { template: templateId, name: campaignName, fr: counts.fr, en: counts.en } });
+      const skipped = recipients.length - targets.length;
+      setFeedback({ kind: "ok", text: `Export prêt : ${targets.length} destinataire${targets.length > 1 ? "s" : ""} (${counts.fr} en français, ${counts.en} en anglais).${skipped > 0 ? ` ${skipped} désabonné${skipped > 1 ? "s" : ""} retiré${skipped > 1 ? "s" : ""}.` : ""} Le mode d'emploi est dans le fichier.` });
+    } catch (e) {
+      setFeedback({ kind: "err", text: `Export impossible : ${(e as Error).message}` });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const steps: WorkspaceStep[] = [
     { id: "content", label: "Contenu", done: subjectsOk && step !== "content" },
     { id: "audience", label: "Audience", badge: recipients.length || undefined, done: recipients.length > 0 && step === "send" },
@@ -1447,7 +1483,13 @@ function CampaignComposer({ templateId, startLang, onClose, onChangeTemplate, me
               </Button>
             </div>
           ) : canSend && feedback?.kind !== "ok" ? (
-            <div><CtaPill onClick={() => setConfirming(true)}>{timing === "now" ? "Envoyer" : "Programmer"} pour {recipients.length} destinataire{recipients.length > 1 ? "s" : ""}</CtaPill></div>
+            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+              <CtaPill onClick={() => setConfirming(true)}>{timing === "now" ? "Envoyer" : "Programmer"} pour {recipients.length} destinataire{recipients.length > 1 ? "s" : ""}</CtaPill>
+              <Button variant="ghost" onClick={exportGmail} disabled={exporting}
+                icon={exporting ? <Loader2 style={{ width: 15, height: 15, animation: "spin 1s linear infinite" }} /> : <Download style={{ width: 15, height: 15 }} />}>
+                Exporter pour Gmail
+              </Button>
+            </div>
           ) : (
             <p style={{ margin: 0, fontSize: 13.5, color: C.t3 }}>
               {feedback?.kind === "ok" ? (timing === "now" ? "Campagne lancée." : "Campagne programmée.") : !subjectsOk ? "Il manque un objet (français ou anglais)." : "Ajoutez des destinataires pour envoyer."}
