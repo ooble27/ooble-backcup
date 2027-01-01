@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Analytics, type BeforeSendEvent } from "@vercel/analytics/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -139,6 +140,25 @@ export const AppRoutes = () => (
           </Routes>
 );
 
+/**
+ * Vercel Web Analytics : visites du site et de l'app, sans témoin.
+ * Le back-office n'est pas compté. Les liens ne gardent que les paramètres de campagne (utm_*, ref) :
+ * jamais les jetons de désabonnement, de réinitialisation ni de connexion.
+ */
+function analyticsEvent(event: BeforeSendEvent): BeforeSendEvent | null {
+  try {
+    const url = new URL(event.url);
+    if (/^\/(en\/)?admin(\/|$)/.test(url.pathname)) return null;
+    const keep = new URLSearchParams();
+    url.searchParams.forEach((v, k) => { if (/^utm_/.test(k) || k === "ref") keep.set(k, v); });
+    url.search = keep.toString();
+    url.hash = "";
+    return { ...event, url: url.toString() };
+  } catch {
+    return null;
+  }
+}
+
 /** basename : "/en" pour la version anglaise du site. */
 const App = ({ basename }: { basename?: string }) => (
   <ErrorBoundary>
@@ -151,6 +171,7 @@ const App = ({ basename }: { basename?: string }) => (
           <GlobalNotice />
           <AppRoutes />
         </BrowserRouter>
+        <Analytics beforeSend={analyticsEvent} />
       </AuthProvider>
     </QueryClientProvider>
   </ErrorBoundary>
